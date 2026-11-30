@@ -49,3 +49,8 @@ class AIResponseValidationError(AINarrativeError):
 
 class AIEmptyResponseError(AIResponseValidationError):
     """Raised when an LLM provider returns an empty, blank, or null narrative output."""
+
+
+class AITranslationError(AINarrativeError):
+    """Raised when translation via the translation service fails or produces invalid language output."""
+

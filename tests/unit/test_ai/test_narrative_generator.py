@@ -716,11 +716,19 @@ def test_gemini_provider_default_model() -> None:
 
 
 @pytest.mark.skipif(
-    not os.getenv("GEMINI_API_KEY") and not os.getenv("OPENAI_API_KEY"),
-    reason="Live AI provider credentials (GEMINI_API_KEY / OPENAI_API_KEY) not configured in environment.",
+    not os.getenv("YUGEN_RUN_LIVE_TESTS"),
+    reason=(
+        "Live AI provider integration tests are opt-in. "
+        "Set YUGEN_RUN_LIVE_TESTS=1 to enable them. "
+        "They require real API credits and a running Ollama instance."
+    ),
 )
 def test_live_provider_integration() -> None:
-    """Optional live integration test running only when real API keys are present."""
+    """Optional live integration test running only when YUGEN_RUN_LIVE_TESTS=1 is set.
+
+    Not intended to run in CI or during ordinary development. Requires a configured
+    provider (GEMINI_API_KEY / OPENAI_API_KEY) with available credits, or Ollama.
+    """
     provider = get_default_provider()
     generator = NarrativeGenerator(provider=provider)
     ctx = make_valid_context()

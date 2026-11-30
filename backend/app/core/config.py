@@ -1,4 +1,4 @@
-﻿import os
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -30,6 +30,12 @@ OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "phi3:latest")
 OLLAMA_API_BASE = os.getenv("OLLAMA_API_BASE", "http://127.0.0.1:11434")
 OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "60.0"))
 OLLAMA_NUM_PREDICT = int(os.getenv("OLLAMA_NUM_PREDICT", "384"))
+
+# Translation Service Configuration (Ollama translategemma:4b)
+TRANSLATION_MODEL = os.getenv("TRANSLATION_MODEL", "translategemma:4b")
+TRANSLATION_API_BASE = os.getenv("TRANSLATION_API_BASE", os.getenv("OLLAMA_API_BASE", "http://localhost:11434"))
+TRANSLATION_TIMEOUT = float(os.getenv("TRANSLATION_TIMEOUT", "45.0"))
+TRANSLATION_MAX_RETRIES = int(os.getenv("TRANSLATION_MAX_RETRIES", "1"))
 
 # AI Image Generation Configuration
 GEMINI_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-lite-image")

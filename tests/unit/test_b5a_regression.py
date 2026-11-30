@@ -83,6 +83,32 @@ def test_validate_output_language_english_always_pass():
     assert ok is True
 
 
+def test_validate_output_language_french_short_string_edge_cases():
+    from backend.app.ai.language_guard import validate_output_language
+
+    # Non-Latin scripts must be rejected for French regardless of length
+    ok_jp, _ = validate_output_language("霧の森", "French")
+    assert ok_jp is False
+    ok_hi, _ = validate_output_language("कोहरा", "French")
+    assert ok_hi is False
+
+    # Short French with elision or accents passes
+    ok_fr_short, _ = validate_output_language("L'aube", "French")
+    assert ok_fr_short is True
+    ok_fr_acc, _ = validate_output_language("Brume éternelle", "French")
+    assert ok_fr_acc is True
+
+    # >=25 chars of pure English without French markers is rejected
+    ok_en_long, _ = validate_output_language(
+        "The cold wind blows through the dark forest", "French"
+    )
+    assert ok_en_long is False
+
+    # Short proper noun / title without English-only words is conservatively allowed
+    ok_noun, _ = validate_output_language("Mayoiga", "French")
+    assert ok_noun is True
+
+
 # ---------------------------------------------------------------------------
 # 2. Narrative Prompt Personalization Tests
 # ---------------------------------------------------------------------------

@@ -72,6 +72,9 @@ export default function StoryReaderPage() {
   const { t } = useLanguage()
 
   const [story, setStory] = useState(null)
+  // storyLanguage is derived from the loaded story record (story.story_language).
+  // It is intentionally independent of the global UI display language.
+  const storyLanguage = story?.story_language || 'English'
   const [scenes, setScenes] = useState([])
   const [choices, setChoices] = useState([])
   const [runtime, setRuntime] = useState(null)
@@ -477,14 +480,21 @@ export default function StoryReaderPage() {
             </div>
           </Link>
 
-          {/* Center: Story Title & Chapter Indicator */}
+          {/* Center: Story Title, Chapter Indicator & Language Badge */}
           <div className="text-center px-4">
             <h1 className="font-cinematic text-base sm:text-lg font-semibold tracking-wide text-[#F1EEE8] truncate max-w-xs sm:max-w-md">
               {story?.title}
             </h1>
-            <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">
-              {currentScene?.location || 'Sanctuary Interior'}
-            </span>
+            <div className="flex items-center justify-center gap-2 mt-0.5">
+              <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">
+                {currentScene?.location || 'Sanctuary Interior'}
+              </span>
+              {storyLanguage && storyLanguage !== 'English' && (
+                <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-mono uppercase tracking-wider border border-[#C4AD88]/30 text-[#C4AD88] bg-[#1B2228]">
+                  {storyLanguage}
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Right: Quick Save & Menu */}
