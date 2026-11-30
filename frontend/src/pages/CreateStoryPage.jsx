@@ -106,7 +106,7 @@ const lengthOptions = [
 
 export default function CreateStoryPage() {
   const { showToast } = useToast()
-  const { storyLanguage: ctxStoryLanguage, setStoryLanguage: setContextStoryLanguage, t } = useLanguage()
+  const { t } = useLanguage()
   const navigate = useNavigate()
 
   // Wizard Step (1 to 4)
@@ -120,7 +120,9 @@ export default function CreateStoryPage() {
   const [genre, setGenre] = useState('Mystery')
   const [tone, setTone] = useState('Melancholic')
   const [season, setSeason] = useState('Autumn')
-  const [storyLanguage, setStoryLanguage] = useState(ctxStoryLanguage || 'English')
+  // Story language is a per-story choice; always start with 'English' default.
+  // This is intentionally independent of the global UI display language.
+  const [storyLanguage, setStoryLanguage] = useState('English')
   const [length, setLength] = useState('medium')
 
   const [submitting, setSubmitting] = useState(false)
@@ -215,6 +217,335 @@ export default function CreateStoryPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  // ─────────────────────────────────────────────────────────────────────────
+  // Localized seed templates — fixed translations for the initial story graph.
+  // Keys: 'scenes' (array matching seedScenesData order), 'choices' (array
+  // matching choiceLinks order), 'endings' (array matching endingConfigs order).
+  // Internal structural fields (key, from, to, effects, conditions, is_ending,
+  // scene_number, sort_order, etc.) are NEVER translated.
+  // ─────────────────────────────────────────────────────────────────────────
+  const STORY_SEED_TEMPLATES = {
+    English: {
+      scenes: [
+        {
+          location: 'The Secluded Sanctuary',
+          mood: 'Atmospheric',
+          content: `${season} mist descends heavily over the sanctuary. A single lantern flickers beneath the weathered cedar eaves, casting amber warmth onto rain-darkened boards. On a low table rests an unopened envelope sealed with crimson wax, inscribed with your name in delicate calligraphy. Somewhere beyond the garden, a temple bell rings once—its low chime reverberating through the mountain fog. This sanctuary seems to have anticipated your arrival.`,
+          haiku: 'Mist gathers the past\nA lantern guards the silence\nFootsteps seek the truth',
+        },
+        {
+          location: 'The Western Corridor',
+          mood: 'Uneasy and nostalgic',
+          content: 'The wooden floorboards whisper softly beneath your steps. A cracked timetable hangs beside a tarnished mirror, its silvered glass reflecting shadows that linger a second too long. Tucked behind the frame, you discover an old black-and-white photograph of someone whose eyes seem hauntingly familiar. On the reverse, written in still-damp ink: "Some thresholds unlock only when remembered." A narrow staircase descends toward the cellar, while a papered shoji screen opens toward the hearth chamber.',
+          haiku: 'Beneath fading signs\nOld memories stir below\nThe dark holds its breath',
+        },
+        {
+          location: 'The Hearth Chamber',
+          mood: 'Intimate and veiled',
+          content: 'Embers pulse with gentle warmth inside the sunken irori hearth. As you unfold the parchment beside the fire, the delicate script recounts a vow made here decades ago—a solemn promise to guard this sanctuary from those who would forget its purpose. A small brass key intricately carved in the shape of a crane slips from the envelope. Behind the sliding screens, an ancient lock mechanism awaits.',
+          haiku: 'A letter unfolds\nThe past waits in the shadows\nOne key turns slowly',
+        },
+        {
+          location: 'The Boundary Garden',
+          mood: 'Quiet and contemplative',
+          content: 'Cold night air carries the scent of pine needles, wet moss, and mountain earth. A stone lantern guides you along a winding gravel path beside a still reflection pond. At an arched bridge, a wooden signpost stands half-buried in fallen leaves. One route leads deeper into the secluded archives, while another climbs toward the moonlit observation veranda.',
+          haiku: 'Rain on stone pathways\nWater mirrors quiet skies\nTwo paths wait ahead',
+        },
+        {
+          location: 'The Shadowed Archive',
+          mood: 'Suspenseful and revelatory',
+          content: 'Stone steps descend into a quiet chamber carved directly into mountain bedrock. Shelves of hand-bound chronicles, ancestral lineage scrolls, and sealed lacquer chests line the walls. An open journal on a reading pedestal describes Mayoiga not as a wandering phantom, but as a liminal sanctuary granted to those who carry unresolved vows. A highlighted passage references your exact family crest.',
+          haiku: 'Ink on ancient scrolls\nThe lineage of silence\nTruth awakens here',
+        },
+        {
+          location: 'The Inner Sanctum',
+          mood: 'Profound and resonant',
+          content: 'You step into a grand hall of tatami and polished cedar beams. At the far alcove stands a ceremonial altar surrounded by unlit paper lanterns. Above it hangs a calligraphy scroll reading: "Yūgen—The subtle beauty of mysteries left unsolved." As your footsteps cross the central threshold, the lanterns begin to glow one by one with a warm, welcoming luminescence. You now hold the power to decide the fate of this sanctuary.',
+          haiku: 'Lanterns bloom in dark\nA choice echoes in the hall\nDawn awaits your word',
+        },
+        {
+          location: 'The Unveiled Dawn',
+          mood: 'Serene and transcendent',
+          content: 'The sliding paper screens glide open to the crisp morning air. Dawn breaks across the mountain ridge, scattering the fog into ribbons of gold. The distant temple bell tolls one final time—a clear, resonant note that settles deep in your chest. The mysteries of the sanctuary have not vanished; they have become part of who you are. Stepping past the threshold, you return to the world with a heart at peace.',
+          haiku: 'Dawn touches the eaves\nA quiet truth finds its home\nThe bell tolls no more',
+        },
+        {
+          location: 'The Timeless Sanctuary',
+          mood: 'Mystical and eternal',
+          content: 'The warmth of the irori hearth spreads throughout the ancient estate. Outside, the autumn mist thickens into an impenetrable silver veil, sealing off the noisy world beyond. The letters, the photographs, the quiet corridors—they are no longer remnants of a forgotten past, but companions for the days to come. Mayoiga has found its protector, and you have found your home.',
+          haiku: 'Silver mists draw near\nThe hearth burns with steady warmth\nHome is found at last',
+        },
+        {
+          location: 'Where the Mists Dissolve',
+          mood: 'Melancholic and contemplative',
+          content: 'You stand at the boundary torii gate as twilight yields to morning grey. Behind you, the lights of the sanctuary fade like embers into the mist. You hold the small brass crane key in your palm—tangible proof that this night was real. Some answers remain veiled in shadow, but the journey has indelibly changed you. Your journey ends here, but its echo remains yours.',
+          haiku: 'Footsteps fade away\nA memory in the fog\nThe mountain stays still',
+        },
+      ],
+      choices: [
+        'Follow the distant temple bell deeper toward the western wing.',
+        'Open the wax-sealed letter beside the glowing embers.',
+        'Step out onto the mossy engawa and scout the misty grounds.',
+        'Descend the narrow staircase into the shadowed cellar archives.',
+        'Carry the old photograph toward the warmth of the hearth chamber.',
+        'Search for where the brass crane key was forged in the lower archives.',
+        'Take a bronze lantern out into the boundary gardens.',
+        'Inspect the stone foundation and enter the lower archive entrance.',
+        'Cross the arched bridge toward the glowing inner sanctum.',
+        'Ascend into the inner sanctum to confront the core truth of Mayoiga.',
+        'Return to the open air and ponder the weight of the family scrolls.',
+        'Unseal the sanctuary boundary and return to the waking world with peace.',
+        'Ignite the central keeper flame and accept your stewardship of Mayoiga.',
+        'Leave an offering upon the altar and walk quietly into the dawn mist.',
+      ],
+      endings: [
+        { name: 'The Unveiled Dawn', seal_text: 'Dawn of Remembrance' },
+        { name: 'The Timeless Sanctuary', seal_text: 'Keeper of the Mist' },
+        { name: 'Where the Mists Dissolve', seal_text: 'Echo in the Fog' },
+      ],
+    },
+
+    Japanese: {
+      scenes: [
+        {
+          location: '幽玄の社',
+          mood: '霧に包まれた静謐',
+          content: `${season}の霧が社の上に深く降り注ぐ。風雨に晒された杉の軒下で一つの提灯がゆらゆらと灯り、雨に濡れた縁側の板に琥珀色の温もりを投げかけている。低い卓の上には、緋色の封蝋で封じられた封筒が置かれ、繊細な書道であなたの名前が記されている。庭の向こうで、寺の鐘が一度鳴り響く——その低い音色が山の霧の中に広がっていく。この社は、あなたの訪問を予期していたかのようだ。`,
+          haiku: '霧が過去を集める\n提灯が静寂を守る\n足音が真実を求める',
+        },
+        {
+          location: '西の廊下',
+          mood: '不安と郷愁',
+          content: '木の床板があなたの足音の下で静かに軋む。錆びた鏡の横に割れた時刻表がかかっており、その銀色のガラスが一瞬長く留まる影を映し出している。額の裏に隠れていた古い白黒写真には、見覚えのある目をした人物が写っている。裏には、まだ乾いていないインクで「扉を開くのは、記憶を持つ者だけだ」と書かれている。狭い階段が地下の書庫へと続き、一方で和紙のついた障子は囲炉裏の間へと開いている。',
+          haiku: '色褪せた標識の下\n古い記憶が揺れ動く\n闇が息を潜める',
+        },
+        {
+          location: '囲炉裏の間',
+          mood: '親密で秘めやかな',
+          content: '沈んだ囲炉裏の中で炭が優しく燃えている。火の横で巻紙を開くと、繊細な筆跡が数十年前にここで交わされた誓いを語り始める——社の目的を忘れた者たちからこの聖域を守るという厳粛な誓い。封筒の中から、鶴の形に精緻に刻まれた小さな真鍮の鍵が滑り落ちてくる。引き戸の奥では、古い錠前の仕組みがあなたを待っている。',
+          haiku: '手紙が開く\n過去は影の中に宿る\n一つの鍵がゆっくりと回る',
+        },
+        {
+          location: '結界の庭',
+          mood: '静寂と瞑想',
+          content: '冷たい夜の空気が松の葉、湿ったコケ、山の土の匂いを運ぶ。石灯籠が静かな反射池のそばの蛇行した砂利道を照らしている。アーチ型の橋で、木の道標が落ち葉に半分埋もれて立っている。一方の道は人里離れた書庫の奥へ続き、もう一方は月明かりに照らされた展望台へと上っている。',
+          haiku: '石の道に雨\n水が静かな空を映す\n二つの道が先で待つ',
+        },
+        {
+          location: '影の書庫',
+          mood: '緊張と啓示',
+          content: '石段が山の岩盤に直接刻まれた静かな部屋へと降りていく。手製の年代記、先祖の系譜の巻物、封じられた漆の箱が壁沿いに並んでいる。読書台の上に開かれた日記には、迷い家が漂う幽霊ではなく、未解決の誓いを抱く者に与えられる境界の聖域として描かれている。強調された一節に、あなたの家紋が記されている。',
+          haiku: '古い巻物の墨\n沈黙の系譜\n真実がここで目覚める',
+        },
+        {
+          location: '奥の聖域',
+          mood: '深遠と共鳴',
+          content: '畳と磨かれた杉の梁の大広間に踏み込む。奥の床の間に、灯されていない和紙の提灯に囲まれた儀式の祭壇が立っている。その上に「幽玄——未解決の謎の微妙な美しさ」と書かれた書道の掛け軸がかかっている。あなたの足音が中央の敷居を越えると、提灯が一つずつ温かく歓迎するような光を放ち始める。あなたは今、この聖域の運命を決める力を持っている。',
+          haiku: '提灯が闇の中で咲く\n選択が広間に響く\n夜明けがあなたの言葉を待つ',
+        },
+        {
+          location: '明かされた夜明け',
+          mood: '静穏と超越',
+          content: '引き戸が澄んだ朝の空気へと音もなく滑り開く。夜明けが山の尾根を越え、霧を金色のリボンに散らしていく。遠くの寺の鐘が最後に一度鳴り響く——胸の奥深くに落ち着く澄んだ共鳴音。聖域の謎は消えたのではなく、あなた自身の一部になった。敷居を越えて、心に平和を持って世界へと戻っていく。',
+          haiku: '夜明けが軒に触れる\n静かな真実が帰る場所を見つける\n鐘はもう鳴らない',
+        },
+        {
+          location: '時を超えた社',
+          mood: '神秘と永遠',
+          content: '囲炉裏の温もりが古い屋敷全体に広がる。外では、秋の霧が厚みを増して銀色のベールとなり、騒がしい外の世界を閉ざしていく。手紙、写真、静かな廊下——それらはもはや忘れられた過去の遺物ではなく、これからの日々の伴侶となる。迷い家はその守り人を見つけ、あなたは我が家を見つけた。',
+          haiku: '銀の霧が近づく\n囲炉裏は安定した温もりで燃える\n家がついに見つかった',
+        },
+        {
+          location: '霧が溶ける場所',
+          mood: '哀愁と瞑想',
+          content: '薄暮が朝のグレーに変わる中、あなたは結界の鳥居のそばに立っている。背後では、社の灯りが霧の中に炭のように消えていく。あなたは手のひらに小さな真鍮の鶴の鍵を握りしめる——この夜が現実だったという確かな証拠。いくつかの答えは影に包まれたままだが、この旅はあなたを変えた。あなたの旅はここで終わるが、その余韻はあなたのものだ。',
+          haiku: '足音が遠ざかる\n霧の中の記憶\n山は静かに佇む',
+        },
+      ],
+      choices: [
+        '遠くの寺の鐘の音を追って、西の棟の奥へと進む。',
+        '燃える炭のそばで、蝋封じの手紙を開く。',
+        '苔むした縁側に出て、霧の中の境内を探索する。',
+        '狭い階段を降りて、影の地下書庫へと向かう。',
+        '古い写真を携えて、囲炉裏の間の温もりへと向かう。',
+        '真鍮の鶴の鍵がどこで作られたか、地下の書庫で調べる。',
+        '銅の提灯を手に、結界の庭へと出る。',
+        '石造りの基礎を調べ、地下書庫の入口へと入る。',
+        'アーチ型の橋を渡り、輝く奥の聖域へと向かう。',
+        '奥の聖域に昇り、迷い家の核心的な真実と向き合う。',
+        '外の空気の中に戻り、家族の巻物の重みを思案する。',
+        '社の結界を解き、心の平和とともに俗世へ帰る。',
+        '中央の守り火を灯し、迷い家の守護者としての役割を受け入れる。',
+        '祭壇に供物を捧げ、夜明けの霧の中に静かに歩み出る。',
+      ],
+      endings: [
+        { name: '明かされた夜明け', seal_text: '追憶の夜明け' },
+        { name: '時を超えた社', seal_text: '霧の守り人' },
+        { name: '霧が溶ける場所', seal_text: '霧の中の残響' },
+      ],
+    },
+
+    Hindi: {
+      scenes: [
+        {
+          location: 'एकांत की शरणस्थली',
+          mood: 'वातावरणीय और रहस्यमय',
+          content: `${season} की धुंध शरणस्थली पर गहरी उतर आई है। एक लालटेन देवदार की छत के नीचे टिमटिमाती है, उसकी अम्बर रोशनी वर्षा-काली तख्तियों पर बिखर रही है। एक नीची मेज पर गहरे लाल मोम से बंद एक लिफाफा रखा है, जिस पर बारीक सुलेख में आपका नाम लिखा है। बगीचे से परे कहीं मंदिर की घंटी एक बार बजती है—उसकी गहरी ध्वनि पहाड़ की धुंध में गूँजती है। ऐसा लगता है जैसे इस शरणस्थली को आपके आगमन की पहले से उम्मीद थी।`,
+          haiku: 'धुंध अतीत को बटोरती है\nलालटेन मौन की रखवाली करती है\nकदम सत्य को खोजते हैं',
+        },
+        {
+          location: 'पश्चिमी दालान',
+          mood: 'बेचैन और उदासीन',
+          content: 'लकड़ी के फर्श के तख्ते आपके कदमों तले धीरे से चरमराते हैं। एक धुंधले दर्पण के बगल में एक टूटा हुआ समय-सारिणी लटकी है, जिसका चाँदी जैसा शीशा एक पल के लिए ज्यादा देर रुकती छाया को दर्शाता है। फ्रेम के पीछे छिपी एक पुरानी श्वेत-श्याम तस्वीर में किसी की आँखें अजीब तरह से जानी-पहचानी लगती हैं। पीठ पर अभी-अभी सूखी स्याही में लिखा है: "कुछ दरवाजे केवल स्मृति से ही खुलते हैं।" एक संकरी सीढ़ी तहखाने की ओर उतरती है, जबकि कागज चिपकी परदे वाली खिड़की अँगीठी के कमरे की ओर खुलती है।',
+          haiku: 'मिटते संकेतों के नीचे\nपुरानी यादें नीचे हिलती हैं\nअंधेरा साँस रोके बैठा है',
+        },
+        {
+          location: 'अँगीठी का कक्ष',
+          mood: 'अंतरंग और रहस्यमय',
+          content: 'धँसी हुई अँगीठी में अंगारे कोमल गर्मी के साथ धड़कते हैं। जैसे ही आप आग के पास बैठकर चर्मपत्र को खोलते हैं, उसकी नाजुक लिपि दशकों पहले यहाँ किए गए एक वचन का वर्णन करती है—उन लोगों से इस शरणस्थली की रक्षा करने का गंभीर वादा जो इसके उद्देश्य को भूल जाएँगे। लिफाफे से एक छोटी पीतल की चाबी निकलती है, जिस पर बारीकी से सारस का आकार उकेरा गया है। खिसकने वाले परदों के पीछे एक पुराना तालाबंदी का तंत्र आपका इंतजार कर रहा है।',
+          haiku: 'एक पत्र खुलता है\nअतीत छाया में बैठा है\nएक चाबी धीरे-धीरे घूमती है',
+        },
+        {
+          location: 'सीमा की बगिया',
+          mood: 'शांत और विचारशील',
+          content: 'ठंडी रात की हवा में देवदार की पत्तियों, गीले काई और पहाड़ की मिट्टी की सुगंध है। एक पत्थर की लालटेन एक शांत तालाब के किनारे घुमावदार बजरी की पगडंडी पर रोशनी करती है। एक धनुषाकार पुल पर, एक लकड़ी का मील-पत्थर गिरी हुई पत्तियों में आधा दबा खड़ा है। एक रास्ता एकांत अभिलेखागार की गहराई में जाता है, जबकि दूसरा चाँदनी में नहाई हुई अवलोकन छत की ओर चढ़ता है।',
+          haiku: 'पत्थर के रास्तों पर बारिश\nपानी शांत आसमान को दर्शाता है\nदो रास्ते आगे इंतजार करते हैं',
+        },
+        {
+          location: 'छाया का अभिलेखागार',
+          mood: 'रोमांचकारी और रहस्योद्घाटन',
+          content: 'पत्थर की सीढ़ियाँ सीधे पहाड़ की चट्टानों में तराशे गए एक शांत कक्ष में उतरती हैं। हाथ से जिल्दबंद इतिहास, पूर्वजों के वंश के पत्र और बंद लाखी संदूक दीवारों पर सजे हैं। एक पठन-मंच पर रखी खुली डायरी में मायोइगा को भटकने वाले प्रेत के रूप में नहीं, बल्कि उन लोगों को दी जाने वाली सीमावर्ती शरणस्थली के रूप में वर्णित किया गया है जो अनसुलझे वचन लेकर आते हैं। एक हाइलाइट किया गया अंश आपके सटीक पारिवारिक प्रतीक का उल्लेख करता है।',
+          haiku: 'पुराने पत्रों पर स्याही\nमौन की वंशावली\nसत्य यहाँ जागता है',
+        },
+        {
+          location: 'भीतरी देवस्थान',
+          mood: 'गहन और गुंजायमान',
+          content: 'आप तातामी और पॉलिश किए हुए देवदार की शहतीरों के एक विशाल हॉल में प्रवेश करते हैं। दूर के आले में एक औपचारिक वेदी खड़ी है, जो अनजले कागजी लालटेनों से घिरी है। उसके ऊपर एक सुलेख का पत्र लिखा है: "यूजेन—अनसुलझे रहस्यों की सूक्ष्म सुंदरता।" जैसे ही आपके कदम केंद्रीय देहलीज को पार करते हैं, लालटेनें एक-एक करके गर्म और स्वागत करने वाली रोशनी से जलने लगती हैं। अब आपके हाथों में इस शरणस्थली का भाग्य निर्धारित करने की शक्ति है।',
+          haiku: 'अंधेरे में लालटेनें खिलती हैं\nएक विकल्प हॉल में गूँजता है\nभोर आपके शब्द का इंतजार करती है',
+        },
+        {
+          location: 'उद्घाटित भोर',
+          mood: 'शांत और अतिक्रामक',
+          content: 'कागज की स्लाइडिंग स्क्रीनें ताजी सुबह की हवा में बिना आवाज के खिसकती हैं। भोर पहाड़ की चोटी पर फैलती है, धुंध को सोने की रिबन में बिखेरती है। दूर का मंदिर घंटा आखिरी बार बजता है—एक स्पष्ट, गुंजायमान नोट जो आपकी छाती में गहरे उतर जाता है। शरणस्थली के रहस्य गायब नहीं हुए; वे आपका हिस्सा बन गए हैं। देहलीज पार करते हुए, आप शांत मन से दुनिया में लौटते हैं।',
+          haiku: 'भोर छत को छूती है\nएक शांत सत्य को घर मिलता है\nघंटा अब नहीं बजता',
+        },
+        {
+          location: 'कालातीत शरणस्थली',
+          mood: 'रहस्यमय और शाश्वत',
+          content: 'अँगीठी की गर्मी पुरानी हवेली में फैल जाती है। बाहर, पतझड़ की धुंध एक अभेद्य चाँदी के आवरण में घनी होती जाती है, शोरगुल भरी दुनिया को बाहर बंद करती है। पत्र, तस्वीरें, शांत गलियारे—ये अब भूले हुए अतीत के अवशेष नहीं, बल्कि आने वाले दिनों के साथी हैं। मायोइगा को उसका रक्षक मिल गया, और आपको अपना घर मिल गया।',
+          haiku: 'चाँदी की धुंध पास आती है\nअँगीठी स्थिर गर्मी से जलती है\nघर आखिरकार मिल गया',
+        },
+        {
+          location: 'जहाँ धुंध घुलती है',
+          mood: 'उदासीन और विचारशील',
+          content: 'जैसे ही संधिकाल सुबह के धूसर में बदलता है, आप सीमा के तोरण द्वार के पास खड़े हैं। आपके पीछे, शरणस्थली की रोशनियाँ धुंध में अंगार की तरह बुझ जाती हैं। आप अपनी हथेली में छोटी पीतल की सारस की चाबी थामे हैं—यह रात वास्तविक थी, इसका ठोस प्रमाण। कुछ उत्तर छाया में ढके रहते हैं, लेकिन यात्रा ने आपको अमिट रूप से बदल दिया है। आपकी यात्रा यहीं समाप्त होती है, लेकिन इसकी गूँज आपकी ही रहेगी।',
+          haiku: 'कदम दूर जाते हैं\nधुंध में एक याद\nपहाड़ शांत खड़ा है',
+        },
+      ],
+      choices: [
+        'दूर की मंदिर घंटी का पीछा करते हुए पश्चिमी भाग की ओर गहरे जाएँ।',
+        'दहकते अंगारों के पास मोम-बंद पत्र खोलें।',
+        'काई की चटाई वाली छत पर बाहर जाएँ और धुंधले मैदान की टोह लें।',
+        'संकरी सीढ़ी उतरकर छायादार तहखाने के अभिलेखागार में जाएँ।',
+        'पुरानी तस्वीर लेकर अँगीठी के कक्ष की गर्मी की ओर जाएँ।',
+        'पीतल की सारस की चाबी कहाँ बनी थी, यह जानने के लिए निचले अभिलेखागार में खोजें।',
+        'कांस्य लालटेन लेकर सीमा के बगीचे में बाहर जाएँ।',
+        'पत्थर की नींव की जाँच करें और निचले अभिलेखागार के प्रवेश द्वार में प्रवेश करें।',
+        'धनुषाकार पुल पार करके चमकते भीतरी देवस्थान की ओर जाएँ।',
+        'भीतरी देवस्थान में चढ़कर मायोइगा की मूल सच्चाई का सामना करें।',
+        'खुली हवा में वापस जाएँ और पारिवारिक पत्रों के बोझ पर विचार करें।',
+        'शरणस्थली की सीमा खोलें और शांत मन से जागती दुनिया में लौटें।',
+        'केंद्रीय रक्षक ज्वाला जलाएँ और मायोइगा के प्रबंधक की भूमिका स्वीकार करें।',
+        'वेदी पर भेंट चढ़ाएँ और भोर की धुंध में चुपचाप चले जाएँ।',
+      ],
+      endings: [
+        { name: 'उद्घाटित भोर', seal_text: 'स्मृति की भोर' },
+        { name: 'कालातीत शरणस्थली', seal_text: 'धुंध का रखवाला' },
+        { name: 'जहाँ धुंध घुलती है', seal_text: 'धुंध में गूँज' },
+      ],
+    },
+
+    French: {
+      scenes: [
+        {
+          location: 'Le Sanctuaire Isolé',
+          mood: 'Atmosphérique',
+          content: `Un brouillard de ${season} descend lourdement sur le sanctuaire. Une unique lanterne vacille sous les avant-toits de cèdre vieilli, projetant une douce lumière ambrée sur les planches assombries par la pluie. Sur une table basse repose une enveloppe non ouverte, scellée à la cire cramoisie, sur laquelle votre nom est inscrit en fine calligraphie. Quelque part au-delà du jardin, une cloche de temple sonne une fois—son timbre grave se répercutant à travers le brouillard de montagne. Ce sanctuaire semble avoir anticipé votre arrivée.`,
+          haiku: 'Le brume rassemble le passé\nUne lanterne garde le silence\nDes pas cherchent la vérité',
+        },
+        {
+          location: 'Le Couloir Occidental',
+          mood: 'Inquiet et nostalgique',
+          content: 'Les lattes du plancher en bois murmurent doucement sous vos pas. Un horaire fissuré est accroché à côté d\'un miroir terni, dont le verre argenté reflète des ombres qui s\'attardent un instant de trop. Glissée derrière le cadre, vous découvrez une vieille photographie en noir et blanc de quelqu\'un dont les yeux semblent étrangement familiers. Au verso, écrit à l\'encre encore fraîche : "Certains seuils ne s\'ouvrent qu\'au souvenir." Un étroit escalier descend vers la cave, tandis qu\'une cloison en papier s\'ouvre vers la chambre du foyer.',
+          haiku: 'Sous les panneaux qui s\'effacent\nDe vieux souvenirs s\'agitent\nL\'obscurité retient son souffle',
+        },
+        {
+          location: 'La Chambre du Foyer',
+          mood: 'Intime et voilée',
+          content: 'Des braises pulsent d\'une douce chaleur dans l\'irori en contrebas. En dépliant le parchemin près du feu, l\'écriture délicate raconte un vœu prononcé ici des décennies auparavant—une promesse solennelle de protéger ce sanctuaire de ceux qui oublieraient son but. Une petite clé en laiton, finement sculptée en forme de grue, glisse hors de l\'enveloppe. Derrière les cloisons coulissantes, un ancien mécanisme de serrure attend.',
+          haiku: 'Une lettre se déplie\nLe passé attend dans l\'ombre\nUne clé tourne lentement',
+        },
+        {
+          location: 'Le Jardin Délimité',
+          mood: 'Calme et contemplatif',
+          content: 'L\'air froid de la nuit porte le parfum des aiguilles de pin, de la mousse humide et de la terre de montagne. Une lanterne en pierre guide vos pas le long d\'un chemin de gravier sinueux bordant un étang aux eaux immobiles. Sur un pont en arche, un poteau de signalisation en bois se tient à moitié enfoui dans les feuilles tombées. Un chemin mène plus profondément dans les archives isolées, tandis qu\'un autre monte vers la véranda d\'observation baignée de clair de lune.',
+          haiku: 'Pluie sur les chemins de pierre\nL\'eau reflète les cieux tranquilles\nDeux chemins attendent devant',
+        },
+        {
+          location: 'Les Archives Ombrées',
+          mood: 'Suspense et révélateur',
+          content: 'Des marches de pierre descendent dans une chambre tranquille taillée directement dans la roche de montagne. Des étagères de chroniques reliées à la main, de parchemins généalogiques ancestraux et de coffres en laque scellés tapissent les murs. Un journal ouvert sur un pupitre décrit Mayoiga non comme un fantôme errant, mais comme un sanctuaire liminal accordé à ceux qui portent des vœux non résolus. Un passage surligné fait référence à votre blason familial exact.',
+          haiku: 'Encre sur d\'anciens parchemins\nLa lignée du silence\nLa vérité s\'éveille ici',
+        },
+        {
+          location: 'Le Sanctum Intérieur',
+          mood: 'Profond et résonnant',
+          content: 'Vous pénétrez dans un vaste salon de tatami et de poutres de cèdre poli. Dans l\'alcôve du fond se dresse un autel cérémoniel entouré de lanternes en papier non allumées. Au-dessus est suspendu un rouleau de calligraphie : "Yūgen—La beauté subtile des mystères laissés sans réponse." À mesure que vos pas franchissent le seuil central, les lanternes commencent à s\'illuminer une à une d\'une lueur chaude et accueillante. Vous tenez maintenant le pouvoir de décider du sort de ce sanctuaire.',
+          haiku: 'Les lanternes fleurissent dans l\'obscurité\nUn choix résonne dans la salle\nL\'aube attend votre parole',
+        },
+        {
+          location: 'L\'Aube Révélée',
+          mood: 'Serein et transcendant',
+          content: 'Les cloisons en papier coulissantes s\'ouvrent silencieusement sur l\'air frais du matin. L\'aube se lève sur la crête de la montagne, dispersant le brouillard en rubans d\'or. La cloche du temple lointain sonne une dernière fois—une note claire et résonnante qui se pose profondément dans votre poitrine. Les mystères du sanctuaire n\'ont pas disparu ; ils sont devenus une partie de qui vous êtes. En franchissant le seuil, vous retournez dans le monde avec un cœur en paix.',
+          haiku: 'L\'aube touche les avant-toits\nUne vérité calme trouve sa demeure\nLa cloche ne sonne plus',
+        },
+        {
+          location: 'Le Sanctuaire Intemporel',
+          mood: 'Mystique et éternel',
+          content: 'La chaleur de l\'irori se répand dans tout le domaine ancien. Dehors, le brouillard d\'automne s\'épaissit en un voile d\'argent impénétrable, isolant le monde bruyant au-delà. Les lettres, les photographies, les couloirs silencieux—ils ne sont plus des vestiges d\'un passé oublié, mais des compagnons pour les jours à venir. Mayoiga a trouvé son protecteur, et vous avez trouvé votre foyer.',
+          haiku: 'Les brumes d\'argent approchent\nLe foyer brûle d\'une chaleur constante\nLe foyer est enfin trouvé',
+        },
+        {
+          location: 'Là Où Les Brumes Se Dissolvent',
+          mood: 'Mélancolique et contemplatif',
+          content: 'Vous vous tenez à la porte torii de la frontière alors que le crépuscule cède au gris du matin. Derrière vous, les lumières du sanctuaire s\'estompent comme des braises dans la brume. Vous tenez la petite clé de grue en laiton dans votre paume—preuve tangible que cette nuit était réelle. Certaines réponses demeurent voilées dans l\'ombre, mais le voyage vous a changé de manière indélébile. Votre voyage se termine ici, mais son écho vous appartient.',
+          haiku: 'Les pas s\'effacent au loin\nUn souvenir dans le brouillard\nLa montagne reste immobile',
+        },
+      ],
+      choices: [
+        'Suivre la cloche du temple lointain vers l\'aile occidentale.',
+        'Ouvrir la lettre scellée à la cire près des braises rougeoyantes.',
+        'Sortir sur l\'engawa moussu pour explorer les lieux dans la brume.',
+        'Descendre l\'escalier étroit vers les archives souterraines ombrées.',
+        'Porter la vieille photographie vers la chaleur de la chambre du foyer.',
+        'Chercher où la clé de grue en laiton a été forgée dans les archives inférieures.',
+        'Emmener une lanterne en bronze dans les jardins délimités.',
+        'Inspecter les fondations en pierre et entrer dans l\'entrée des archives inférieures.',
+        'Traverser le pont en arche vers le sanctum intérieur lumineux.',
+        'Monter dans le sanctum intérieur pour affronter la vérité centrale de Mayoiga.',
+        'Retourner à l\'air libre et méditer sur le poids des rouleaux familiaux.',
+        'Briser les limites du sanctuaire et retourner dans le monde éveillé en paix.',
+        'Allumer la flamme gardienne centrale et accepter votre intendance de Mayoiga.',
+        'Déposer une offrande sur l\'autel et marcher tranquillement dans la brume de l\'aube.',
+      ],
+      endings: [
+        { name: "L'Aube Révélée", seal_text: 'Aube du Souvenir' },
+        { name: 'Le Sanctuaire Intemporel', seal_text: 'Gardien de la Brume' },
+        { name: 'Là Où Les Brumes Se Dissolvent', seal_text: 'Écho dans le Brouillard' },
+      ],
+    },
+  }
+
   // Final submission and seed story engine initialization
   async function handleManifestStory() {
     if (!title.trim()) {
@@ -265,89 +596,96 @@ export default function CreateStoryPage() {
       const loc = locationName || 'The Secluded Sanctuary'
       const storyTitle = title.trim()
 
+      // Pick the localized template (falls back to English for unsupported languages)
+      const langTemplate = STORY_SEED_TEMPLATES[storyLanguage] || STORY_SEED_TEMPLATES.English
+      const st = langTemplate.scenes  // 9-element scene array
+      const ch = langTemplate.choices // 14-element choice-text array
+      const en = langTemplate.endings // 3-element endings array
+
       const seedScenesData = [
         {
           key: 'start',
           scene_number: 1,
-          location: loc,
+          location: st[0].location || loc,
           mood: `${tone} and atmospheric`.slice(0, 50),
-          content: `${season} mist descends heavily over ${loc}. A single lantern flickers beneath the weathered cedar eaves, casting amber warmth onto rain-darkened boards. On a low table rests an unopened envelope sealed with crimson wax, inscribed with your name in delicate calligraphy. Somewhere beyond the garden, a temple bell rings once—its low chime reverberating through the mountain fog. This sanctuary seems to have anticipated your arrival.`,
-          haiku: 'Mist gathers the past\nA lantern guards the silence\nFootsteps seek the truth',
+          content: st[0].content,
+          haiku: st[0].haiku,
           is_ending: false,
         },
         {
           key: 'west_wing',
           scene_number: 2,
-          location: 'The Western Corridor',
-          mood: 'Uneasy and nostalgic',
-          content: 'The wooden floorboards whisper softly beneath your steps. A cracked timetable hangs beside a tarnished mirror, its silvered glass reflecting shadows that linger a second too long. Tucked behind the frame, you discover an old black-and-white photograph of someone whose eyes seem hauntingly familiar. On the reverse, written in still-damp ink: “Some thresholds unlock only when remembered.” A narrow staircase descends toward the cellar, while a papered shoji screen opens toward the hearth chamber.',
-          haiku: 'Beneath fading signs\nOld memories stir below\nThe dark holds its breath',
+          location: st[1].location,
+          mood: st[1].mood,
+          content: st[1].content,
+          haiku: st[1].haiku,
           is_ending: false,
         },
         {
           key: 'hearth_room',
           scene_number: 3,
-          location: 'The Hearth Chamber',
-          mood: 'Intimate and veiled',
-          content: 'Embers pulse with gentle warmth inside the sunken irori hearth. As you unfold the parchment beside the fire, the delicate script recounts a vow made here decades ago—a solemn promise to guard this sanctuary from those who would forget its purpose. A small brass key intricately carved in the shape of a crane slips from the envelope. Behind the sliding screens, an ancient lock mechanism awaits.',
-          haiku: 'A letter unfolds\nThe past waits in the shadows\nOne key turns slowly',
+          location: st[2].location,
+          mood: st[2].mood,
+          content: st[2].content,
+          haiku: st[2].haiku,
           is_ending: false,
         },
         {
           key: 'perimeter_garden',
           scene_number: 4,
-          location: 'The Boundary Garden',
-          mood: 'Quiet and contemplative',
-          content: 'Cold night air carries the scent of pine needles, wet moss, and mountain earth. A stone lantern guides you along a winding gravel path beside a still reflection pond. At an arched bridge, a wooden signpost stands half-buried in fallen leaves. One route leads deeper into the secluded archives, while another climbs toward the moonlit observation veranda.',
-          haiku: 'Rain on stone pathways\nWater mirrors quiet skies\nTwo paths wait ahead',
+          location: st[3].location,
+          mood: st[3].mood,
+          content: st[3].content,
+          haiku: st[3].haiku,
           is_ending: false,
         },
         {
           key: 'cellar_archive',
           scene_number: 5,
-          location: 'The Shadowed Archive',
-          mood: 'Suspenseful and revelatory',
-          content: 'Stone steps descend into a quiet chamber carved directly into mountain bedrock. Shelves of hand-bound chronicles, ancestral lineage scrolls, and sealed lacquer chests line the walls. An open journal on a reading pedestal describes Mayoiga not as a wandering phantom, but as a liminal sanctuary granted to those who carry unresolved vows. A highlighted passage references your exact family crest.',
-          haiku: 'Ink on ancient scrolls\nThe lineage of silence\nTruth awakens here',
+          location: st[4].location,
+          mood: st[4].mood,
+          content: st[4].content,
+          haiku: st[4].haiku,
           is_ending: false,
         },
         {
           key: 'inner_sanctum',
           scene_number: 6,
-          location: 'The Inner Sanctum',
-          mood: 'Profound and resonant',
-          content: 'You step into a grand hall of tatami and polished cedar beams. At the far alcove stands a ceremonial altar surrounded by unlit paper lanterns. Above it hangs a calligraphy scroll reading: “Yūgen—The subtle beauty of mysteries left unsolved.” As your footsteps cross the central threshold, the lanterns begin to glow one by one with a warm, welcoming luminescence. You now hold the power to decide the fate of this sanctuary.',
-          haiku: 'Lanterns bloom in dark\nA choice echoes in the hall\nDawn awaits your word',
+          location: st[5].location,
+          mood: st[5].mood,
+          content: st[5].content,
+          haiku: st[5].haiku,
           is_ending: false,
         },
         {
           key: 'ending_truth',
           scene_number: 7,
-          location: 'The Unveiled Dawn',
-          mood: 'Serene and transcendent',
-          content: `The sliding paper screens glide open to the crisp morning air. Dawn breaks across the mountain ridge, scattering the fog into ribbons of gold. The distant temple bell tolls one final time—a clear, resonant note that settles deep in your chest. The mysteries of ${storyTitle} have not vanished; they have become part of who you are. Stepping past the threshold, you return to the world with a heart at peace.`,
-          haiku: 'Dawn touches the eaves\nA quiet truth finds its home\nThe bell tolls no more',
+          location: st[6].location,
+          mood: st[6].mood,
+          content: st[6].content,
+          haiku: st[6].haiku,
           is_ending: true,
         },
         {
           key: 'ending_eternal',
           scene_number: 8,
-          location: 'The Timeless Sanctuary',
-          mood: 'Mystical and eternal',
-          content: 'The warmth of the irori hearth spreads throughout the ancient estate. Outside, the autumn mist thickens into an impenetrable silver veil, sealing off the noisy world beyond. The letters, the photographs, the quiet corridors—they are no longer remnants of a forgotten past, but companions for the days to come. Mayoiga has found its protector, and you have found your home.',
-          haiku: 'Silver mists draw near\nThe hearth burns with steady warmth\nHome is found at last',
+          location: st[7].location,
+          mood: st[7].mood,
+          content: st[7].content,
+          haiku: st[7].haiku,
           is_ending: true,
         },
         {
           key: 'ending_twilight',
           scene_number: 9,
-          location: 'Where the Mists Dissolve',
-          mood: 'Melancholic and contemplative',
-          content: `You stand at the boundary torii gate as twilight yields to morning grey. Behind you, the lights of ${loc} fade like embers into the mist. You hold the small brass crane key in your palm—tangible proof that this night was real. Some answers remain veiled in shadow, but the journey has indelibly changed you. Your journey ends here, but its echo remains yours.`,
-          haiku: 'Footsteps fade away\nA memory in the fog\nThe mountain stays still',
+          location: st[8].location,
+          mood: st[8].mood,
+          content: st[8].content,
+          haiku: st[8].haiku,
           is_ending: true,
         },
       ]
+
 
       // 1. Create all scenes in database and map key -> scene ID
       const sceneIdMap = {}
@@ -363,21 +701,21 @@ export default function CreateStoryPage() {
         {
           from: 'start',
           to: 'west_wing',
-          text: 'Follow the distant temple bell deeper toward the western wing.',
+          text: ch[0],
           effects: { yugen_meter: 5 },
           order: 0,
         },
         {
           from: 'start',
           to: 'hearth_room',
-          text: 'Open the wax-sealed letter beside the glowing embers.',
+          text: ch[1],
           effects: { yugen_meter: -5 },
           order: 1,
         },
         {
           from: 'start',
           to: 'perimeter_garden',
-          text: 'Step out onto the mossy engawa and scout the misty grounds.',
+          text: ch[2],
           effects: { yugen_meter: 10 },
           order: 2,
         },
@@ -386,14 +724,14 @@ export default function CreateStoryPage() {
         {
           from: 'west_wing',
           to: 'cellar_archive',
-          text: 'Descend the narrow staircase into the shadowed cellar archives.',
+          text: ch[3],
           effects: { yugen_meter: 5 },
           order: 0,
         },
         {
           from: 'west_wing',
           to: 'hearth_room',
-          text: 'Carry the old photograph toward the warmth of the hearth chamber.',
+          text: ch[4],
           effects: { yugen_meter: -5 },
           order: 1,
         },
@@ -402,14 +740,14 @@ export default function CreateStoryPage() {
         {
           from: 'hearth_room',
           to: 'cellar_archive',
-          text: 'Search for where the brass crane key was forged in the lower archives.',
+          text: ch[5],
           effects: { yugen_meter: 0 },
           order: 0,
         },
         {
           from: 'hearth_room',
           to: 'perimeter_garden',
-          text: 'Take a bronze lantern out into the boundary gardens.',
+          text: ch[6],
           effects: { yugen_meter: 5 },
           order: 1,
         },
@@ -418,14 +756,14 @@ export default function CreateStoryPage() {
         {
           from: 'perimeter_garden',
           to: 'cellar_archive',
-          text: 'Inspect the stone foundation and enter the lower archive entrance.',
+          text: ch[7],
           effects: { yugen_meter: -5 },
           order: 0,
         },
         {
           from: 'perimeter_garden',
           to: 'inner_sanctum',
-          text: 'Cross the arched bridge toward the glowing inner sanctum.',
+          text: ch[8],
           effects: { yugen_meter: 10 },
           order: 1,
         },
@@ -434,14 +772,14 @@ export default function CreateStoryPage() {
         {
           from: 'cellar_archive',
           to: 'inner_sanctum',
-          text: 'Ascend into the inner sanctum to confront the core truth of Mayoiga.',
+          text: ch[9],
           effects: { hidden_truth_discovered: true, yugen_meter: -15 },
           order: 0,
         },
         {
           from: 'cellar_archive',
           to: 'perimeter_garden',
-          text: 'Return to the open air and ponder the weight of the family scrolls.',
+          text: ch[10],
           effects: { yugen_meter: 5 },
           order: 1,
         },
@@ -450,21 +788,21 @@ export default function CreateStoryPage() {
         {
           from: 'inner_sanctum',
           to: 'ending_truth',
-          text: 'Unseal the sanctuary boundary and return to the waking world with peace.',
+          text: ch[11],
           effects: { hidden_unveiled_dawn: true, hidden_truth_discovered: true, yugen_meter: -30 },
           order: 0,
         },
         {
           from: 'inner_sanctum',
           to: 'ending_eternal',
-          text: 'Ignite the central keeper flame and accept your stewardship of Mayoiga.',
+          text: ch[12],
           effects: { hidden_sanctuary_accepted: true, yugen_meter: 30 },
           order: 1,
         },
         {
           from: 'inner_sanctum',
           to: 'ending_twilight',
-          text: 'Leave an offering upon the altar and walk quietly into the dawn mist.',
+          text: ch[13],
           effects: { hidden_journey_concluded: true, yugen_meter: 0 },
           order: 2,
         },
@@ -485,28 +823,21 @@ export default function CreateStoryPage() {
       // 4. Register formal story endings
       const endingConfigs = [
         {
-          name: 'The Unveiled Dawn',
+          name: en[0].name,
           conditions: { unveiled_dawn: true },
-          seal_text: 'Dawn of Remembrance',
+          seal_text: en[0].seal_text,
         },
         {
-          name: 'The Timeless Sanctuary',
+          name: en[1].name,
           conditions: { sanctuary_accepted: true },
-          seal_text: 'Keeper of the Mist',
+          seal_text: en[1].seal_text,
         },
         {
-          name: 'Where the Mists Dissolve',
+          name: en[2].name,
           conditions: { journey_concluded: true },
-          seal_text: 'Echo in the Fog',
+          seal_text: en[2].seal_text,
         },
       ]
-      for (const endCfg of endingConfigs) {
-        try {
-          await endingsApi.create(createdStory.id, endCfg)
-        } catch {
-          // Non-blocking: endings creation is decorative/metadata
-        }
-      }
 
       // 5. Seed setting-appropriate story cast if not already present
       try {
@@ -1110,7 +1441,6 @@ export default function CreateStoryPage() {
                       type="button"
                       onClick={() => {
                         setStoryLanguage(l.code)
-                        setContextStoryLanguage(l.code)
                       }}
                       className={`rounded-xl border p-4 text-left transition ${
                         isSelected

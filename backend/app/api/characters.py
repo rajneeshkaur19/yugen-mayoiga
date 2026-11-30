@@ -3,6 +3,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
+from backend.app.ai.exceptions import AITranslationError
+from backend.app.ai.translator import TranslationService
+
+
+
 from backend.app.api.auth import get_current_user, get_db
 from backend.app.models.user import User
 from backend.app.schemas.character import (
@@ -23,6 +28,59 @@ from backend.app.services.character_service import (
     upsert_traits,
 )
 from backend.app.services.story_service import get_story
+
+def _translate_character_content(data: CharacterCreate, target_language: str) -> CharacterCreate:
+    """Translate player-facing text while preserving identity and visual prompts."""
+    if not target_language or target_language == "English":
+        return data
+
+    payload = {}
+    locations = {}
+
+    for field in ("role", "background"):
+        value = getattr(data, field)
+        if isinstance(value, str) and value.strip():
+            payload[field] = value
+            locations[field] = (field, None)
+
+    for field in ("goals", "fears", "secrets"):
+        for index, value in enumerate(getattr(data, field)):
+            if isinstance(value, str) and value.strip():
+                key = f"{field}__{index}"
+                payload[key] = value
+                locations[key] = (field, index)
+
+    if not payload:
+        return data
+
+    translated = TranslationService().translate_batch(
+        payload,
+        target_language=target_language,
+        preserve_terms=[data.name],
+    )
+
+    if set(translated) != set(payload):
+        raise ValueError("Translator returned an incomplete character translation.")
+
+    updates = {}
+    translated_lists = {}
+
+    for key in payload:
+        value = translated[key]
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"Empty translation returned for '{key}'.")
+
+        field, index = locations[key]
+        if index is None:
+            updates[field] = value
+        else:
+            if field not in translated_lists:
+                translated_lists[field] = list(getattr(data, field))
+            translated_lists[field][index] = value
+
+    updates.update(translated_lists)
+    return data.model_copy(update=updates)
+
 
 router = APIRouter(
     prefix="/stories/{story_id}/characters",
@@ -48,11 +106,26 @@ def create_new_character(
     current_user: User = Depends(get_current_user),
 ):
     """Add a character to a story."""
-    _require_story(story_id, current_user, db)
+    story = _require_story(story_id, current_user, db)
+
     try:
-        return create_character(db, story_id, data)
+        translated_data = _translate_character_content(
+            data,
+            story.story_language,
+        )
+    except (AITranslationError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Character translation failed: {exc}",
+        ) from exc
+
+    try:
+        return create_character(db, story_id, translated_data)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        )
 
 
 @router.get("", response_model=list[CharacterRead])

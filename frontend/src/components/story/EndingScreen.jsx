@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { endingsApi } from '../../api/client'
+import { useLanguage } from '../../context/LanguageContext'
 
 export default function EndingScreen({
   story,
@@ -11,6 +12,8 @@ export default function EndingScreen({
   onOpenGraph,
   onOpenMemories,
 }) {
+  const { t } = useLanguage()
+  const labels = t.ending
   const [matchingEnding, setMatchingEnding] = useState(null)
 
   useEffect(() => {
@@ -83,7 +86,7 @@ export default function EndingScreen({
 
             <div className="space-y-1">
               <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-[#C4AD88]">
-                THE CHRONICLE CONCLUDES · {sealText}
+                {labels.concludes} · {sealText}
               </p>
               <span className="text-xs font-mono text-[#858A8D] tracking-wider block">
                 {story?.title}
@@ -122,7 +125,7 @@ export default function EndingScreen({
             {currentScene?.haiku && (
               <div className="mx-auto max-w-lg rounded-xl border border-[#C4AD88]/30 bg-[#171C21]/70 p-5 backdrop-blur-sm">
                 <span className="block text-[9px] uppercase font-mono tracking-widest text-[#C4AD88] mb-1.5 text-center">
-                  俳句 · Final Poetic Reflection
+                  俳句 · {labels.poeticReflection}
                 </span>
                 <p className="font-cinematic italic text-base sm:text-lg text-[#C4AD88] leading-relaxed whitespace-pre-line text-center">
                   {currentScene.haiku}
@@ -139,16 +142,16 @@ export default function EndingScreen({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center divide-y sm:divide-y-0 sm:divide-x divide-white/[0.06]">
                 <div className="pt-2 sm:pt-0">
                   <span className="text-[9px] font-mono uppercase tracking-widest text-[#858A8D] block">
-                    Duration
+                    {labels.duration}
                   </span>
                   <span className="font-cinematic text-xl font-semibold text-[#F1EEE8] mt-0.5 block">
-                    Turn {turn}
+                    {t.reader.turn} {turn}
                   </span>
                 </div>
 
                 <div className="pt-2 sm:pt-0">
                   <span className="text-[9px] font-mono uppercase tracking-widest text-[#858A8D] block">
-                    Final Yūgen
+                    {labels.finalYugen}
                   </span>
                   <span className="font-cinematic text-xl font-semibold text-[#C4AD88] mt-0.5 block">
                     {yugen}%
@@ -157,19 +160,19 @@ export default function EndingScreen({
 
                 <div className="pt-2 sm:pt-0">
                   <span className="text-[9px] font-mono uppercase tracking-widest text-[#858A8D] block">
-                    Anchors
+                    {labels.anchors}
                   </span>
                   <span className="font-cinematic text-xl font-semibold text-[#D7DCE0] mt-0.5 block">
-                    {sceneCount} Scenes
+                    {sceneCount} {labels.scenes}
                   </span>
                 </div>
 
                 <div className="pt-2 sm:pt-0">
                   <span className="text-[9px] font-mono uppercase tracking-widest text-[#858A8D] block">
-                    Inhabitants
+                    {labels.inhabitants}
                   </span>
                   <span className="font-cinematic text-xl font-semibold text-[#F1EEE8] mt-0.5 block">
-                    {charCount > 0 ? `${charCount} Souls` : 'Solitary'}
+                    {charCount > 0 ? `${charCount} ${labels.souls}` : labels.solitary}
                   </span>
                 </div>
               </div>
@@ -180,22 +183,22 @@ export default function EndingScreen({
               5. PLAYER ACTIONS
           ───────────────────────────────────────────────────────────── */}
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3.5 max-w-xl mx-auto flex-wrap">
-            {/* 1. Return to Archive (Primary CTA) */}
+            {/* 1. {labels.returnArchive} (Primary CTA) */}
             <Link
               to="/dashboard"
               className="w-full sm:w-auto rounded-xl border border-[#A33B42] bg-[#A33B42] px-8 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#F1EEE8] hover:bg-[#702B34] transition shadow-[0_0_25px_rgba(163,59,66,0.4)] text-center"
             >
-              Return to Archive
+              {labels.returnArchive}
             </Link>
 
-            {/* 2. View Chronicle Timeline */}
+            {/* 2. {labels.viewChronicle} Timeline */}
             {onOpenTimeline && (
               <button
                 type="button"
                 onClick={onOpenTimeline}
                 className="w-full sm:w-auto rounded-xl border border-white/15 bg-[#1B2228] px-6 py-3.5 text-xs font-medium uppercase tracking-wider text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:text-white transition"
               >
-                View Chronicle
+                {labels.viewChronicle}
               </button>
             )}
 
@@ -206,18 +209,18 @@ export default function EndingScreen({
                 onClick={onOpenGraph}
                 className="w-full sm:w-auto rounded-xl border border-white/15 bg-[#1B2228] px-6 py-3.5 text-xs font-medium uppercase tracking-wider text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:text-white transition"
               >
-                Fate Map
+                {labels.fateMap}
               </button>
             )}
 
-            {/* 4. Memories Vault */}
+            {/* 4. {labels.memoriesVault} */}
             {onOpenMemories && (
               <button
                 type="button"
                 onClick={onOpenMemories}
                 className="w-full sm:w-auto rounded-xl border border-white/15 bg-[#1B2228] px-6 py-3.5 text-xs font-medium uppercase tracking-wider text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:text-white transition"
               >
-                Memories Vault
+                {labels.memoriesVault}
               </button>
             )}
 
@@ -226,12 +229,12 @@ export default function EndingScreen({
               to="/create"
               className="w-full sm:w-auto rounded-xl border border-[#C4AD88]/40 bg-transparent px-6 py-3.5 text-xs font-medium uppercase tracking-wider text-[#C4AD88] hover:bg-[#C4AD88]/10 hover:border-[#C4AD88] transition text-center"
             >
-              Begin New Journey →
+              {labels.beginJourney} →
             </Link>
           </div>
 
           <p className="text-[10px] font-mono text-[#5A5F63] pt-2">
-            Every choice left something behind. The manuscript is sealed.
+            {labels.footer}
           </p>
         </div>
       </div>

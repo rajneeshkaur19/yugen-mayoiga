@@ -170,7 +170,7 @@ def get_dynamic_choices(
                 generation_status="success",
                 generation_metadata={"reason": "Ending scene reached; no emergent paths."},
             )
-            _SCENE_CHOICE_CACHE[scene_cache_key] = empty_set
+            _SCENE_CHOICE_CACHE[turn_cache_key] = empty_set
             endpoint_timer["ending_scene"] = True
             return empty_set
 
@@ -187,10 +187,43 @@ def get_dynamic_choices(
         )
         if result.generation_status != ChoiceGenerationStatus.SUCCESS or not result.choices:
             loc = context.current_scene.location if context.current_scene else "surroundings"
+            lang = (context.story_language or "English").strip()
+            localized_endpoint_fallbacks = {
+                "English": (
+                    f"Examine the {loc} closely for obscured markings or subtle clues.",
+                    "Pause in the stillness and listen for distant echoes in the mist.",
+                ),
+                "Japanese": (
+                    f"{loc}の周囲を注意深く調べ、隠された印や手がかりを探す。",
+                    "静寂の中で立ち止まり、霧の向こうから響く音に耳を澄ます。",
+                ),
+                "Hindi": (
+                    f"{loc} के आसपास छिपे निशानों या सूक्ष्म संकेतों के लिए ध्यानपूर्वक जाँच करें।",
+                    "शांति में रुकें और कोहरे में दूर से आती गूँज को सुनें।",
+                ),
+                "French": (
+                    f"Examiner attentivement {loc} à la recherche d'indices ou de marques dissimulées.",
+                    "S'arrêter dans le silence et écouter les échos lointains dans la brume.",
+                ),
+            }
+            if lang not in localized_endpoint_fallbacks:
+                return DynamicChoiceSet(
+                    choices=[],
+                    generation_status=ChoiceGenerationStatus.FAILED,
+                    generation_metadata={
+                        "error": (
+                            f"Dynamic choice generation failed and no fallback is available "
+                            f"for unsupported language '{lang}'."
+                        ),
+                        "requested_language": lang,
+                    },
+                )
+
+            fb_text_1, fb_text_2 = localized_endpoint_fallbacks[lang]
             fallback_choices = [
                 DynamicChoice(
                     choice_id="emergent_fb_1",
-                    choice_text=f"Examine the {loc} closely for obscured markings or subtle clues.",
+                    choice_text=fb_text_1[:200],
                     action_intent="inspect",
                     target=loc,
                     approach="cautiously",
@@ -201,7 +234,7 @@ def get_dynamic_choices(
                 ),
                 DynamicChoice(
                     choice_id="emergent_fb_2",
-                    choice_text="Pause in the stillness and listen for distant echoes in the mist.",
+                    choice_text=fb_text_2[:200],
                     action_intent="listen",
                     target="mist",
                     approach="quietly",

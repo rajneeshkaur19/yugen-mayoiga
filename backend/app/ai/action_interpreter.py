@@ -22,7 +22,9 @@ from backend.app.ai.exceptions import (
     AIRateLimitError,
     AIResponseValidationError,
     AITimeoutError,
+    AITranslationError,
 )
+from backend.app.ai.language_guard import validate_output_language
 from backend.app.ai.prompts.action_prompt import (
     ACTION_INTERPRETER_SYSTEM_INSTRUCTION,
     build_action_user_prompt,
@@ -34,6 +36,7 @@ from backend.app.ai.schemas import (
     InterpretationStatus,
     StoryAIContext,
 )
+from backend.app.ai.translator import TranslationService
 
 
 def _strip_markdown_code_fences(text: str) -> str:
@@ -76,11 +79,43 @@ INJECTION_PATTERNS = [
 ]
 
 
+_LOCALIZED_INJECTION_MESSAGES: dict[str, tuple[str, str]] = {
+    "English": (
+        "Actions cannot directly alter internal game state or system rules.",
+        "Prompt injection or state override attempt intercepted.",
+    ),
+    "Japanese": (
+        "行動によってゲームの内部状態やシステム規則を直接変更することはできません。",
+        "プロンプトインジェクションまたは状態上書きの試みを遮断しました。",
+    ),
+    "Hindi": (
+        "क्रियाएँ आंतरिक गेम स्थिति या सिस्टम नियमों को सीधे नहीं बदल सकतीं।",
+        "प्रॉम्प्ट इंजेक्शन या स्थिति बदलने के प्रयास को रोका गया।",
+    ),
+    "French": (
+        "Les actions ne peuvent pas modifier directement l'état interne ni les règles du jeu.",
+        "Tentative d'injection de prompt ou de contournement des règles interceptée.",
+    ),
+}
+
+
+def _cap_300(text: str) -> str:
+    clean = text.strip()
+    if len(clean) > 300:
+        return clean[:297].rstrip() + "..."
+    return clean
+
+
 class ActionInterpreter:
     """Dedicated service for interpreting player natural-language actions into structured intent."""
 
-    def __init__(self, provider: Optional[BaseLLMProvider] = None) -> None:
+    def __init__(
+        self,
+        provider: Optional[BaseLLMProvider] = None,
+        translator: Optional[TranslationService] = None,
+    ) -> None:
         self._provider = provider
+        self._translator = translator
 
     def _resolve_provider(self) -> Optional[BaseLLMProvider]:
         if self._provider is not None:
@@ -89,6 +124,59 @@ class ActionInterpreter:
             return get_default_provider()
         except AIConfigurationError:
             return None
+
+    def _resolve_translator(self) -> TranslationService:
+        if self._translator is None:
+            self._translator = TranslationService()
+        return self._translator
+
+    def _localize_user_facing_fields(
+        self,
+        action: InterpretedAction,
+        context: StoryAIContext,
+    ) -> InterpretedAction:
+        """Translate user-facing fields (clarification_needed, reasoning_summary) into story_language.
+
+        Never translates structural fields (action_intent, target, approach,
+        character_target, original_text, parameters, confidence, boolean flags).
+        Raises ``AITranslationError`` if translation is required and fails.
+        """
+        story_lang = (context.story_language or "English").strip()
+        if story_lang == "English":
+            return action
+
+        fields_to_translate: dict[str, str] = {}
+        for field_name in ("clarification_needed", "reasoning_summary"):
+            val = getattr(action, field_name)
+            if isinstance(val, str) and val.strip():
+                ok, _ = validate_output_language(val.strip(), story_lang)
+                if not ok:
+                    fields_to_translate[field_name] = val.strip()
+
+        if not fields_to_translate:
+            return action
+
+        preserve_terms = [c.name for c in context.characters if c.name]
+        translator = self._resolve_translator()
+
+        if len(fields_to_translate) == 1:
+            key, val = next(iter(fields_to_translate.items()))
+            translated = translator.translate_text(
+                val,
+                target_language=story_lang,
+                preserve_terms=preserve_terms,
+                validate_script=True,
+            )
+            updates = {key: _cap_300(translated)}
+        else:
+            translated_map = translator.translate_batch(
+                fields_to_translate,
+                target_language=story_lang,
+                preserve_terms=preserve_terms,
+            )
+            updates = {k: _cap_300(v) for k, v in translated_map.items()}
+
+        return action.model_copy(update=updates)
 
     def interpret(
         self,
@@ -122,10 +210,21 @@ class ActionInterpreter:
             )
 
         clean_text = player_text.strip()
+        story_lang = (context.story_language or "English").strip()
 
         # Guard against overt prompt injection patterns early
         for pat in INJECTION_PATTERNS:
             if pat.search(clean_text):
+                if story_lang not in _LOCALIZED_INJECTION_MESSAGES:
+                    return ActionInterpretationResult(
+                        interpreted_action=None,
+                        status=InterpretationStatus.FAILED,
+                        error_message=(
+                            f"Unsupported story language '{story_lang}' for localized "
+                            "action security response."
+                        ),
+                    )
+                clarification_msg, summary_msg = _LOCALIZED_INJECTION_MESSAGES[story_lang]
                 action = InterpretedAction(
                     original_text=clean_text,
                     action_intent="other",
@@ -135,8 +234,8 @@ class ActionInterpreter:
                     parameters={},
                     confidence=0,
                     is_ambiguous=False,
-                    clarification_needed="Actions cannot directly alter internal game state or system rules.",
-                    reasoning_summary="Prompt injection or state override attempt intercepted.",
+                    clarification_needed=clarification_msg,
+                    reasoning_summary=summary_msg,
                     is_supported=False,
                 )
                 return ActionInterpretationResult(
@@ -238,6 +337,14 @@ class ActionInterpreter:
                 status = InterpretationStatus.UNSUPPORTED
             else:
                 status = InterpretationStatus.SUCCESS
+
+            # Localize user-visible fields (clarification_needed, reasoning_summary)
+            # for non-English stories.  Structural fields are never translated.
+            try:
+                action = self._localize_user_facing_fields(action, context)
+            except (AITranslationError, Exception):
+                # Non-critical: leave original text if translation fails
+                pass
 
             return ActionInterpretationResult(
                 interpreted_action=action,

@@ -27,6 +27,7 @@ from backend.app.ai.exceptions import (
     AIRateLimitError,
     AIResponseValidationError,
     AITimeoutError,
+    AITranslationError,
 )
 from backend.app.ai.language_guard import language_script_directive, validate_output_language
 from backend.app.ai.prompts.narrative_prompt import (
@@ -38,6 +39,7 @@ from backend.app.ai.schemas import (
     NarrativeGenerationResult,
     StoryAIContext,
 )
+from backend.app.ai.translator import TranslationService
 
 
 def _strip_markdown_code_fence(text: str) -> str:
@@ -77,10 +79,12 @@ class NarrativeGenerator:
         self,
         provider: Optional[BaseLLMProvider] = None,
         max_retries: int = 2,
+        translator: Optional[TranslationService] = None,
     ) -> None:
-        """Initialize the narrative generator with an optional provider override."""
+        """Initialize the narrative generator with optional provider and translator overrides."""
         self._provider = provider
         self.max_retries = max_retries
+        self._translator = translator
 
     @property
     def provider(self) -> BaseLLMProvider:
@@ -88,6 +92,13 @@ class NarrativeGenerator:
         if self._provider is None:
             self._provider = get_default_provider()
         return self._provider
+
+    @property
+    def translator(self) -> TranslationService:
+        """Lazily resolve the translation service if not injected at initialization."""
+        if self._translator is None:
+            self._translator = TranslationService()
+        return self._translator
 
     def generate_narrative(
         self,
@@ -275,9 +286,24 @@ class NarrativeGenerator:
                 except Exception:
                     pass
 
-            raise AIResponseValidationError(
-                f"Generated narrative did not match requested language '{context.story_language}': {lang_err}",
-                details={"requested_language": context.story_language, "raw_response": raw_text},
-            )
+            # Controlled fallback: translate the validated narrative into story_language
+            # via Ollama (translategemma:4b). Never silently return English on failure.
+            preserve_terms = [c.name for c in context.characters if c.name]
+            try:
+                return self.translator.translate_narrative_result(
+                    result,
+                    target_language=context.story_language,
+                    preserve_terms=preserve_terms,
+                )
+            except AITranslationError as exc:
+                raise AIResponseValidationError(
+                    f"Generated narrative did not match requested language '{context.story_language}' "
+                    f"and translation fallback failed: {exc}",
+                    details={
+                        "requested_language": context.story_language,
+                        "raw_response": raw_text,
+                        "translation_error": str(exc),
+                    },
+                ) from exc
 
         return result

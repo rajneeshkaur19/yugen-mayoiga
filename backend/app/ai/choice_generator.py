@@ -22,6 +22,7 @@ from backend.app.ai.exceptions import (
     AIRateLimitError,
     AIResponseValidationError,
     AITimeoutError,
+    AITranslationError,
 )
 from backend.app.ai.language_guard import validate_output_language
 from backend.app.ai.prompts.choice_prompt import (
@@ -36,6 +37,7 @@ from backend.app.ai.schemas import (
     DynamicChoiceSet,
     StoryAIContext,
 )
+from backend.app.ai.translator import TranslationService
 
 
 def _strip_markdown_code_fences(text: str) -> str:
@@ -77,8 +79,18 @@ def _parse_json_robust(text: str) -> Any:
 class DynamicChoiceGenerator:
     """Dedicated service for generating context-aware narrative choices via LLM."""
 
-    def __init__(self, provider: Optional[BaseLLMProvider] = None) -> None:
+    def __init__(
+        self,
+        provider: Optional[BaseLLMProvider] = None,
+        translator: Optional[TranslationService] = None,
+    ) -> None:
         self._provider = provider
+        self._translator = translator
+
+    def _resolve_translator(self) -> TranslationService:
+        if self._translator is None:
+            self._translator = TranslationService()
+        return self._translator
 
     def _resolve_provider(self) -> Optional[BaseLLMProvider]:
         if self._provider is not None:
@@ -301,14 +313,39 @@ class DynamicChoiceGenerator:
                 context.story_language,
             )
             if not is_lang_valid:
-                return DynamicChoiceSet(
-                    choices=[],
-                    generation_status=ChoiceGenerationStatus.FAILED,
-                    generation_metadata={
-                        "error": f"Generated choices did not match requested language '{context.story_language}': {lang_err}",
-                        "requested_language": context.story_language,
-                    },
-                )
+                # Controlled fallback: translate choices via Ollama (translategemma:4b).
+                # Only attempt translation for non-English stories.
+                if context.story_language != "English":
+                    try:
+                        preserve_terms = [c.name for c in context.characters if c.name]
+                        translator = self._resolve_translator()
+                        translated_choices = translator.translate_dynamic_choices(
+                            validated_choices,
+                            target_language=context.story_language,
+                            preserve_terms=preserve_terms,
+                        )
+                        validated_choices = translated_choices
+                    except (AITranslationError, Exception) as exc:
+                        return DynamicChoiceSet(
+                            choices=[],
+                            generation_status=ChoiceGenerationStatus.FAILED,
+                            generation_metadata={
+                                "error": (
+                                    f"Generated choices did not match requested language "
+                                    f"'{context.story_language}' and translation failed: {exc}"
+                                ),
+                                "requested_language": context.story_language,
+                            },
+                        )
+                else:
+                    return DynamicChoiceSet(
+                        choices=[],
+                        generation_status=ChoiceGenerationStatus.FAILED,
+                        generation_metadata={
+                            "error": f"Generated choices did not match requested language '{context.story_language}': {lang_err}",
+                            "requested_language": context.story_language,
+                        },
+                    )
 
             status = (
                 ChoiceGenerationStatus.SUCCESS

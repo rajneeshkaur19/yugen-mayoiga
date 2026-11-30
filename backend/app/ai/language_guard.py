@@ -1,8 +1,8 @@
 """Language fidelity guard for AI-generated narrative and choice outputs.
 
-Ensures that when a non-English language (especially non-Latin scripts such as
-Japanese or Hindi) is requested, the model's output actually contains text in
-that language rather than silently returning English.
+Ensures that when a non-English language (Japanese, Hindi, or French) is
+requested, the model's output actually matches that language rather than
+silently returning English or another unrelated script.
 """
 
 from __future__ import annotations
@@ -12,12 +12,58 @@ from typing import Tuple
 
 _JAPANESE_SCRIPT_RE = re.compile(r"[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9fff]")
 _DEVANAGARI_SCRIPT_RE = re.compile(r"[\u0900-\u097f]")
+
+# Markers distinctive of French prose: French diacritics, French elisions
+# (l', d', c', qu', j', s', n' before a vowel/h), and common French words
+# that do not overlap with everyday English words (avoiding e.g. son/ton/plus).
 _FRENCH_MARKERS_RE = re.compile(
     r"[àâäæçéèêëîïôœùûüÿ]|"
-    r"\b(le|la|les|un|une|des|et|ou|dans|sur|avec|pour|est|sont|vous|nous|je|tu|il|elle|"
-    r"ce|cette|qui|que|quoi|mais|où|pas|plus|aux|du|au|mon|ton|son|ma|ta|sa)\b",
+    r"(?:^|[\s\"'(\[])(?:[lcdjsn]|qu)[’'][a-zàâäæçéèêëîïôœùûüÿh]|"
+    r"\b(le|la|les|un|une|des|et|ou|dans|sur|sous|vers|chez|sans|avec|pour|"
+    r"est|sont|suis|sommes|êtes|vous|nous|je|tu|il|elle|ils|elles|"
+    r"ce|cet|cette|ces|qui|que|quoi|dont|mais|où|pas|aux|du|au|"
+    r"mon|ma|ta|sa|mes|tes|ses|nos|vos|leur|leurs|ici|rien|tout)\b",
     re.IGNORECASE,
 )
+
+# Characters permitted in French text (printable ASCII, whitespace, Latin-1 accents,
+# œ/Œ/Ÿ, Unicode general punctuation like curly quotes/em-dash/ellipsis, and €).
+# Any character outside this set (e.g. Japanese, Devanagari, Cyrillic, Arabic) is non-French.
+_NON_FRENCH_SCRIPT_RE = re.compile(
+    r"[^\x20-\x7e\r\n\t\u00a0-\u00ff\u0152\u0153\u0178\u2000-\u206f\u20ac]"
+)
+
+# Conservative detection of purely ASCII English text used when checking short
+# French outputs (< 25 chars) that contain no French diacritics or markers.
+# Carefully excludes French homographs such as "a", "or", "but", "on", "an", "as".
+_ENGLISH_ONLY_WORDS_RE = re.compile(
+    r"\b(the|of|in|at|to|for|and|with|from|that|this|these|those|"
+    r"is|are|was|were|has|have|had|not|be|been|by|if|then|than|"
+    r"will|would|could|should|may|might|must|its|his|her|their|our|your|my|"
+    r"we|they|you|he|she|it|what|where|when|how|why|who|"
+    r"into|onto|upon|out|up|down|away|about|through|over|under|again|"
+    r"look|open|close|walk|step|run|ask|tell|speak|wait|follow|"
+    r"examine|inspect|search|check|please|clarify|specify|choose|select|"
+    r"enter|unknown|stay|eerie|gloomy|bleak|ominous|dark|cold|old|"
+    r"mist|fog|shrine|door|path|light|wind|night)\b",
+    re.IGNORECASE,
+)
+_NON_ASCII_RE = re.compile(r"[^\x00-\x7f]")
+
+
+def _is_clearly_english(text: str) -> bool:
+    """Return True when an ASCII-only string unambiguously looks like English."""
+    if _NON_ASCII_RE.search(text):
+        return False
+    words = text.strip().split()
+    if not words:
+        return False
+    if _ENGLISH_ONLY_WORDS_RE.search(text):
+        return True
+    # 4+ ASCII-only words with zero French markers almost certainly aren't French
+    if len(words) >= 4:
+        return True
+    return False
 
 
 def validate_output_language(text: str, story_language: str) -> Tuple[bool, str | None]:
@@ -50,12 +96,28 @@ def validate_output_language(text: str, story_language: str) -> Tuple[bool, str 
         return True, None
 
     if lang == "French":
-        # Allow short strings if they have at least one French marker; for longer passages
-        # require at least one French diacritic or common French function word.
-        if len(clean) >= 25 and not _FRENCH_MARKERS_RE.search(clean):
+        if _NON_FRENCH_SCRIPT_RE.search(clean):
+            return (
+                False,
+                "Model output contained non-French script characters even though French was requested.",
+            )
+
+        if _FRENCH_MARKERS_RE.search(clean):
+            return True, None
+
+        if len(clean) >= 25:
             return (
                 False,
                 "Model output did not appear to be in French even though French was requested.",
+            )
+
+        # Short text (< 25 chars) without French markers: reject clearly English
+        # strings, while conservatively allowing short proper nouns (e.g. "Mayoiga")
+        # and unaccented 1-3 word French phrases (e.g. "Attendre ici", "Sanctuaire").
+        if _is_clearly_english(clean):
+            return (
+                False,
+                "Short output appears to be English rather than French even though French was requested.",
             )
         return True, None
 

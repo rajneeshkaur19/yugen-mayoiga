@@ -233,6 +233,25 @@ export default function LandingPage() {
               <a href="#world" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">World State</a>
               <a href="#explore" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">Explore</a>
             </nav>
+            <div className="border-t border-white/10 pt-4">
+              <p className="mb-2 text-xs uppercase tracking-wider text-[#C4AD88]">Language</p>
+              <div className="grid grid-cols-4 gap-2">
+                {languages.map((l) => (
+                  <button
+                    key={l.code}
+                    type="button"
+                    onClick={() => setSelectedLanguage(l.code)}
+                    className={`rounded border px-2 py-2 text-xs ${
+                      selectedLanguage === l.code
+                        ? 'border-[#C4AD88] bg-[#C4AD88]/10 text-[#C4AD88]'
+                        : 'border-white/10 text-[#B5B2AC]'
+                    }`}
+                  >
+                    {l.native}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="pt-4 border-t border-white/10 flex flex-col gap-3">
               <Link
                 to="/login"
