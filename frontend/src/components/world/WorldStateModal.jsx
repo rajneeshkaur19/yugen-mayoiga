@@ -1,3 +1,4 @@
+import { useLanguage } from '../../context/LanguageContext'
 import { useMemo, useState } from 'react'
 
 const TABS = [
@@ -53,6 +54,7 @@ export default function WorldStateModal({
   scenes = [],
   storyTitle = '',
 }) {
+  const { t } = useLanguage()
   const [activeTab, setActiveTab] = useState('atmosphere')
   const [expandedLocationId, setExpandedLocationId] = useState(null)
   const [expandedVarKey, setExpandedVarKey] = useState(null)
@@ -105,7 +107,7 @@ export default function WorldStateModal({
                   <span
                     className="font-cinematic text-xl text-[#C4AD88]"
                     style={{ fontFamily: 'serif' }}
-                    title="Realm"
+                    title={t.ui.realm}
                   >
                     界
                   </span>
@@ -140,7 +142,7 @@ export default function WorldStateModal({
             <button
               onClick={onClose}
               className="shrink-0 rounded-lg border border-white/10 p-2 text-[#858A8D] hover:border-white/20 hover:text-[#F1EEE8] transition"
-              aria-label="Close World Matrix"
+              aria-label={t.ui.closeWorld}
             >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

@@ -7,9 +7,12 @@
   useState,
 } from 'react'
 
+import { useLanguage } from './LanguageContext'
+
 const ToastContext = createContext(null)
 
 export function ToastProvider({ children }) {
+  const { t } = useLanguage()
   const [toast, setToast] = useState(null)
   const timeoutRef = useRef(null)
 
@@ -80,7 +83,7 @@ export function ToastProvider({ children }) {
               type="button"
               onClick={dismissToast}
               className="text-lg leading-none opacity-60 transition hover:opacity-100"
-              aria-label="Dismiss notification"
+              aria-label={t.ui.dismiss}
             >
               ×
             </button>

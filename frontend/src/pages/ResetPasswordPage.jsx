@@ -2,8 +2,10 @@
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { authApi } from '../api/client'
 import { useToast } from '../context/ToastContext'
+import { useLanguage } from '../context/LanguageContext'
 
 export default function ResetPasswordPage() {
+  const { t } = useLanguage()
   const { showToast } = useToast()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -17,28 +19,28 @@ export default function ResetPasswordPage() {
   const strength = !password
     ? ''
     : password.length < 8
-      ? 'Weak'
+      ? t.auth.recovery.weak
       : password.length < 12
-        ? 'Fair'
+        ? t.auth.recovery.fair
         : /[A-Z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password)
-          ? 'Strong'
-          : 'Good'
+          ? t.auth.recovery.strong
+          : t.auth.recovery.good
 
   async function handleSubmit(event) {
     event.preventDefault()
 
     if (!token) {
-      showToast('Invalid or expired reset link.', 'error')
+      showToast(t.auth.recovery.invalid, 'error')
       return
     }
 
     if (password.length < 8 || password.length > 128) {
-      showToast('Password must be between 8 and 128 characters.', 'error')
+      showToast(t.auth.recovery.length, 'error')
       return
     }
 
     if (password !== confirmPassword) {
-      showToast('Passwords do not match.', 'error')
+      showToast(t.auth.recovery.mismatch, 'error')
       return
     }
 
@@ -46,10 +48,10 @@ export default function ResetPasswordPage() {
 
     try {
       const result = await authApi.resetPassword(token, password)
-      showToast(result.message || 'Password updated successfully!', 'success')
+      showToast(result.message || t.auth.recovery.updated, 'success')
       navigate('/login', { replace: true })
     } catch (error) {
-      showToast(error.message || 'Unable to update password.', 'error')
+      showToast(error.message || t.auth.recovery.updateError, 'error')
     } finally {
       setSubmitting(false)
     }
@@ -101,14 +103,14 @@ export default function ResetPasswordPage() {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm text-white outline-none"
-                  placeholder="At least 8 characters"
+                  placeholder={t.auth.recovery.passwordPlaceholder}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
                   className="px-4 text-xs text-amber-200/70 hover:text-amber-100"
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? t.auth.recovery.hide : t.auth.recovery.show}
                 </button>
               </div>
               {strength && (
@@ -132,7 +134,7 @@ export default function ResetPasswordPage() {
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
                 className="w-full rounded-lg border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none focus:border-amber-200/50"
-                placeholder="Enter password again"
+                placeholder={t.auth.recovery.confirmPlaceholder}
               />
             </div>
 
@@ -141,7 +143,7 @@ export default function ResetPasswordPage() {
               disabled={submitting}
               className="w-full rounded-lg bg-amber-100 px-4 py-3 text-sm font-semibold text-[#171713] transition hover:bg-amber-200 disabled:opacity-50"
             >
-              {submitting ? 'Updating...' : 'Update password'}
+              {submitting ? t.auth.recovery.updating : t.auth.recovery.update}
             </button>
           </form>
         )}

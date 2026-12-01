@@ -1,3 +1,4 @@
+import { useLanguage } from '../../context/LanguageContext'
 import { useEffect, useMemo, useState } from 'react'
 import { charactersApi, memoriesApi } from '../../api/client'
 
@@ -8,6 +9,7 @@ export default function CharacterDossierModal({
   relationships = {},
   storyId = null,
 }) {
+  const { t } = useLanguage()
   const [dbCharacters, setDbCharacters] = useState([])
   const [characterMemories, setCharacterMemories] = useState([])
   const [loadingExtras, setLoadingExtras] = useState(false)
@@ -264,7 +266,7 @@ export default function CharacterDossierModal({
           <button
             onClick={onClose}
             className="rounded-lg border border-white/10 p-2 text-[#858A8D] hover:border-white/20 hover:text-white transition"
-            title="Close dossier"
+            title={t.ui.closeDossier}
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

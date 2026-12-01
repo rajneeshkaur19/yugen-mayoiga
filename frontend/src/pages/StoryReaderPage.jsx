@@ -278,7 +278,7 @@ export default function StoryReaderPage() {
       setScenes(getList(sceneData))
       const nextSceneId = result.current_scene_id || state.current_scene_id
       setCurrentSceneId(nextSceneId)
-      showToast('Your choice has shaped the story.', 'success')
+      showToast(t.ui.choiceSaved, 'success')
 
       // Post-action AI narrative continuation
       triggerNarrativeContinuation({ choice_text: choice.choice_text })
@@ -311,7 +311,7 @@ export default function StoryReaderPage() {
         setScenes(getList(sceneData))
         const nextSceneId = res.story_action_result?.current_scene_id || state.current_scene_id
         setCurrentSceneId(nextSceneId)
-        showToast('The story responds to your action.', 'success')
+        showToast(t.ui.actionResponse, 'success')
 
         // Post-action AI narrative continuation
         triggerNarrativeContinuation({ choice_text: dynamicChoice.choice_text })
@@ -322,7 +322,7 @@ export default function StoryReaderPage() {
         setClarificationMessage(res.clarification_needed || 'The action is ambiguous.')
       } else if (res.status === 'unavailable') {
         setValidationError('AI action interpretation is temporarily unavailable.')
-        showToast('AI service temporarily unavailable.', 'error')
+        showToast(t.ui.aiUnavailable, 'error')
       }
     } catch (err) {
       setValidationError(err.message || 'Unable to apply this dynamic path.')
@@ -358,7 +358,7 @@ export default function StoryReaderPage() {
         setScenes(getList(sceneData))
         const nextSceneId = res.story_action_result?.current_scene_id || state.current_scene_id
         setCurrentSceneId(nextSceneId)
-        showToast('Your action unfolds in the world.', 'success')
+        showToast(t.ui.actionUnfolds, 'success')
 
         // Post-action AI narrative continuation
         triggerNarrativeContinuation({ free_text: trimmed })
@@ -369,7 +369,7 @@ export default function StoryReaderPage() {
         showToast(res.validation_error || 'Action rejected.', 'error')
       } else if (res.status === 'unavailable') {
         setValidationError('AI interpretation is currently unavailable. You may select an established choice.')
-        showToast('AI interpretation unavailable.', 'error')
+        showToast(t.ui.interpretUnavailable, 'error')
       }
     } catch (err) {
       setValidationError(err.message || 'Unable to process your action.')
@@ -380,7 +380,7 @@ export default function StoryReaderPage() {
   }
 
   function handleQuickSave() {
-    showToast('Chronicle progress saved.', 'success')
+    showToast(t.ui.progressSaved, 'success')
   }
 
   if (loading) {
@@ -502,7 +502,7 @@ export default function StoryReaderPage() {
             <button
               onClick={handleQuickSave}
               className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B2228]/80 px-3 py-1.5 text-xs text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:text-[#F1EEE8] transition"
-              title="Save current progress"
+              title={t.ui.saveProgress}
             >
               <span className="text-[11px] text-[#C4AD88]">💾</span>
               <span className="hidden sm:inline">Save</span>
@@ -751,7 +751,7 @@ export default function StoryReaderPage() {
                       <button
                         onClick={() => setClarificationMessage(null)}
                         className="text-[#858A8D] hover:text-white transition text-sm"
-                        title="Dismiss"
+                        title={t.ui.dismiss}
                       >
                         ×
                       </button>
@@ -774,7 +774,7 @@ export default function StoryReaderPage() {
                       <button
                         onClick={() => setValidationError(null)}
                         className="text-[#858A8D] hover:text-white transition text-sm"
-                        title="Dismiss"
+                        title={t.ui.dismiss}
                       >
                         ×
                       </button>
@@ -797,7 +797,7 @@ export default function StoryReaderPage() {
                         value={freeText}
                         onChange={(e) => setFreeText(e.target.value)}
                         maxLength={300}
-                        placeholder="What do you do? (e.g. Inspect the photograph carefully)"
+                        placeholder={t.ui.actionPlaceholder}
                         className="w-full rounded-xl border border-white/10 bg-[#1B2228]/90 py-3 pl-4 pr-24 text-sm text-[#F1EEE8] placeholder:text-[#858A8D]/60 focus:border-[#C4AD88] focus:bg-[#101317] focus:outline-none transition shadow-inner disabled:opacity-50"
                       >
                       </input>
@@ -911,7 +911,7 @@ export default function StoryReaderPage() {
             <div
               onClick={() => setWorldModalOpen(true)}
               className="hidden md:flex items-center gap-2 rounded-full border border-white/10 bg-[#1B2228] px-3 py-1 text-xs cursor-pointer hover:border-[#C4AD88]/50 transition"
-              title="Click to view full world state"
+              title={t.ui.viewWorld}
             >
               <span className="text-[10px] text-[#858A8D] font-mono">YŪGEN</span>
               <span className="font-mono text-[#C4AD88]">{runtime?.yugen_meter ?? 0}%</span>

@@ -1,3 +1,4 @@
+import { useLanguage } from '../../context/LanguageContext'
 import { useMemo, useState } from 'react'
 
 // ─── Filter tab definitions ────────────────────────────────────────────────────
@@ -180,6 +181,7 @@ function SceneCard({ scene, status, index, isExpanded, onToggle, isLast }) {
 
 // ─── Main component ────────────────────────────────────────────────────────────
 export default function TimelineModal({ isOpen, onClose, scenes = [], currentSceneId, turnNumber = 1, storyTitle = '' }) {
+  const { t } = useLanguage()
   const [activeFilter, setActiveFilter] = useState('all')
   const [expandedId, setExpandedId] = useState(null)
 
@@ -258,7 +260,7 @@ export default function TimelineModal({ isOpen, onClose, scenes = [], currentSce
                   <span
                     className="font-cinematic text-xl text-[#C4AD88]"
                     style={{ fontFamily: 'serif' }}
-                    title="Chronicle"
+                    title={t.ui.chronicle}
                   >
                     記
                   </span>
@@ -294,7 +296,7 @@ export default function TimelineModal({ isOpen, onClose, scenes = [], currentSce
             <button
               onClick={onClose}
               className="shrink-0 rounded-lg border border-white/10 p-2 text-[#858A8D] hover:border-white/20 hover:text-[#F1EEE8] transition"
-              aria-label="Close chronicle"
+              aria-label={t.ui.closeChronicle}
             >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

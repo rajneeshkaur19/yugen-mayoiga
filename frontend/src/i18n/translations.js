@@ -1,4 +1,4 @@
-﻿export const SUPPORTED_LANGUAGES = [
+export const SUPPORTED_LANGUAGES = [
   { code: 'EN', storyLanguage: 'English', label: 'English', native: 'English' },
   { code: 'JA', storyLanguage: 'Japanese', label: 'Japanese', native: '日本語' },
   { code: 'HI', storyLanguage: 'Hindi', label: 'Hindi', native: 'हिन्दी' },
@@ -661,3 +661,161 @@ export const translations = {
     },
   },
 }
+
+// DAY1_RUNTIME_COMPLETION_PATCH
+const day1Extra = {
+  EN: {
+    landing: {
+      aboutEstate:"About the Estate", affection:"Affection", beginJourney:"Begin Your Journey",
+      branchGraph:"Branching Story Graph", chronicles:"Chronicles", createAccount:"Create Account",
+      descend:"Scroll to Discover", dossiers:"Character Dossiers", environment:"Environment",
+      errorSubmit:"Something went wrong. Please try again.", exploreLibrary:"Explore the Library",
+      fear:"Fear", impressions:"Impressions", memory:"Memory", mobileAbout:"About",
+      mobileBranching:"Branching Choices", mobileCharacters:"Characters", mobileExplore:"Explore",
+      mobileLanguage:"Interface Language", mobileWorld:"World State", narrative:"Narrative",
+      observed:"Observed", passwordRecovery:"Password Recovery", psychological:"Psychological",
+      sanctuary:"A Sanctuary of Stories", suspicion:"Suspicion", temporal:"Temporal",
+      triggers:"Triggers", trust:"Trust", worldState:"World State"
+    },
+    ui: {
+      dismiss:"Dismiss",toggleMenu:"Toggle menu",chronicleCreated:"Story created",
+      chronicleRequired:"Please select a story",imageGenerated:"Image generated",
+      providerKey:"Provider key",realmNameRequired:"Realm name is required",
+      realmRequired:"Please select a realm",titleRequired:"Title is required",
+      departed:"Departed",detailsPlaceholder:"Enter details",moodPlaceholder:"Describe the mood",
+      premisePlaceholder:"Describe your story premise",realmNamePlaceholder:"Enter realm name",
+      settingPlaceholder:"Describe the setting",storyTitlePlaceholder:"Enter story title",
+      accountCreated:"Account created",deleteStory:"Delete story",emailPlaceholder:"Enter email",
+      passwordLength:"Password must be at least 8 characters",passwordMismatch:"Passwords do not match",
+      passwordPlaceholder:"Enter password",usernameInvalid:"Invalid username",welcome:"Welcome",
+      actionResponse:"Action response",actionUnfolds:"Your action unfolds",aiUnavailable:"AI is currently unavailable",
+      choiceSaved:"Choice saved",confirmPlaceholder:"Type CONFIRM to continue",
+      interpretUnavailable:"Action interpretation unavailable",progressSaved:"Progress saved",
+      saveProgress:"Save progress",usernamePlaceholder:"Enter username",actionPlaceholder:"Describe your action",
+      closeDossier:"Close character dossier",viewWorld:"View world state",closeGraph:"Close story graph",
+      focusScene:"Focus scene",resetView:"Reset view",searchMemories:"Search memories",
+      zoomIn:"Zoom in",zoomOut:"Zoom out",chronicle:"Chronicle",closeChronicle:"Close chronicle",
+      closeWorld:"Close world state",realm:"Realm"
+    }
+  },
+  JA: {
+    landing: {
+      aboutEstate:"屋敷について",affection:"愛情",beginJourney:"旅を始める",
+      branchGraph:"分岐ストーリー",chronicles:"物語",createAccount:"アカウント作成",
+      descend:"スクロールして発見",dossiers:"人物紹介",environment:"環境",
+      errorSubmit:"エラーが発生しました。もう一度お試しください。",
+      exploreLibrary:"物語一覧を見る",fear:"恐怖",impressions:"印象",memory:"記憶",
+      mobileAbout:"概要",mobileBranching:"分岐する選択",mobileCharacters:"登場人物",
+      mobileExplore:"探索",mobileLanguage:"表示言語",mobileWorld:"世界の状態",
+      narrative:"物語",observed:"観察",passwordRecovery:"パスワード再設定",
+      psychological:"心理",sanctuary:"物語の聖域",suspicion:"疑念",temporal:"時間",
+      triggers:"きっかけ",trust:"信頼",worldState:"世界の状態"
+    },
+    ui: {
+      dismiss:"閉じる",toggleMenu:"メニューを切り替える",chronicleCreated:"物語を作成しました",
+      chronicleRequired:"物語を選択してください",imageGenerated:"画像を生成しました",
+      providerKey:"プロバイダーキー",realmNameRequired:"舞台名を入力してください",
+      realmRequired:"舞台を選択してください",titleRequired:"タイトルを入力してください",
+      departed:"離脱済み",detailsPlaceholder:"詳細を入力",moodPlaceholder:"雰囲気を入力",
+      premisePlaceholder:"物語の概要を入力",realmNamePlaceholder:"舞台名を入力",
+      settingPlaceholder:"舞台を入力",storyTitlePlaceholder:"物語のタイトルを入力",
+      accountCreated:"アカウントを作成しました",deleteStory:"物語を削除",
+      emailPlaceholder:"メールアドレスを入力",passwordLength:"パスワードは8文字以上必要です",
+      passwordMismatch:"パスワードが一致しません",passwordPlaceholder:"パスワードを入力",
+      usernameInvalid:"ユーザー名が無効です",welcome:"ようこそ",actionResponse:"行動への反応",
+      actionUnfolds:"行動が展開されます",aiUnavailable:"AIは現在利用できません",
+      choiceSaved:"選択を保存しました",confirmPlaceholder:"続行するにはCONFIRMと入力",
+      interpretUnavailable:"行動を解釈できません",progressSaved:"進行状況を保存しました",
+      saveProgress:"進行状況を保存",usernamePlaceholder:"ユーザー名を入力",
+      actionPlaceholder:"行動を入力",closeDossier:"人物紹介を閉じる",viewWorld:"世界の状態を見る",
+      closeGraph:"分岐図を閉じる",focusScene:"場面に焦点を合わせる",resetView:"表示をリセット",
+      searchMemories:"記憶を検索",zoomIn:"拡大",zoomOut:"縮小",chronicle:"物語",
+      closeChronicle:"物語を閉じる",closeWorld:"世界の状態を閉じる",realm:"舞台"
+    }
+  },
+  HI: {
+    landing: {
+      aboutEstate:"इस स्थान के बारे में",affection:"स्नेह",beginJourney:"यात्रा शुरू करें",
+      branchGraph:"शाखाबद्ध कहानी",chronicles:"कहानियाँ",createAccount:"खाता बनाएँ",
+      descend:"आगे जानने के लिए स्क्रॉल करें",dossiers:"पात्र परिचय",environment:"परिवेश",
+      errorSubmit:"कुछ गलत हुआ। कृपया फिर कोशिश करें।",exploreLibrary:"कहानी संग्रह देखें",
+      fear:"डर",impressions:"अनुभूतियाँ",memory:"यादें",mobileAbout:"परिचय",
+      mobileBranching:"कहानी के विकल्प",mobileCharacters:"पात्र",mobileExplore:"खोजें",
+      mobileLanguage:"इंटरफ़ेस भाषा",mobileWorld:"दुनिया की स्थिति",narrative:"कथा",
+      observed:"देखा गया",passwordRecovery:"पासवर्ड वापस पाएँ",psychological:"मनोवैज्ञानिक",
+      sanctuary:"कहानियों का आश्रय",suspicion:"संदेह",temporal:"समय",
+      triggers:"प्रेरक घटनाएँ",trust:"विश्वास",worldState:"दुनिया की स्थिति"
+    },
+    ui: {
+      dismiss:"बंद करें",toggleMenu:"मेनू बदलें",chronicleCreated:"कहानी बन गई",
+      chronicleRequired:"कृपया कहानी चुनें",imageGenerated:"चित्र तैयार हो गया",
+      providerKey:"प्रदाता कुंजी",realmNameRequired:"स्थान का नाम आवश्यक है",
+      realmRequired:"कृपया स्थान चुनें",titleRequired:"शीर्षक आवश्यक है",
+      departed:"जा चुका",detailsPlaceholder:"विवरण लिखें",moodPlaceholder:"माहौल बताएँ",
+      premisePlaceholder:"कहानी का आधार लिखें",realmNamePlaceholder:"स्थान का नाम लिखें",
+      settingPlaceholder:"परिवेश लिखें",storyTitlePlaceholder:"कहानी का शीर्षक लिखें",
+      accountCreated:"खाता बन गया",deleteStory:"कहानी हटाएँ",emailPlaceholder:"ईमेल लिखें",
+      passwordLength:"पासवर्ड कम से कम 8 अक्षरों का होना चाहिए",
+      passwordMismatch:"पासवर्ड मेल नहीं खाते",passwordPlaceholder:"पासवर्ड लिखें",
+      usernameInvalid:"उपयोगकर्ता नाम अमान्य है",welcome:"स्वागत है",
+      actionResponse:"क्रिया की प्रतिक्रिया",actionUnfolds:"आपकी क्रिया आगे बढ़ती है",
+      aiUnavailable:"AI अभी उपलब्ध नहीं है",choiceSaved:"विकल्प सहेजा गया",
+      confirmPlaceholder:"जारी रखने के लिए CONFIRM लिखें",
+      interpretUnavailable:"क्रिया की व्याख्या उपलब्ध नहीं है",progressSaved:"प्रगति सहेजी गई",
+      saveProgress:"प्रगति सहेजें",usernamePlaceholder:"उपयोगकर्ता नाम लिखें",
+      actionPlaceholder:"अपनी क्रिया बताएँ",closeDossier:"पात्र परिचय बंद करें",
+      viewWorld:"दुनिया की स्थिति देखें",closeGraph:"कहानी का नक्शा बंद करें",
+      focusScene:"दृश्य पर ध्यान दें",resetView:"दृश्य रीसेट करें",
+      searchMemories:"यादें खोजें",zoomIn:"बड़ा करें",zoomOut:"छोटा करें",
+      chronicle:"कहानी",closeChronicle:"कहानी बंद करें",closeWorld:"दुनिया की स्थिति बंद करें",
+      realm:"स्थान"
+    }
+  },
+  FR: {
+    landing: {
+      aboutEstate:"À propos du domaine",affection:"Affection",beginJourney:"Commencer le voyage",
+      branchGraph:"Récit à embranchements",chronicles:"Chroniques",createAccount:"Créer un compte",
+      descend:"Faites défiler pour découvrir",dossiers:"Dossiers des personnages",
+      environment:"Environnement",errorSubmit:"Une erreur est survenue. Réessayez.",
+      exploreLibrary:"Explorer la bibliothèque",fear:"Peur",impressions:"Impressions",
+      memory:"Mémoire",mobileAbout:"À propos",mobileBranching:"Choix narratifs",
+      mobileCharacters:"Personnages",mobileExplore:"Explorer",mobileLanguage:"Langue de l’interface",
+      mobileWorld:"État du monde",narrative:"Narration",observed:"Observé",
+      passwordRecovery:"Récupération du mot de passe",psychological:"Psychologique",
+      sanctuary:"Un refuge de récits",suspicion:"Soupçon",temporal:"Temporalité",
+      triggers:"Déclencheurs",trust:"Confiance",worldState:"État du monde"
+    },
+    ui: {
+      dismiss:"Fermer",toggleMenu:"Afficher ou masquer le menu",chronicleCreated:"Histoire créée",
+      chronicleRequired:"Veuillez sélectionner une histoire",imageGenerated:"Image générée",
+      providerKey:"Clé du fournisseur",realmNameRequired:"Le nom du lieu est obligatoire",
+      realmRequired:"Veuillez choisir un lieu",titleRequired:"Le titre est obligatoire",
+      departed:"Parti",detailsPlaceholder:"Saisissez les détails",moodPlaceholder:"Décrivez l’ambiance",
+      premisePlaceholder:"Décrivez le concept de l’histoire",realmNamePlaceholder:"Saisissez le nom du lieu",
+      settingPlaceholder:"Décrivez le décor",storyTitlePlaceholder:"Saisissez le titre",
+      accountCreated:"Compte créé",deleteStory:"Supprimer l’histoire",emailPlaceholder:"Saisissez votre e-mail",
+      passwordLength:"Le mot de passe doit contenir au moins 8 caractères",
+      passwordMismatch:"Les mots de passe ne correspondent pas",passwordPlaceholder:"Saisissez le mot de passe",
+      usernameInvalid:"Nom d’utilisateur invalide",welcome:"Bienvenue",
+      actionResponse:"Réponse à l’action",actionUnfolds:"Votre action se déroule",
+      aiUnavailable:"L’IA est actuellement indisponible",choiceSaved:"Choix enregistré",
+      confirmPlaceholder:"Saisissez CONFIRM pour continuer",
+      interpretUnavailable:"Interprétation de l’action indisponible",progressSaved:"Progression enregistrée",
+      saveProgress:"Enregistrer la progression",usernamePlaceholder:"Saisissez votre nom d’utilisateur",
+      actionPlaceholder:"Décrivez votre action",closeDossier:"Fermer le dossier du personnage",
+      viewWorld:"Voir l’état du monde",closeGraph:"Fermer le graphe narratif",
+      focusScene:"Centrer la scène",resetView:"Réinitialiser l’affichage",
+      searchMemories:"Rechercher des souvenirs",zoomIn:"Agrandir",zoomOut:"Réduire",
+      chronicle:"Chronique",closeChronicle:"Fermer la chronique",closeWorld:"Fermer l’état du monde",
+      realm:"Univers"
+    }
+  }
+}
+for (const code of ['EN','JA','HI','FR']) {
+  Object.assign(translations[code], day1Extra[code])
+}
+for (const code of ['JA','HI','FR']) {
+  translations[code].feedback.types = ['Rapport de bug','Problème technique','Suggestion','Autre']
+}
+translations.JA.feedback.types = ['不具合報告','技術的な問題','提案','その他']
+translations.HI.feedback.types = ['बग रिपोर्ट','तकनीकी समस्या','सुझाव','अन्य']

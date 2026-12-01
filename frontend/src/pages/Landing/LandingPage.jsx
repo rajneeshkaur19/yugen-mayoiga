@@ -208,7 +208,7 @@ export default function LandingPage() {
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               className="rounded-lg border border-white/10 p-2 text-[#B5B2AC] hover:text-[#F1EEE8]"
-              aria-label="Toggle navigation menu"
+              aria-label={t.ui.toggleMenu}
             >
               {mobileMenuOpen ? (
                 <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -227,14 +227,14 @@ export default function LandingPage() {
         {mobileMenuOpen && (
           <div className="border-b border-white/10 bg-[#171C21] px-6 py-5 md:hidden space-y-4">
             <nav className="flex flex-col space-y-3 text-sm text-[#B5B2AC]">
-              <a href="#about" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">About</a>
-              <a href="#choices" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">Branching</a>
-              <a href="#characters" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">Characters</a>
-              <a href="#world" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">World State</a>
-              <a href="#explore" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">Explore</a>
+              <a href="#about" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">{t.landing.mobileAbout}</a>
+              <a href="#choices" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">{t.landing.mobileBranching}</a>
+              <a href="#characters" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">{t.landing.mobileCharacters}</a>
+              <a href="#world" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">{t.landing.mobileWorld}</a>
+              <a href="#explore" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">{t.landing.mobileExplore}</a>
             </nav>
             <div className="border-t border-white/10 pt-4">
-              <p className="mb-2 text-xs uppercase tracking-wider text-[#C4AD88]">Language</p>
+              <p className="mb-2 text-xs uppercase tracking-wider text-[#C4AD88]">{t.landing.mobileLanguage}</p>
               <div className="grid grid-cols-4 gap-2">
                 {languages.map((l) => (
                   <button
@@ -257,13 +257,13 @@ export default function LandingPage() {
                 to="/login"
                 className="w-full text-center py-2 text-sm text-[#D7DCE0] hover:text-[#C4AD88]"
               >
-                Sign In
+                {t.nav.signIn}
               </Link>
               <Link
                 to="/register"
                 className="w-full text-center rounded-lg bg-[#A33B42] py-2.5 text-sm font-semibold text-white shadow"
               >
-                Begin Your Story
+                {t.hero.primaryCta}
               </Link>
             </div>
           </div>
@@ -351,7 +351,7 @@ export default function LandingPage() {
 
         {/* Scroll down indicator */}
         <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-xs text-[#858A8D] opacity-75">
-          <span className="tracking-[0.25em] uppercase text-[10px]">Descend</span>
+          <span className="tracking-[0.25em] uppercase text-[10px]">{t.landing.descend}</span>
           <div className="h-8 w-4 rounded-full border border-white/20 p-1 flex justify-center">
             <div className="h-1.5 w-1 rounded-full bg-[#C4AD88] animate-bounce" />
           </div>
@@ -365,7 +365,7 @@ export default function LandingPage() {
         <div className="mx-auto max-w-7xl">
           {/* Section Header */}
           <div className="max-w-2xl">
-            <p className="text-xs uppercase tracking-[0.3em] text-[#C4AD88]">The Sanctuary</p>
+            <p className="text-xs uppercase tracking-[0.3em] text-[#C4AD88]">{t.landing.sanctuary}</p>
             <h2 className="mt-3 font-cinematic text-4xl font-semibold tracking-wide sm:text-5xl text-[#F1EEE8]">
               What is Yūgen Mayoiga?
             </h2>
@@ -554,7 +554,7 @@ export default function LandingPage() {
       <section id="characters" className="relative border-t border-white/[0.08] bg-[#101317] px-6 py-28">
         <div className="mx-auto max-w-7xl">
           <div className="text-center max-w-3xl mx-auto">
-            <p className="text-xs uppercase tracking-[0.3em] text-[#C4AD88]">Psychological Dossier</p>
+            <p className="text-xs uppercase tracking-[0.3em] text-[#C4AD88]">{t.landing.psychological}</p>
             <h2 className="mt-3 font-cinematic text-4xl font-semibold tracking-wide sm:text-5xl text-[#F1EEE8]">
               Characters Remember
             </h2>
@@ -582,7 +582,7 @@ export default function LandingPage() {
               <div className="mt-6 space-y-4">
                 <div>
                   <div className="flex justify-between text-xs mb-1.5">
-                    <span className="text-[#B5B2AC]">Trust Level</span>
+                    <span className="text-[#B5B2AC]">{t.landing.trust}</span>
                     <span className="font-mono text-[#C4AD88]">72%</span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
@@ -592,7 +592,7 @@ export default function LandingPage() {
 
                 <div>
                   <div className="flex justify-between text-xs mb-1.5">
-                    <span className="text-[#B5B2AC]">Fear Indicator</span>
+                    <span className="text-[#B5B2AC]">{t.landing.fear}</span>
                     <span className="font-mono text-[#A33B42]">58%</span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
@@ -602,7 +602,7 @@ export default function LandingPage() {
 
                 <div>
                   <div className="flex justify-between text-xs mb-1.5">
-                    <span className="text-[#B5B2AC]">Affection</span>
+                    <span className="text-[#B5B2AC]">{t.landing.affection}</span>
                     <span className="font-mono text-[#D7DCE0]">80%</span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
@@ -614,13 +614,13 @@ export default function LandingPage() {
               {/* Behavior & Memories */}
               <div className="mt-6 border-t border-white/[0.08] pt-5 space-y-3">
                 <div className="text-xs">
-                  <span className="text-[#858A8D] block text-[10px] uppercase tracking-wider">Observed Behavior</span>
+                  <span className="text-[#858A8D] block text-[10px] uppercase tracking-wider">{t.landing.observed}</span>
                   <span className="text-[#D7DCE0] mt-1 block">
                     Avoids the east corridor; steps closer when the thunder roars.
                   </span>
                 </div>
                 <div className="text-xs">
-                  <span className="text-[#858A8D] block text-[10px] uppercase tracking-wider">Relevant Stored Memory</span>
+                  <span className="text-[#858A8D] block text-[10px] uppercase tracking-wider">{t.landing.memory}</span>
                   <span className="text-[#C4AD88] mt-1 block italic font-cinematic text-sm">
                     “The Vow in the Rain: Remembers you refused to abandon the bell tower.”
                   </span>
@@ -645,7 +645,7 @@ export default function LandingPage() {
               <div className="mt-6 space-y-4">
                 <div>
                   <div className="flex justify-between text-xs mb-1.5">
-                    <span className="text-[#B5B2AC]">Trust Level</span>
+                    <span className="text-[#B5B2AC]">{t.landing.trust}</span>
                     <span className="font-mono text-[#C4AD88]">35%</span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
@@ -655,7 +655,7 @@ export default function LandingPage() {
 
                 <div>
                   <div className="flex justify-between text-xs mb-1.5">
-                    <span className="text-[#B5B2AC]">Suspicion</span>
+                    <span className="text-[#B5B2AC]">{t.landing.suspicion}</span>
                     <span className="font-mono text-[#A33B42]">84%</span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
@@ -665,7 +665,7 @@ export default function LandingPage() {
 
                 <div>
                   <div className="flex justify-between text-xs mb-1.5">
-                    <span className="text-[#B5B2AC]">Affection</span>
+                    <span className="text-[#B5B2AC]">{t.landing.affection}</span>
                     <span className="font-mono text-[#D7DCE0]">15%</span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
@@ -677,13 +677,13 @@ export default function LandingPage() {
               {/* Behavior & Memories */}
               <div className="mt-6 border-t border-white/[0.08] pt-5 space-y-3">
                 <div className="text-xs">
-                  <span className="text-[#858A8D] block text-[10px] uppercase tracking-wider">Observed Behavior</span>
+                  <span className="text-[#858A8D] block text-[10px] uppercase tracking-wider">{t.landing.observed}</span>
                   <span className="text-[#D7DCE0] mt-1 block">
                     Watches the hearth fire; counts the bronze keys on his iron ring.
                   </span>
                 </div>
                 <div className="text-xs">
-                  <span className="text-[#858A8D] block text-[10px] uppercase tracking-wider">Relevant Stored Memory</span>
+                  <span className="text-[#858A8D] block text-[10px] uppercase tracking-wider">{t.landing.memory}</span>
                   <span className="text-[#C4AD88] mt-1 block italic font-cinematic text-sm">
                     “The Broken Wax Seal: Saw you inspect the forbidden cedar ledger.”
                   </span>
@@ -714,7 +714,7 @@ export default function LandingPage() {
             {/* Box 1: Dynamic Events */}
             <div className="rounded-xl border border-white/[0.08] bg-[#101317] p-6 hover:border-[#C4AD88]/30 transition">
               <div className="text-[#C4AD88] font-mono text-xs uppercase tracking-wider">01 · Events</div>
-              <h4 className="mt-3 font-cinematic text-xl font-medium text-[#F1EEE8]">Reactive Triggers</h4>
+              <h4 className="mt-3 font-cinematic text-xl font-medium text-[#F1EEE8]">{t.landing.triggers}</h4>
               <p className="mt-2 text-xs leading-relaxed text-[#858A8D]">
                 The midnight bell rings only if the shrine gate was left unlatched. Random elements are bound to causal story logic.
               </p>
@@ -726,7 +726,7 @@ export default function LandingPage() {
             {/* Box 2: World State */}
             <div className="rounded-xl border border-white/[0.08] bg-[#101317] p-6 hover:border-[#C4AD88]/30 transition">
               <div className="text-[#A33B42] font-mono text-xs uppercase tracking-wider">02 · State</div>
-              <h4 className="mt-3 font-cinematic text-xl font-medium text-[#F1EEE8]">Environmental Variables</h4>
+              <h4 className="mt-3 font-cinematic text-xl font-medium text-[#F1EEE8]">{t.landing.environment}</h4>
               <p className="mt-2 text-xs leading-relaxed text-[#858A8D]">
                 Weather cycles from damp mist to violent tempest; lanterns extinguish as time slips beyond midnight.
               </p>
@@ -738,7 +738,7 @@ export default function LandingPage() {
             {/* Box 3: Memories */}
             <div className="rounded-xl border border-white/[0.08] bg-[#101317] p-6 hover:border-[#C4AD88]/30 transition">
               <div className="text-[#D7DCE0] font-mono text-xs uppercase tracking-wider">03 · Memories</div>
-              <h4 className="mt-3 font-cinematic text-xl font-medium text-[#F1EEE8]">Permanent Impressions</h4>
+              <h4 className="mt-3 font-cinematic text-xl font-medium text-[#F1EEE8]">{t.landing.impressions}</h4>
               <p className="mt-2 text-xs leading-relaxed text-[#858A8D]">
                 Key narrative breakthroughs are saved as memories, unlocking hidden dialogue and revelation branches later.
               </p>
@@ -750,7 +750,7 @@ export default function LandingPage() {
             {/* Box 4: Timeline */}
             <div className="rounded-xl border border-white/[0.08] bg-[#101317] p-6 hover:border-[#C4AD88]/30 transition">
               <div className="text-[#C4AD88] font-mono text-xs uppercase tracking-wider">04 · Timeline</div>
-              <h4 className="mt-3 font-cinematic text-xl font-medium text-[#F1EEE8]">Temporal Progression</h4>
+              <h4 className="mt-3 font-cinematic text-xl font-medium text-[#F1EEE8]">{t.landing.temporal}</h4>
               <p className="mt-2 text-xs leading-relaxed text-[#858A8D]">
                 Track the turn-by-turn evolution of your journey. Review past choices and view how the branches were reached.
               </p>
@@ -781,7 +781,7 @@ export default function LandingPage() {
               to="/register"
               className="inline-flex items-center gap-2 text-sm font-semibold text-[#C4AD88] hover:text-[#D9C9A8] transition"
             >
-              <span>Explore full library</span>
+              <span>{t.landing.exploreLibrary}</span>
               <span>→</span>
             </Link>
           </div>
@@ -834,7 +834,7 @@ export default function LandingPage() {
                       to="/register"
                       className="flex items-center justify-between text-xs font-semibold text-[#F1EEE8] group-hover:text-[#C4AD88] transition"
                     >
-                      <span>Begin This Journey</span>
+                      <span>{t.landing.beginJourney}</span>
                       <span>→</span>
                     </Link>
                   </div>
@@ -914,7 +914,7 @@ export default function LandingPage() {
           )}
           {(feedbackStatus === 'error' || feedbackStatus === 'error_empty') && (
             <div className="mb-6 rounded-lg border border-[#A33B42]/30 bg-[#A33B42]/10 px-5 py-4 text-sm text-[#E8A0A5] text-center">
-              {feedbackStatus === 'error_empty' ? t.feedback.errorEmpty : 'Failed to submit. Please try again.'}
+              {feedbackStatus === 'error_empty' ? t.feedback.errorEmpty : t.landing.errorSubmit}
             </div>
           )}
 
@@ -1028,13 +1028,13 @@ export default function LandingPage() {
 
             {/* Navigation Column */}
             <div className="space-y-3">
-              <h5 className="text-xs uppercase tracking-wider text-[#F1EEE8] font-semibold">Narrative</h5>
+              <h5 className="text-xs uppercase tracking-wider text-[#F1EEE8] font-semibold">{t.landing.narrative}</h5>
               <ul className="space-y-2 text-xs">
-                <li><a href="#about" className="hover:text-[#C4AD88] transition">About the Estate</a></li>
-                <li><a href="#choices" className="hover:text-[#C4AD88] transition">Branching Graph</a></li>
-                <li><a href="#characters" className="hover:text-[#C4AD88] transition">Character Dossiers</a></li>
-                <li><a href="#world" className="hover:text-[#C4AD88] transition">Living World State</a></li>
-                <li><a href="#explore" className="hover:text-[#C4AD88] transition">Chronicles</a></li>
+                <li><a href="#about" className="hover:text-[#C4AD88] transition">{t.landing.aboutEstate}</a></li>
+                <li><a href="#choices" className="hover:text-[#C4AD88] transition">{t.landing.branchGraph}</a></li>
+                <li><a href="#characters" className="hover:text-[#C4AD88] transition">{t.landing.dossiers}</a></li>
+                <li><a href="#world" className="hover:text-[#C4AD88] transition">{t.landing.worldState}</a></li>
+                <li><a href="#explore" className="hover:text-[#C4AD88] transition">{t.landing.chronicles}</a></li>
               </ul>
             </div>
 
@@ -1043,8 +1043,8 @@ export default function LandingPage() {
               <h5 className="text-xs uppercase tracking-wider text-[#F1EEE8] font-semibold">Sanctuary</h5>
               <ul className="space-y-2 text-xs">
                 <li><Link to="/login" className="hover:text-[#C4AD88] transition">Sign In</Link></li>
-                <li><Link to="/register" className="hover:text-[#C4AD88] transition">Create Account</Link></li>
-                <li><Link to="/forgot-password" className="hover:text-[#C4AD88] transition">Password Recovery</Link></li>
+                <li><Link to="/register" className="hover:text-[#C4AD88] transition">{t.landing.createAccount}</Link></li>
+                <li><Link to="/forgot-password" className="hover:text-[#C4AD88] transition">{t.landing.passwordRecovery}</Link></li>
                 <li><Link to="/dashboard" className="hover:text-[#C4AD88] transition">Story Library</Link></li>
               </ul>
             </div>
