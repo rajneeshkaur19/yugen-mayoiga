@@ -1,3 +1,4 @@
+import { useLanguage } from '../../context/LanguageContext'
 import { useEffect, useMemo, useState } from 'react'
 import { memoriesApi } from '../../api/client'
 
@@ -8,6 +9,7 @@ export default function MemoriesModal({
   runtimeMemories = [],
   storyTitle = '',
 }) {
+  const { t } = useLanguage()
   const [memories, setMemories] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -119,7 +121,7 @@ export default function MemoriesModal({
             <button
               onClick={onClose}
               className="rounded-lg border border-white/10 p-2 text-[#858A8D] hover:border-white/20 hover:text-white transition"
-              title="Close archive"
+              title={t.ui.closeDossier}
             >
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -167,7 +169,7 @@ export default function MemoriesModal({
           <div className="flex items-center gap-2 shrink-0">
             <input
               type="text"
-              placeholder="Search impressions..."
+              placeholder={t.ui.searchMemories}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-36 sm:w-44 rounded-lg border border-white/10 bg-[#101317] px-3 py-1.5 text-xs text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"

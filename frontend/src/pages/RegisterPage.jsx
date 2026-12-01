@@ -21,17 +21,17 @@ export default function RegisterPage() {
     event.preventDefault()
 
     if (password !== confirmPassword) {
-      showToast('Passwords do not match.', 'error')
+      showToast(t.ui.passwordMismatch, 'error')
       return
     }
 
     if (!/^[A-Za-z0-9_]{3,50}$/.test(username.trim())) {
-      showToast('Username must be 3-50 letters, numbers or underscores.', 'error')
+      showToast(t.ui.usernameInvalid, 'error')
       return
     }
 
     if (password.length < 8 || password.length > 128) {
-      showToast('Password must be between 8 and 128 characters.', 'error')
+      showToast(t.ui.passwordLength, 'error')
       return
     }
 
@@ -44,7 +44,7 @@ export default function RegisterPage() {
         password,
       })
 
-      showToast('Your sanctuary account has been created. Please sign in.', 'success')
+      showToast(t.ui.accountCreated, 'success')
       navigate('/login', { replace: true })
     } catch (error) {
       showToast(error.message || 'Unable to create your account.', 'error')
@@ -174,7 +174,7 @@ export default function RegisterPage() {
                 pattern="^[A-Za-z0-9_]+$"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="letters, numbers or _ only"
+                placeholder={t.ui.usernamePlaceholder}
                 className="w-full rounded-xl border border-white/10 bg-[#101317] px-4 py-3 text-sm text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"
               />
               <span className="text-[10px] text-[#858A8D] font-mono mt-1 block">
@@ -194,7 +194,7 @@ export default function RegisterPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="wanderer@mayoiga.jp"
+                placeholder={t.ui.emailPlaceholder}
                 className="w-full rounded-xl border border-white/10 bg-[#101317] px-4 py-3 text-sm text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"
               />
             </div>
@@ -214,7 +214,7 @@ export default function RegisterPage() {
                   maxLength={128}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 8 characters"
+                  placeholder={t.ui.passwordPlaceholder}
                   className="w-full rounded-xl border border-white/10 bg-[#101317] px-4 py-3 pr-14 text-sm text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"
                 />
                 <button
@@ -241,7 +241,7 @@ export default function RegisterPage() {
                 maxLength={128}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter your password"
+                placeholder={t.ui.confirmPlaceholder}
                 className="w-full rounded-xl border border-white/10 bg-[#101317] px-4 py-3 text-sm text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"
               />
             </div>
@@ -253,7 +253,7 @@ export default function RegisterPage() {
                 disabled={submitting}
                 className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl border border-[#A33B42] bg-[#A33B42] py-3.5 px-6 text-sm font-semibold text-[#F1EEE8] shadow-lg hover:bg-[#702B34] transition hover:shadow-[0_0_20px_rgba(163,59,66,0.5)] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <span>{submitting ? 'Creating Sanctuary Account...' : t.auth.registerBtn}</span>
+                <span>{submitting ? t.auth.registering : t.auth.registerBtn}</span>
                 <span className="text-[#C4AD88]">→</span>
               </button>
             </div>

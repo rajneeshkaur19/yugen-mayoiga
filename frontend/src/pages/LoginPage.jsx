@@ -21,7 +21,7 @@ export default function LoginPage() {
 
     try {
       await login({ email: email.trim(), password })
-      showToast('Welcome back to Mayoiga.', 'success')
+      showToast(t.ui.welcome, 'success')
       navigate('/dashboard', { replace: true })
     } catch (error) {
       showToast(error.message || 'Unable to sign in. Please verify your credentials.', 'error')
@@ -148,7 +148,7 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="wanderer@mayoiga.jp"
+                placeholder={t.ui.emailPlaceholder}
                 className="w-full rounded-xl border border-white/10 bg-[#101317] px-4 py-3.5 text-sm text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"
               />
             </div>
@@ -176,7 +176,7 @@ export default function LoginPage() {
                   minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
+                  placeholder={t.ui.passwordPlaceholder}
                   className="w-full rounded-xl border border-white/10 bg-[#101317] px-4 py-3.5 pr-14 text-sm text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"
                 />
                 <button

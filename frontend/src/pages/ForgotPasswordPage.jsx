@@ -2,8 +2,10 @@
 import { Link } from 'react-router-dom'
 import { authApi } from '../api/client'
 import { useToast } from '../context/ToastContext'
+import { useLanguage } from '../context/LanguageContext'
 
 export default function ForgotPasswordPage() {
+  const { t } = useLanguage()
   const { showToast } = useToast()
   const [email, setEmail] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -14,9 +16,9 @@ export default function ForgotPasswordPage() {
 
     try {
       const result = await authApi.forgotPassword(email.trim())
-      showToast(result.message || 'Password reset instructions sent.', 'success')
+      showToast(result.message || t.auth.recovery.sent, 'success')
     } catch (error) {
-      showToast(error.message || 'Unable to process your request.', 'error')
+      showToast(error.message || t.auth.recovery.unable, 'error')
     } finally {
       setSubmitting(false)
     }
@@ -52,7 +54,7 @@ export default function ForgotPasswordPage() {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               className="w-full rounded-lg border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none focus:border-amber-200/50"
-              placeholder="you@example.com"
+              placeholder={t.auth.recovery.emailPlaceholder}
             />
           </div>
 
@@ -61,7 +63,7 @@ export default function ForgotPasswordPage() {
             disabled={submitting}
             className="w-full rounded-lg bg-amber-100 px-4 py-3 text-sm font-semibold text-[#171713] transition hover:bg-amber-200 disabled:opacity-50"
           >
-            {submitting ? 'Sending...' : 'Send reset instructions'}
+            {submitting ? t.auth.recovery.sending : t.auth.recovery.send}
           </button>
         </form>
 

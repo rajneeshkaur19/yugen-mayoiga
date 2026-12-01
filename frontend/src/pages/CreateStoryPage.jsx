@@ -142,7 +142,7 @@ export default function CreateStoryPage() {
 
   async function handleGenerateAiImage() {
     if (!customLocForm.name.trim()) {
-      showToast('Please name your custom realm first.', 'error')
+      showToast(t.ui.realmNameRequired, 'error')
       return
     }
     setGeneratingAi(true)
@@ -159,9 +159,9 @@ export default function CreateStoryPage() {
       setAiResponseInfo(res)
       if (res.success && res.image_url) {
         setCustomLocForm((prev) => ({ ...prev, image: res.image_url }))
-        showToast('AI environmental image generated successfully.', 'success')
+        showToast(t.ui.imageGenerated, 'success')
       } else if (res.missing_config) {
-        showToast('Provider API key required for live AI generation. Details shown below.', 'error')
+        showToast(t.ui.providerKey, 'error')
       } else {
         showToast(res.message || 'Generation failed.', 'error')
       }
@@ -180,7 +180,7 @@ export default function CreateStoryPage() {
 
   function handleAcceptCustomLocation() {
     if (!customLocForm.name.trim()) {
-      showToast('Please provide a name for your custom realm.', 'error')
+      showToast(t.ui.realmRequired, 'error')
       return
     }
     const newCustomSetting = {
@@ -204,7 +204,7 @@ export default function CreateStoryPage() {
   function goToNextStep() {
     if (currentStep === 1) {
       if (!title.trim()) {
-        showToast('Please name your chronicle first.', 'error')
+        showToast(t.ui.chronicleRequired, 'error')
         return
       }
     }
@@ -549,7 +549,7 @@ export default function CreateStoryPage() {
   // Final submission and seed story engine initialization
   async function handleManifestStory() {
     if (!title.trim()) {
-      showToast('Give your story a title first.', 'error')
+      showToast(t.ui.titleRequired, 'error')
       setCurrentStep(1)
       return
     }
@@ -987,7 +987,7 @@ export default function CreateStoryPage() {
       }
 
       await stateApi.get(createdStory.id)
-      showToast('Your chronicle has manifested. Entering the sanctuary...', 'success')
+      showToast(t.ui.chronicleCreated, 'success')
       navigate(`/stories/${createdStory.id}`, { replace: true })
     } catch (error) {
       if (createdStory?.id) {
@@ -1138,7 +1138,7 @@ export default function CreateStoryPage() {
                   maxLength={200}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. The Night the Bell Fell Silent"
+                  placeholder={t.ui.storyTitlePlaceholder}
                   className="w-full rounded-xl border border-white/10 bg-[#101317] px-4 py-3.5 text-base sm:text-lg font-cinematic text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"
                 />
               </div>
@@ -1153,7 +1153,7 @@ export default function CreateStoryPage() {
                   maxLength={100}
                   value={premise}
                   onChange={(e) => setPremise(e.target.value)}
-                  placeholder="e.g. A vow forgotten twenty years ago surfaces when the rain begins..."
+                  placeholder={t.ui.premisePlaceholder}
                   className="w-full rounded-xl border border-white/10 bg-[#101317] px-4 py-3 text-xs sm:text-sm text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition resize-none"
                 />
                 <span className="text-[10px] text-[#858A8D] font-mono text-right block mt-1">
@@ -1660,7 +1660,7 @@ export default function CreateStoryPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. The Submerged Bell Tower, Wisteria Pavilion at Twilight"
+                  placeholder={t.ui.realmNamePlaceholder}
                   value={customLocForm.name}
                   onChange={(e) => setCustomLocForm((prev) => ({ ...prev, name: e.target.value }))}
                   className="w-full rounded-xl border border-white/10 bg-[#101317] px-4 py-2.5 text-sm font-cinematic text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"
@@ -1674,7 +1674,7 @@ export default function CreateStoryPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Eerie, submerged in morning mist, cold rain"
+                    placeholder={t.ui.moodPlaceholder}
                     value={customLocForm.atmosphere}
                     onChange={(e) => setCustomLocForm((prev) => ({ ...prev, atmosphere: e.target.value }))}
                     className="w-full rounded-xl border border-white/10 bg-[#101317] px-3.5 py-2 text-xs text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"
@@ -1686,7 +1686,7 @@ export default function CreateStoryPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Decaying cedar beams, weathered shoji, water reflections"
+                    placeholder={t.ui.detailsPlaceholder}
                     value={customLocForm.visualDetails}
                     onChange={(e) => setCustomLocForm((prev) => ({ ...prev, visualDetails: e.target.value }))}
                     className="w-full rounded-xl border border-white/10 bg-[#101317] px-3.5 py-2 text-xs text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"
@@ -1700,7 +1700,7 @@ export default function CreateStoryPage() {
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. A half-submerged bell tower at the edge of the cedar lake. When fog rolls down the valley, a deep bronze toll reverberates even with the clapper tied..."
+                  placeholder={t.ui.settingPlaceholder}
                   value={customLocForm.description}
                   onChange={(e) => setCustomLocForm((prev) => ({ ...prev, description: e.target.value }))}
                   className="w-full rounded-xl border border-white/10 bg-[#101317] px-3.5 py-2 text-xs text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition resize-none"

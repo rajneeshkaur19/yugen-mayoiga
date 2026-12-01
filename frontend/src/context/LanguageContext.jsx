@@ -8,6 +8,29 @@ import {
 
 const LanguageContext = createContext(null)
 
+// Missing locale keys safely fall back to English until their translations are added.
+const localizedTranslations = (code) => {
+  const selected = translations[code] || translations.EN
+  return new Proxy(selected, {
+    get(target, section) {
+      const localSection = target[section]
+      const englishSection = translations.EN[section]
+      if (
+        localSection &&
+        typeof localSection === 'object' &&
+        !Array.isArray(localSection)
+      ) {
+        return new Proxy(localSection, {
+          get(sectionTarget, key) {
+            return sectionTarget[key] ?? englishSection?.[key] ?? key
+          },
+        })
+      }
+      return localSection ?? englishSection
+    },
+  })
+}
+
 /**
  * LanguageProvider manages the *UI display language* (langCode / storyLanguage) separately
  * from any individual story's persisted language.
@@ -54,7 +77,7 @@ export function LanguageProvider({ children }) {
       langCode,
       storyLanguage: codeToStoryLanguage(langCode),
       languages: SUPPORTED_LANGUAGES,
-      t: translations[langCode] || translations.EN,
+      t: localizedTranslations(langCode),
       setLanguageCode,
       setStoryLanguage,
     }),

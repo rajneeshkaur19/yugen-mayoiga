@@ -1,3 +1,4 @@
+import { useLanguage } from '../../context/LanguageContext'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { choicesApi } from '../../api/client'
 
@@ -62,6 +63,7 @@ export default function StoryGraphModal({
   storyId,
   storyTitle = '',
 }) {
+  const { t } = useLanguage()
   const [selectedScene, setSelectedScene] = useState(null)
   const [choicesMap, setChoicesMap] = useState({})
   const [loadingChoices, setLoadingChoices] = useState(false)
@@ -355,7 +357,7 @@ export default function StoryGraphModal({
           <button
             onClick={onClose}
             className="shrink-0 rounded-lg border border-white/10 p-2 text-[#858A8D] hover:border-white/20 hover:text-[#F1EEE8] transition"
-            aria-label="Close Story Graph"
+            aria-label={t.ui.closeGraph}
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -382,7 +384,7 @@ export default function StoryGraphModal({
               type="button"
               onClick={handleZoomIn}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/5 text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:bg-[#1B2228] hover:text-[#C4AD88] transition text-sm font-mono"
-              title="Zoom In (+)"
+              title={t.ui.zoomIn}
             >
               +
             </button>
@@ -392,7 +394,7 @@ export default function StoryGraphModal({
               type="button"
               onClick={handleZoomOut}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/5 text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:bg-[#1B2228] hover:text-[#C4AD88] transition text-sm font-mono"
-              title="Zoom Out (-)"
+              title={t.ui.zoomOut}
             >
               −
             </button>
@@ -410,7 +412,7 @@ export default function StoryGraphModal({
               type="button"
               onClick={focusOnCurrentNode}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/5 text-[#D7DCE0] hover:border-[#A33B42]/50 hover:bg-[#1B2228] hover:text-[#A33B42] transition"
-              title="Focus on Current Scene"
+              title={t.ui.focusScene}
             >
               <span className="text-xs">◎</span>
             </button>
@@ -420,7 +422,7 @@ export default function StoryGraphModal({
               type="button"
               onClick={handleResetView}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/5 text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:bg-[#1B2228] hover:text-[#C4AD88] transition"
-              title="Reset View"
+              title={t.ui.resetView}
             >
               <span className="text-xs">↺</span>
             </button>
