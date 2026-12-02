@@ -3,10 +3,10 @@ import { useMemo, useState } from 'react'
 
 // ─── Filter tab definitions ────────────────────────────────────────────────────
 const FILTERS = [
-  { id: 'all',     label: 'All',      kanji: '全' },
-  { id: 'visited', label: 'Visited',  kanji: '過' },
-  { id: 'current', label: 'Now',      kanji: '今' },
-  { id: 'ending',  label: 'Endings',  kanji: '末' },
+  { id: 'all',     kanji: '全' },
+  { id: 'visited', kanji: '過' },
+  { id: 'current', kanji: '今' },
+  { id: 'ending',  kanji: '末' },
 ]
 
 // ─── Determine scene status relative to current position ──────────────────────
@@ -37,7 +37,7 @@ const STATUS_CONFIG = {
     card: 'border-[#A33B42]/50 bg-[#1B2228] shadow-[0_0_28px_rgba(163,59,66,0.12)]',
     cardHover: '',
     chapterLabel: 'text-[#A33B42]',
-    badge: { label: 'Current Scene', cls: 'border border-[#A33B42]/60 bg-[#A33B42]/20 text-[#F1EEE8]' },
+    badge: { key: 'current', cls: 'border border-[#A33B42]/60 bg-[#A33B42]/20 text-[#F1EEE8]' },
     titleColor: 'text-[#F1EEE8]',
     lineColor: 'bg-[#A33B42]/50',
     opacity: '',
@@ -48,7 +48,7 @@ const STATUS_CONFIG = {
     card: 'border-[#C4AD88]/30 bg-[#1B2228]/60',
     cardHover: 'hover:border-[#C4AD88]/50',
     chapterLabel: 'text-[#C4AD88]',
-    badge: { label: '✦ Narrative Climax', cls: 'border border-[#C4AD88]/50 bg-[#C4AD88]/10 text-[#C4AD88]' },
+    badge: { key: 'climax', cls: 'border border-[#C4AD88]/50 bg-[#C4AD88]/10 text-[#C4AD88]' },
     titleColor: 'text-[#F1EEE8]',
     lineColor: 'bg-[#C4AD88]/20',
     opacity: '',
@@ -59,7 +59,7 @@ const STATUS_CONFIG = {
     card: 'border-white/5 bg-[#101317]/30',
     cardHover: '',
     chapterLabel: 'text-[#5A5F63]',
-    badge: { label: 'Uncharted', cls: 'border border-white/10 bg-transparent text-[#5A5F63]' },
+    badge: { key: 'uncharted', cls: 'border border-white/10 bg-transparent text-[#5A5F63]' },
     titleColor: 'text-[#5A5F63]',
     lineColor: 'bg-white/5',
     opacity: 'opacity-40',
@@ -67,7 +67,7 @@ const STATUS_CONFIG = {
 }
 
 // ─── A single timeline scene card ─────────────────────────────────────────────
-function SceneCard({ scene, status, index, isExpanded, onToggle, isLast }) {
+function SceneCard({ scene, status, index, isExpanded, onToggle, isLast, t }) {
   const cfg = STATUS_CONFIG[status]
   const isCurrent = status === 'current'
   const isVisited = status === 'visited'
@@ -114,18 +114,18 @@ function SceneCard({ scene, status, index, isExpanded, onToggle, isLast }) {
           {/* Top row: chapter label + status badge */}
           <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
             <span className={`font-mono text-[10px] uppercase tracking-[0.2em] font-semibold ${cfg.chapterLabel}`}>
-              Scene {String(scene.scene_number).padStart(2, '0')}
+              {t.ui.modal.scene} {String(scene.scene_number).padStart(2, '0')}
             </span>
 
             <div className="flex items-center gap-2">
               {cfg.badge && (
                 <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${cfg.badge.cls}`}>
-                  {cfg.badge.label}
+                  {cfg.badge.key === 'climax' ? `✦ ${t.ui.modal.timelineStatus.climax}` : t.ui.modal.timelineStatus[cfg.badge.key]}
                 </span>
               )}
               {isVisited && (
                 <span className="rounded-full border border-[#C4AD88]/30 px-2.5 py-0.5 text-[10px] text-[#C4AD88] uppercase tracking-wide">
-                  Traversed
+                  {t.ui.modal.timelineStatus.traversed}
                 </span>
               )}
             </div>
@@ -139,7 +139,7 @@ function SceneCard({ scene, status, index, isExpanded, onToggle, isLast }) {
           {/* Mood tag */}
           {scene.mood && !isUpcoming && (
             <p className="mt-1 text-[11px] font-mono text-[#858A8D] uppercase tracking-wider">
-              Atmosphere · {scene.mood}
+              {t.ui.modal.atmosphere} · {scene.mood}
             </p>
           )}
 
@@ -154,7 +154,7 @@ function SceneCard({ scene, status, index, isExpanded, onToggle, isLast }) {
               {scene.haiku && (
                 <div className="border-l-2 border-[#C4AD88]/40 pl-4">
                   <span className="block text-[9px] font-mono uppercase tracking-widest text-[#C4AD88] mb-1">
-                    俳句 · Haiku
+                    俳句 · {t.ui.modal.haiku}
                   </span>
                   <p className="font-cinematic text-sm italic text-[#C4AD88]/80 leading-relaxed whitespace-pre-line">
                     {scene.haiku}
@@ -170,7 +170,7 @@ function SceneCard({ scene, status, index, isExpanded, onToggle, isLast }) {
               <span className="transition-transform duration-200" style={{ display: 'inline-block', transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}>
                 ▾
               </span>
-              <span>{isExpanded ? 'Collapse' : 'Read excerpt'}</span>
+              <span>{isExpanded ? t.ui.modal.collapse : t.ui.modal.readExcerpt}</span>
             </div>
           )}
         </div>
@@ -272,7 +272,7 @@ export default function TimelineModal({ isOpen, onClose, scenes = [], currentSce
               <div>
                 <div className="flex items-center gap-2 mb-0.5">
                   <p className="text-[9px] font-mono uppercase tracking-[0.3em] text-[#858A8D]">
-                    THE CHRONICLE · 年代記
+                    {t.ui.modal.timelineHeader} · 年代記
                   </p>
                   {storyTitle && (
                     <>
@@ -284,10 +284,10 @@ export default function TimelineModal({ isOpen, onClose, scenes = [], currentSce
                   )}
                 </div>
                 <h2 className="font-cinematic text-2xl font-semibold tracking-wide text-[#F1EEE8]">
-                  The Chronicle
+                  {t.ui.modal.timelineTitle}
                 </h2>
                 <p className="mt-0.5 text-[11px] text-[#858A8D] font-mono">
-                  A record of everything that has unfolded
+                  {t.ui.modal.timelineDescription}
                 </p>
               </div>
             </div>
@@ -308,7 +308,7 @@ export default function TimelineModal({ isOpen, onClose, scenes = [], currentSce
           <div className="mt-5 space-y-2.5">
             {/* Arc progress bar */}
             <div className="flex items-center justify-between text-[10px] font-mono text-[#858A8D]">
-              <span>Journey Progress</span>
+              <span>{t.ui.journeyProgress}</span>
               <span className="text-[#C4AD88]">{progressPct}%</span>
             </div>
             <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
@@ -322,20 +322,20 @@ export default function TimelineModal({ isOpen, onClose, scenes = [], currentSce
             <div className="flex items-center gap-3 pt-1 flex-wrap">
               <div className="flex items-center gap-1.5 text-[10px] text-[#858A8D]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#C4AD88]" />
-                <span>{visitedCount} traversed</span>
+                <span>{visitedCount} {t.ui.modal.traversedCount}</span>
               </div>
               <div className="flex items-center gap-1.5 text-[10px] text-[#858A8D]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#A33B42] animate-pulse" />
-                <span>Turn {turnNumber}</span>
+                <span>{t.ui.modal.turnPrefix} {turnNumber}</span>
               </div>
               <div className="flex items-center gap-1.5 text-[10px] text-[#858A8D]">
                 <span className="h-1.5 w-1.5 rounded-full bg-white/20" />
-                <span>{totalCount} narrative anchors</span>
+                <span>{totalCount} {t.ui.modal.narrativeAnchors}</span>
               </div>
               {counts.ending > 0 && (
                 <div className="flex items-center gap-1.5 text-[10px] text-[#C4AD88]">
                   <span>✦</span>
-                  <span>{counts.ending} climax{counts.ending !== 1 ? 'es' : ''}</span>
+                  <span>{counts.ending} {counts.ending === 1 ? t.ui.modal.climax : t.ui.modal.climaxes}</span>
                 </div>
               )}
             </div>
@@ -362,7 +362,7 @@ export default function TimelineModal({ isOpen, onClose, scenes = [], currentSce
                   >
                     {f.kanji}
                   </span>
-                  <span>{f.label}</span>
+                  <span>{t.ui.modal.timelineFilters[f.id]}</span>
                   {count > 0 && (
                     <span className={`rounded-full px-1.5 text-[9px] font-mono ${isActive ? 'bg-[#C4AD88]/20 text-[#C4AD88]' : 'bg-white/[0.07] text-[#5A5F63]'}`}>
                       {count}
@@ -395,13 +395,13 @@ export default function TimelineModal({ isOpen, onClose, scenes = [], currentSce
               <div className="space-y-1.5 max-w-xs">
                 <p className="font-cinematic text-lg text-[#D7DCE0]">
                   {activeFilter === 'all'
-                    ? 'The chronicle is yet unwritten.'
-                    : 'No entries match this filter.'}
+                    ? t.ui.modal.emptyChronicle
+                    : t.ui.modal.noFilterEntries}
                 </p>
                 <p className="text-xs text-[#5A5F63] font-mono leading-relaxed">
                   {activeFilter === 'all'
-                    ? 'Your journey will leave its first mark here.'
-                    : 'Try viewing all scenes instead.'}
+                    ? t.ui.modal.firstMark
+                    : t.ui.modal.viewAllScenesHint}
                 </p>
               </div>
 
@@ -410,7 +410,7 @@ export default function TimelineModal({ isOpen, onClose, scenes = [], currentSce
                   onClick={() => setActiveFilter('all')}
                   className="rounded-full border border-white/10 px-4 py-1.5 text-xs text-[#858A8D] hover:border-white/20 hover:text-[#F1EEE8] transition"
                 >
-                  Show all scenes
+                  {t.ui.modal.showAllScenes}
                 </button>
               )}
             </div>
@@ -426,6 +426,7 @@ export default function TimelineModal({ isOpen, onClose, scenes = [], currentSce
                   isExpanded={expandedId === scene.id}
                   onToggle={toggleExpand}
                   isLast={idx === filtered.length - 1}
+                  t={t}
                 />
               ))}
             </div>

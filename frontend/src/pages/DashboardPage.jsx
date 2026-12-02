@@ -77,7 +77,7 @@ export default function DashboardPage() {
       const data = await storiesApi.list()
       setStories(Array.isArray(data) ? data : [])
     } catch (err) {
-      setError(err.message || 'Unable to open your sanctuary archive.')
+      setError(t.dashboard.archiveError)
     } finally {
       setLoading(false)
     }
@@ -99,10 +99,10 @@ export default function DashboardPage() {
     try {
       await storiesApi.delete(deletingStory.id)
       setStories((current) => current.filter((item) => item.id !== deletingStory.id))
-      showToast(`"${deletingStory.title}" has dissolved from the archive.`, 'success')
+      showToast(`"${deletingStory.title}" ${t.dashboard.deleteToast}`, 'success')
       setDeletingStory(null)
     } catch (err) {
-      showToast(err.message || 'Unable to delete this story.', 'error')
+      showToast(t.dashboard.deleteError, 'error')
     } finally {
       setIsDeleting(false)
     }
@@ -164,7 +164,7 @@ export default function DashboardPage() {
                 YŪGEN MAYOIGA
               </span>
               <span className="text-[10px] uppercase font-mono tracking-widest text-[#858A8D] block">
-                Story Sanctuary
+                {t.dashboard.storySanctuary}
               </span>
             </div>
           </Link>
@@ -182,7 +182,7 @@ export default function DashboardPage() {
               <svg className="h-4 w-4 text-[#C4AD88]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
               </svg>
-              <span>Chronicle Library</span>
+              <span>{t.dashboard.chronicleLibrary}</span>
             </button>
 
             <Link
@@ -204,7 +204,7 @@ export default function DashboardPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <span>Continue Playing</span>
+                <span>{t.dashboard.continuePlaying}</span>
               </Link>
             )}
 
@@ -216,23 +216,32 @@ export default function DashboardPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
-              <span>Preferences</span>
+              <span>{t.dashboard.preferences}</span>
             </button>
           </nav>
         </div>
 
         {/* User Profile & Sign Out */}
         <div className="border-t border-white/[0.08] pt-6 space-y-4">
+          <p className="text-[10px] font-mono uppercase tracking-widest text-[#C4AD88]">{t.dashboard.accountInformation}</p>
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-full border border-[#C4AD88]/30 bg-[#1B2228] font-cinematic text-sm font-semibold text-[#C4AD88]">
               {user?.username ? user.username.charAt(0).toUpperCase() : 'W'}
             </div>
             <div className="overflow-hidden">
               <span className="text-xs font-semibold text-[#F1EEE8] block truncate">
-                {user?.username || 'Wanderer'}
+                {t.dashboard.usernameLabel}: {user?.username || t.dashboard.wanderer}
               </span>
+              {user?.email && (
+                <span className="mt-0.5 max-w-[150px] truncate text-[10px] text-[#858A8D] block">
+                  {t.dashboard.emailLabel}: {user.email}
+                </span>
+              )}
               <span className="text-[10px] text-[#858A8D] font-mono block">
-                {stories.length} Chronicles Saved
+                {t.dashboard.accountStatus}: {t.dashboard.statusActive}
+              </span>
+              <span className="mt-0.5 text-[10px] text-[#858A8D] font-mono block">
+                {stories.length} {t.dashboard.chroniclesSaved}
               </span>
             </div>
           </div>
@@ -266,6 +275,8 @@ export default function DashboardPage() {
 
         <button
           onClick={() => setMobileNavOpen((v) => !v)}
+          aria-label={t.ui.toggleMenu}
+          aria-expanded={mobileNavOpen}
           className="rounded-lg border border-white/10 p-2 text-[#858A8D] hover:text-[#F1EEE8]"
         >
           {mobileNavOpen ? (
@@ -286,7 +297,7 @@ export default function DashboardPage() {
           <div className="space-y-6 pt-12">
             <div className="flex justify-between items-center border-b border-white/10 pb-4">
               <span className="font-cinematic text-2xl font-bold text-[#F1EEE8]">Yūgen Mayoiga</span>
-              <button onClick={() => setMobileNavOpen(false)} className="text-xl text-[#858A8D]">✕</button>
+              <button onClick={() => setMobileNavOpen(false)} aria-label={t.dashboard.menuClose} className="text-xl text-[#858A8D]">✕</button>
             </div>
             <nav className="flex flex-col space-y-4 text-sm font-medium">
               <button
@@ -296,26 +307,26 @@ export default function DashboardPage() {
                 }}
                 className="text-left text-[#C4AD88]"
               >
-                Chronicle Library
+                {t.dashboard.chronicleLibrary}
               </button>
               <Link to="/stories/new" onClick={() => setMobileNavOpen(false)} className="text-[#D7DCE0]">
-                + Begin New Story
+                + {t.dashboard.beginNewStory.replace('＋ ', '')}
               </Link>
               {featuredStory && (
                 <Link to={`/stories/${featuredStory.id}`} onClick={() => setMobileNavOpen(false)} className="text-[#D7DCE0]">
-                  Continue Last Story
+                  {t.dashboard.continueLast || t.dashboard.continuePlaying}
                 </Link>
               )}
             </nav>
           </div>
 
           <div className="border-t border-white/10 pt-6 space-y-4">
-            <div className="text-xs text-[#858A8D]">Logged in as {user?.username}</div>
+            <div className="text-xs text-[#858A8D]">{t.dashboard.loggedInAs} {user?.username}</div>
             <button
               onClick={handleLogout}
               className="w-full rounded-lg border border-[#A33B42]/50 bg-[#A33B42]/20 py-2.5 text-xs text-[#F1EEE8]"
             >
-              Sign Out
+              {t.dashboard.signOut}
             </button>
           </div>
         </div>
@@ -337,20 +348,20 @@ export default function DashboardPage() {
           <div className="relative z-10 max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#C4AD88]/30 bg-[#101317]/80 px-3.5 py-1 text-xs text-[#C4AD88] font-mono mb-4">
               <span className="h-1.5 w-1.5 rounded-full bg-[#A33B42] animate-pulse" />
-              <span>Sanctuary Archive</span>
+              <span>{t.dashboard.sanctuaryArchive}</span>
               <span className="text-[#858A8D]">· 迷い家</span>
             </div>
 
             <h1 className="font-cinematic text-4xl sm:text-5xl font-semibold tracking-wide text-[#F1EEE8]">
-              Welcome back, {user?.username || 'Wanderer'}.
+              {t.dashboard.welcomeBack}, {user?.username || t.dashboard.wanderer}.
             </h1>
 
             <p className="font-cinematic text-lg italic text-[#D7DCE0] mt-3">
-              “Some stories remember the choices you have forgotten.”
+              {t.dashboard.welcomeQuote}
             </p>
 
             <p className="text-xs sm:text-sm text-[#858A8D] mt-3 leading-relaxed">
-              Step across the threshold to resume your journey, or manifest a new narrative into the mist.
+              {t.dashboard.welcomeBody}
             </p>
 
             <div className="mt-8 flex flex-wrap gap-4 items-center">
@@ -358,7 +369,7 @@ export default function DashboardPage() {
                 to="/stories/new"
                 className="group flex items-center gap-2.5 rounded-lg border border-[#A33B42] bg-[#A33B42] px-6 py-3 text-xs sm:text-sm font-semibold text-[#F1EEE8] shadow-lg hover:bg-[#702B34] transition hover:shadow-[0_0_20px_rgba(163,59,66,0.5)]"
               >
-                <span>＋ Begin a New Story</span>
+                <span>{t.dashboard.beginNewStory}</span>
                 <span className="text-[#C4AD88] transition-transform group-hover:translate-x-1">→</span>
               </Link>
 
@@ -367,7 +378,7 @@ export default function DashboardPage() {
                   to={`/stories/${featuredStory.id}`}
                   className="rounded-lg border border-white/15 bg-[#1B2228]/80 px-6 py-3 text-xs sm:text-sm font-medium text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:text-white transition backdrop-blur-sm"
                 >
-                  Resume Active Journey
+                  {t.dashboard.resumeJourney}
                 </Link>
               )}
             </div>
@@ -383,10 +394,10 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 <span className="text-xs font-cinematic text-[#C4AD88]">✦</span>
                 <h2 className="font-cinematic text-2xl font-semibold text-[#F1EEE8]">
-                  Continue Your Journey
+                  {t.dashboard.continueJourney}
                 </h2>
               </div>
-              <span className="text-xs font-mono text-[#858A8D]">Active Chronicle</span>
+              <span className="text-xs font-mono text-[#858A8D]">{t.dashboard.activeChronicle}</span>
             </div>
 
             <div className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#171C21] transition hover:border-[#C4AD88]/40 hover:shadow-[0_15px_30px_rgba(0,0,0,0.5)]">
@@ -415,10 +426,10 @@ export default function DashboardPage() {
                   <div>
                     <div className="flex items-center gap-3">
                       <span className="rounded-full bg-[#A33B42] px-3 py-0.5 text-[10px] font-semibold text-white">
-                        {featuredStory.genre || 'Mystery'}
+                        {t.createOptions.genreNames[featuredStory.genre || 'Mystery'] || featuredStory.genre || t.createOptions.genreNames.Mystery}
                       </span>
                       <span className="text-xs text-[#858A8D] font-mono">
-                        {featuredStory.season || 'Autumn'} · {featuredStory.tone || 'Melancholic'}
+                        {t.createOptions.seasons[featuredStory.season || 'Autumn'] || featuredStory.season || t.createOptions.seasons.Autumn} · {t.createOptions.tones[featuredStory.tone || 'Melancholic'] || featuredStory.tone || t.createOptions.tones.Melancholic}
                       </span>
                     </div>
 
@@ -427,7 +438,7 @@ export default function DashboardPage() {
                     </h3>
 
                     <p className="mt-2 text-xs sm:text-sm text-[#858A8D] line-clamp-2 leading-relaxed">
-                      {featuredStory.theme || 'A secluded mountain dwelling where every room stores secrets that shift when unobserved.'}
+                      {featuredStory.theme || t.dashboard.defaultTheme}
                     </p>
                   </div>
 
@@ -435,8 +446,8 @@ export default function DashboardPage() {
                   <div className="mt-6 pt-5 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1.5 flex-1 max-w-xs">
                       <div className="flex justify-between text-[11px] font-mono">
-                        <span className="text-[#858A8D]">Manuscript State</span>
-                        <span className="text-[#C4AD88]">In Progress</span>
+                        <span className="text-[#858A8D]">{t.dashboard.manuscriptState}</span>
+                        <span className="text-[#C4AD88]">{t.dashboard.inProgress}</span>
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
                         <div className="h-full rounded-full bg-gradient-to-r from-[#A33B42] to-[#C4AD88] w-2/3" />
@@ -447,7 +458,7 @@ export default function DashboardPage() {
                       to={`/stories/${featuredStory.id}`}
                       className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#A33B42] bg-[#A33B42] px-6 py-2.5 text-xs font-semibold text-[#F1EEE8] hover:bg-[#702B34] transition shadow-[0_0_15px_rgba(163,59,66,0.4)]"
                     >
-                      <span>Continue Story</span>
+                      <span>{t.dashboard.continueStory}</span>
                       <span>→</span>
                     </Link>
                   </div>
@@ -463,7 +474,7 @@ export default function DashboardPage() {
         <section className="space-y-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/[0.08] pb-4">
             <div>
-              <p className="text-xs uppercase tracking-widest text-[#C4AD88] font-mono">Archive Collection</p>
+              <p className="text-xs uppercase tracking-widest text-[#C4AD88] font-mono">{t.dashboard.archiveCollection}</p>
               <h2 className="font-cinematic text-3xl font-semibold text-[#F1EEE8] mt-1">
                 {t.dashboard.title}
               </h2>
@@ -496,9 +507,9 @@ export default function DashboardPage() {
                 onChange={(e) => setSortBy(e.target.value)}
                 className="rounded-lg border border-white/10 bg-[#101317] px-3 py-2 text-xs text-[#D7DCE0] outline-none focus:border-[#C4AD88]/50 transition"
               >
-                <option value="newest">Newest First</option>
-                <option value="oldest">Oldest First</option>
-                <option value="title">Alphabetical (A-Z)</option>
+                <option value="newest">{t.dashboard.newestFirst}</option>
+                <option value="oldest">{t.dashboard.oldestFirst}</option>
+                <option value="title">{t.dashboard.alphabetical}</option>
               </select>
             </div>
           </div>
@@ -515,7 +526,13 @@ export default function DashboardPage() {
                     : 'border border-white/5 bg-[#171C21] text-[#858A8D] hover:text-[#D7DCE0]'
                 }`}
               >
-                {f === 'all' ? t.dashboard.filterAll : f === 'in-progress' ? t.dashboard.filterActive : f === 'completed' ? t.dashboard.filterCompleted : f}
+                {f === 'all'
+                  ? t.dashboard.filterAll
+                  : f === 'in-progress'
+                    ? t.dashboard.filterActive
+                    : f === 'completed'
+                      ? t.dashboard.filterCompleted
+                      : t.createOptions.genreNames[f] || f}
               </button>
             ))}
           </div>
@@ -536,7 +553,7 @@ export default function DashboardPage() {
                 onClick={loadStories}
                 className="rounded-lg bg-[#A33B42] px-5 py-2 text-xs font-semibold text-white hover:bg-[#702B34] transition"
               >
-                Reopen Sanctuary Archive
+                {t.dashboard.reopenArchive}
               </button>
             </div>
           )}
@@ -550,19 +567,19 @@ export default function DashboardPage() {
                 </svg>
               </div>
               <h3 className="font-cinematic text-3xl font-semibold text-[#F1EEE8]">
-                An empty page is also a beginning.
+                {t.dashboard.emptyHeading}
               </h3>
               <p className="text-xs text-[#858A8D] leading-relaxed">
                 {searchQuery
-                  ? 'No stories match your current filter criteria.'
-                  : 'No chronicles have been recorded in your sanctuary yet. Step across the threshold and shape your first world.'}
+                  ? t.dashboard.emptyFiltered
+                  : t.dashboard.emptyAll}
               </p>
               <div>
                 <Link
                   to="/stories/new"
                   className="inline-flex items-center gap-2 rounded-lg border border-[#A33B42] bg-[#A33B42] px-6 py-2.5 text-xs font-semibold text-white shadow hover:bg-[#702B34] transition"
                 >
-                  <span>Begin Your First Story</span>
+                  <span>{t.dashboard.beginFirstStory}</span>
                   <span>→</span>
                 </Link>
               </div>
@@ -597,7 +614,7 @@ export default function DashboardPage() {
 
                     {/* Genre Tag */}
                     <span className="absolute bottom-3 left-4 rounded-full bg-[#A33B42] px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                      {story.genre || 'Mystery'}
+                      {t.createOptions.genreNames[story.genre || 'Mystery'] || story.genre || t.createOptions.genreNames.Mystery}
                     </span>
                   </div>
 
@@ -605,13 +622,19 @@ export default function DashboardPage() {
                   <div className="flex flex-1 flex-col justify-between p-6">
                     <div>
                       <div className="flex items-center justify-between text-[11px] text-[#858A8D] font-mono">
-                        <span>{story.season || 'Autumn'} · {story.tone || 'Atmospheric'}</span>
+                        <span>{t.createOptions.seasons[story.season || 'Autumn'] || story.season || t.createOptions.seasons.Autumn} · {t.createOptions.tones[story.tone || 'Atmospheric'] || story.tone || t.createOptions.tones.Atmospheric}</span>
                         {story.status === 'completed' ? (
                           <span className="inline-flex items-center gap-1 rounded-full border border-[#C4AD88]/50 bg-[#C4AD88]/10 px-2 py-0.5 text-[10px] font-semibold text-[#C4AD88]">
-                            ✦ 完了
+                            ✦ {t.dashboard.completed}
                           </span>
                         ) : (
-                          <span className="capitalize text-[#C4AD88]">{story.status || 'Active'}</span>
+                          <span className="capitalize text-[#C4AD88]">
+                            {story.status === 'in-progress'
+                              ? t.dashboard.inProgress
+                              : story.status === 'active' || !story.status
+                                ? t.dashboard.statusActive
+                                : story.status}
+                          </span>
                         )}
                       </div>
 
@@ -622,7 +645,7 @@ export default function DashboardPage() {
                       </Link>
 
                       <p className="mt-2 text-xs text-[#858A8D] line-clamp-2 leading-relaxed">
-                        {story.theme || 'Every choice leaves a trace in this chronicle.'}
+                        {story.theme || t.dashboard.defaultTheme}
                       </p>
                     </div>
 
@@ -632,7 +655,7 @@ export default function DashboardPage() {
                         to={`/stories/${story.id}`}
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F1EEE8] group-hover:text-[#C4AD88] transition"
                       >
-                        <span>Open Story</span>
+                        <span>{t.dashboard.openStory}</span>
                         <span>→</span>
                       </Link>
 
@@ -675,8 +698,7 @@ export default function DashboardPage() {
             </div>
 
             <p className="text-xs text-[#858A8D] leading-relaxed">
-              Are you certain you wish to dissolve <strong className="text-[#F1EEE8]">"{deletingStory.title}"</strong>?
-              All recorded turns, character trust, and memories will be permanently forgotten. This cannot be undone.
+              {t.dashboard.deleteWarningBefore} <strong className="text-[#F1EEE8]">"{deletingStory.title}"</strong>? {t.dashboard.deleteWarning}
             </p>
 
             <div className="flex justify-end gap-3 pt-2">
@@ -693,7 +715,7 @@ export default function DashboardPage() {
                 onClick={confirmDelete}
                 className="rounded-lg border border-[#A33B42] bg-[#A33B42] px-5 py-2 text-xs font-semibold text-white hover:bg-[#702B34] transition disabled:opacity-50"
               >
-                {isDeleting ? 'Dissolving...' : t.dashboard.deleteConfirm}
+                {isDeleting ? t.dashboard.dissolving : t.dashboard.deleteConfirm}
               </button>
             </div>
           </div>
@@ -707,19 +729,19 @@ export default function DashboardPage() {
           <div className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#14191E] text-[#F1EEE8] shadow-2xl p-6 sm:p-8 space-y-6">
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <div>
-                <h3 className="font-cinematic text-2xl font-semibold text-[#F1EEE8]">Sanctuary Settings</h3>
-                <p className="text-xs text-[#858A8D] mt-0.5">Customization & Aesthetics</p>
+                <h3 className="font-cinematic text-2xl font-semibold text-[#F1EEE8]">{t.dashboard.sanctuarySettings}</h3>
+                <p className="text-xs text-[#858A8D] mt-0.5">{t.dashboard.customization}</p>
               </div>
-              <button onClick={() => setSettingsModalOpen(false)} className="text-[#858A8D] hover:text-white">✕</button>
+              <button onClick={() => setSettingsModalOpen(false)} aria-label={t.dashboard.close} className="text-[#858A8D] hover:text-white">✕</button>
             </div>
 
             <div className="space-y-4 text-xs">
               <div className="flex justify-between items-center p-3 rounded-lg border border-white/5 bg-[#101317]">
-                <span className="text-[#D7DCE0]">Interface Aesthetic</span>
-                <span className="font-mono text-[#C4AD88]">Obsidian Dark (Active)</span>
+                <span className="text-[#D7DCE0]">{t.dashboard.interfaceAesthetic}</span>
+                <span className="font-mono text-[#C4AD88]">{t.dashboard.obsidianActive}</span>
               </div>
               <div className="flex justify-between items-center p-3 rounded-lg border border-white/5 bg-[#101317]">
-                <span className="text-[#D7DCE0]">Language</span>
+                <span className="text-[#D7DCE0]">{t.dashboard.language}</span>
                 <div className="flex gap-1.5">
                   {languages.map((l) => (
                     <button
@@ -744,7 +766,7 @@ export default function DashboardPage() {
                 onClick={() => setSettingsModalOpen(false)}
                 className="rounded-lg border border-white/10 bg-[#1B2228] px-5 py-2 text-xs text-[#F1EEE8] hover:border-white/20 transition"
               >
-                Close
+                {t.dashboard.close}
               </button>
             </div>
           </div>

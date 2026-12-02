@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
+import { useLanguage } from '../../context/LanguageContext'
 
 export default function InGameMenuModal({ isOpen, onClose, story = null, onSave = () => {} }) {
+  const { t } = useLanguage()
   if (!isOpen) return null
 
   return (
@@ -11,10 +13,10 @@ export default function InGameMenuModal({ isOpen, onClose, story = null, onSave 
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div>
             <h2 className="font-cinematic text-2xl font-semibold text-[#F1EEE8]">
-              Sanctuary Menu
+              {t.ui.sanctuaryMenu}
             </h2>
             <p className="text-xs text-[#858A8D] mt-0.5">
-              {story?.title || 'Active Chronicle'}
+              {story?.title || t.dashboard.activeChronicle}
             </p>
           </div>
           <button
@@ -34,10 +36,10 @@ export default function InGameMenuModal({ isOpen, onClose, story = null, onSave 
             className="flex w-full items-center justify-between rounded-xl border border-[#C4AD88]/30 bg-[#1B2228] p-4 text-left transition hover:border-[#C4AD88] hover:bg-[#C4AD88]/10"
           >
             <div>
-              <span className="font-cinematic text-lg font-medium text-[#F1EEE8] block">Save Progress</span>
-              <span className="text-xs text-[#858A8D]">Record current turn and emotional state</span>
+              <span className="font-cinematic text-lg font-medium text-[#F1EEE8] block">{t.ui.saveProgress}</span>
+              <span className="text-xs text-[#858A8D]">{t.ui.saveProgressDesc}</span>
             </div>
-            <span className="text-xs text-[#C4AD88]">💾 Save</span>
+            <span className="text-xs text-[#C4AD88]">💾 {t.ui.saveShort}</span>
           </button>
 
           <Link
@@ -45,10 +47,10 @@ export default function InGameMenuModal({ isOpen, onClose, story = null, onSave 
             className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-[#101317] p-4 text-left transition hover:border-white/20 hover:bg-[#1B2228]"
           >
             <div>
-              <span className="font-cinematic text-lg font-medium text-[#F1EEE8] block">Return to Story Library</span>
-              <span className="text-xs text-[#858A8D]">Exit to your personal chronicle archive</span>
+              <span className="font-cinematic text-lg font-medium text-[#F1EEE8] block">{t.ui.returnLibrary}</span>
+              <span className="text-xs text-[#858A8D]">{t.ui.exitArchive}</span>
             </div>
-            <span className="text-xs text-[#858A8D]">← Archive</span>
+            <span className="text-xs text-[#858A8D]">← {t.ui.archiveShort}</span>
           </Link>
         </div>
 
@@ -58,7 +60,7 @@ export default function InGameMenuModal({ isOpen, onClose, story = null, onSave 
             onClick={onClose}
             className="rounded-lg border border-white/10 bg-[#101317] px-4 py-2 text-xs text-[#F1EEE8] hover:border-white/20 transition"
           >
-            Resume Story
+            {t.ui.resumeStory}
           </button>
         </div>
       </div>

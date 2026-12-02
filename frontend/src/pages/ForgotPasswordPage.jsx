@@ -18,7 +18,7 @@ export default function ForgotPasswordPage() {
       const result = await authApi.forgotPassword(email.trim())
       showToast(result.message || t.auth.recovery.sent, 'success')
     } catch (error) {
-      showToast(error.message || t.auth.recovery.unable, 'error')
+      showToast(t.auth.recovery.unable, 'error')
     } finally {
       setSubmitting(false)
     }
@@ -32,19 +32,19 @@ export default function ForgotPasswordPage() {
         </Link>
 
         <p className="mt-10 text-xs uppercase tracking-[0.25em] text-amber-200/50">
-          Account recovery
+          {t.ui.resetAccountRecovery}
         </p>
         <h1 className="mt-3 font-serif text-4xl text-[#eeeae2]">
-          Forgot password?
+          {t.ui.forgotPasswordTitle}
         </h1>
         <p className="mt-3 text-sm leading-6 text-gray-400">
-          Enter your registered email address to receive password reset instructions.
+          {t.ui.forgotPasswordHelp}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
           <div>
             <label htmlFor="email" className="mb-2 block text-sm text-gray-300">
-              Email address
+              {t.ui.emailAddress}
             </label>
             <input
               id="email"
@@ -68,9 +68,9 @@ export default function ForgotPasswordPage() {
         </form>
 
         <p className="mt-7 text-center text-sm text-gray-400">
-          Remember your password?{' '}
+          {t.ui.rememberPassword}{' '}
           <Link to="/login" className="text-amber-200 hover:text-amber-100">
-            Sign in
+            {t.nav.signIn}
           </Link>
         </p>
       </section>

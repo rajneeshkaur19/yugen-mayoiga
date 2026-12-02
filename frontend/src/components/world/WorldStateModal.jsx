@@ -2,18 +2,18 @@ import { useLanguage } from '../../context/LanguageContext'
 import { useMemo, useState } from 'react'
 
 const TABS = [
-  { id: 'atmosphere', label: 'Atmosphere', kanji: '気' },
-  { id: 'conditions', label: 'World Variables', kanji: '態' },
-  { id: 'locations',  label: 'Locations', kanji: '処' },
-  { id: 'characters', label: 'Character Presence', kanji: '魂' },
+  { id: 'atmosphere', kanji: '気' },
+  { id: 'conditions', kanji: '態' },
+  { id: 'locations', kanji: '処' },
+  { id: 'characters', kanji: '魂' },
 ]
 
 // Yūgen density breakdown
-function getYugenPerception(meter = 50) {
+function getYugenPerception(meter = 50, labels) {
   if (meter >= 75) {
     return {
-      tier: 'Manifest Realm · 幽顕',
-      desc: 'The supernatural boundary is fractured. Hidden spirits and anomalies bleed into direct perception.',
+      tier: labels.manifest,
+      desc: labels.manifestDescription,
       color: 'text-[#A33B42]',
       border: 'border-[#A33B42]/50',
       badgeBg: 'bg-[#A33B42]/20',
@@ -21,16 +21,16 @@ function getYugenPerception(meter = 50) {
   }
   if (meter >= 40) {
     return {
-      tier: 'Veiled Threshold · 境目',
-      desc: 'Reality is thin. Uncanny murmurs, shifting shadows, and memory fragments stir just out of sight.',
+      tier: labels.veiled,
+      desc: labels.veiledDescription,
       color: 'text-[#C4AD88]',
       border: 'border-[#C4AD88]/50',
       badgeBg: 'bg-[#C4AD88]/15',
     }
   }
   return {
-    tier: 'Mundane Silence · 静寂',
-    desc: 'The veil remains undisturbed. Only subtle oddities and cold drafts hint at what lies underneath.',
+    tier: labels.mundane,
+    desc: labels.mundaneDescription,
     color: 'text-[#858A8D]',
     border: 'border-white/10',
     badgeBg: 'bg-white/5',
@@ -67,11 +67,11 @@ export default function WorldStateModal({
   const characters = runtime?.characters || {}
   const relationships = runtime?.relationships || {}
 
-  const perception = getYugenPerception(yugenMeter)
+  const perception = getYugenPerception(yugenMeter, t.ui.modal.perception)
 
   // Current location fallback
-  const currentLocationName = currentScene?.location || worldState?.location || 'Sanctuary Interior'
-  const currentMood = currentScene?.mood || worldState?.mood || 'Subtle and mysterious'
+  const currentLocationName = currentScene?.location || worldState?.location || t.ui.modal.locationFallback
+  const currentMood = currentScene?.mood || worldState?.mood || t.ui.modal.moodFallback
 
   // Extract known variables from world_state
   const varEntries = Object.entries(worldState)
@@ -79,8 +79,8 @@ export default function WorldStateModal({
   // Character list array
   const characterList = Object.entries(characters).map(([id, char]) => ({
     id,
-    name: char.name || 'Unknown Entity',
-    role: char.role || 'Companion',
+    name: char.name || t.ui.modal.unknownEntity,
+    role: char.role || t.ui.modal.companion,
     emotions: char.emotions || { fear: 50, anxiety: 50, anger: 50, sadness: 50, happiness: 50, trust: 50 },
   }))
 
@@ -118,7 +118,7 @@ export default function WorldStateModal({
               <div>
                 <div className="flex items-center gap-2 mb-0.5 flex-wrap">
                   <p className="text-[9px] font-mono uppercase tracking-[0.3em] text-[#858A8D]">
-                    LIVING WORLD MATRIX · 世界の態
+                    {t.ui.modal.worldHeader}
                   </p>
                   {storyTitle && (
                     <>
@@ -130,10 +130,10 @@ export default function WorldStateModal({
                   )}
                 </div>
                 <h2 className="font-cinematic text-2xl font-semibold tracking-wide text-[#F1EEE8]">
-                  The World Beyond
+                  {t.ui.modal.worldTitle}
                 </h2>
                 <p className="mt-0.5 text-[11px] text-[#858A8D] font-mono">
-                  Every choice reshapes what remains.
+                  {t.ui.modal.worldDescription}
                 </p>
               </div>
             </div>
@@ -154,14 +154,14 @@ export default function WorldStateModal({
           <div className="mt-4 flex items-center gap-3 text-[10px] font-mono text-[#858A8D] flex-wrap">
             <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[#1B2228]/60 px-3 py-1">
               <span className="h-1.5 w-1.5 rounded-full bg-[#A33B42] animate-pulse" />
-              <span className="text-[#D7DCE0]">Turn {turn}</span>
+              <span className="text-[#D7DCE0]">{t.ui.modal.turnPrefix} {turn}</span>
             </div>
             <div className="flex items-center gap-1.5 rounded-full border border-[#C4AD88]/30 bg-[#1B2228]/60 px-3 py-1">
               <span className="text-[#C4AD88]">幽玄 Yūgen</span>
               <span className="font-semibold text-[#F1EEE8]">{yugenMeter}%</span>
             </div>
             <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[#1B2228]/60 px-3 py-1">
-              <span className="text-[#858A8D]">Current Locale:</span>
+              <span className="text-[#858A8D]">{t.ui.modal.currentLocale}:</span>
               <span className="text-[#C4AD88] truncate max-w-[180px]">{currentLocationName}</span>
             </div>
           </div>
@@ -183,7 +183,7 @@ export default function WorldStateModal({
                   <span className="font-cinematic text-sm" style={{ fontFamily: 'serif' }}>
                     {tab.kanji}
                   </span>
-                  <span>{tab.label}</span>
+                  <span>{t.ui.modal.worldTabs[tab.id]}</span>
                 </button>
               )
             })}
@@ -199,7 +199,7 @@ export default function WorldStateModal({
               <div className="relative h-48 sm:h-56 overflow-hidden rounded-xl border border-white/10 bg-[#101317]">
                 <img
                   src={getWorldImage(currentLocationName)}
-                  alt="Environmental Realm"
+                  alt={t.ui.modal.environmentAlt}
                   className="h-full w-full object-cover object-center filter brightness-95 contrast-125"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#101317] via-[#101317]/60 to-transparent" />
@@ -208,13 +208,13 @@ export default function WorldStateModal({
                 <div className="absolute bottom-4 left-5 right-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                   <div>
                     <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88] block">
-                      Active Atmosphere · 現象
+                      {t.ui.modal.activeAtmosphere}
                     </span>
                     <h3 className="font-cinematic text-2xl sm:text-3xl font-semibold text-[#F1EEE8] mt-0.5">
                       {currentLocationName}
                     </h3>
                     <p className="text-xs text-[#858A8D] mt-0.5 italic font-cinematic">
-                      Mood · {currentMood}
+                      {t.ui.modal.mood} · {currentMood}
                     </p>
                   </div>
 
@@ -232,7 +232,7 @@ export default function WorldStateModal({
                   <div className="flex items-center gap-2">
                     <span className="font-cinematic text-base text-[#C4AD88]">✦</span>
                     <h4 className="font-cinematic text-lg font-semibold text-[#F1EEE8]">
-                      Supernatural Density (幽玄 Yūgen Meter)
+                      {t.ui.modal.supernaturalDensity} (幽玄 Yūgen Meter)
                     </h4>
                   </div>
                   <span className="font-mono text-2xl font-bold text-[#F1EEE8]">
@@ -249,9 +249,9 @@ export default function WorldStateModal({
                     />
                   </div>
                   <div className="flex justify-between text-[10px] font-mono text-[#858A8D]">
-                    <span>0% Mundane Grounding</span>
-                    <span>50% Veil Shift</span>
-                    <span>100% Full Manifestation</span>
+                    <span>0% {t.ui.modal.mundaneGrounding}</span>
+                    <span>50% {t.ui.modal.veilShift}</span>
+                    <span>100% {t.ui.modal.fullManifestation}</span>
                   </div>
                 </div>
 
@@ -264,37 +264,39 @@ export default function WorldStateModal({
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-xl border border-white/10 bg-[#171C21] p-4">
                   <span className="text-[10px] uppercase font-mono tracking-wider text-[#858A8D] block">
-                    Time Flow
+                    {t.ui.modal.timeFlow}
                   </span>
                   <p className="font-cinematic text-lg font-semibold text-[#F1EEE8] mt-1">
-                    {worldState.time || 'Hour of the Ox · 深夜'}
+                    {worldState.time || t.ui.modal.timeFallback}
                   </p>
                   <span className="text-[10px] text-[#5A5F63] font-mono mt-1 block">
-                    Turn {turn} sequence
+                    {t.ui.modal.turnPrefix} {turn} {t.ui.modal.turnSequence}
                   </span>
                 </div>
 
                 <div className="rounded-xl border border-white/10 bg-[#171C21] p-4">
                   <span className="text-[10px] uppercase font-mono tracking-wider text-[#858A8D] block">
-                    Weather Manifest
+                    {t.ui.modal.weatherManifest}
                   </span>
                   <p className="font-cinematic text-lg font-semibold text-[#F1EEE8] mt-1">
-                    {worldState.weather || 'Cold Mist & Mountain Rain'}
+                    {worldState.weather || t.ui.modal.weather}
                   </p>
                   <span className="text-[10px] text-[#5A5F63] font-mono mt-1 block">
-                    Environmental modifier
+                    {t.ui.modal.environmentModifier}
                   </span>
                 </div>
 
                 <div className="rounded-xl border border-white/10 bg-[#171C21] p-4">
                   <span className="text-[10px] uppercase font-mono tracking-wider text-[#858A8D] block">
-                    Sanctuary Tension
+                    {t.ui.modal.sanctuaryTension}
                   </span>
                   <p className={`font-cinematic text-lg font-semibold mt-1 ${yugenMeter > 70 ? 'text-[#A33B42]' : 'text-[#C4AD88]'}`}>
-                    {worldState.danger || (yugenMeter > 70 ? 'Heightened' : yugenMeter > 35 ? 'Latent' : 'Dormant')}
+                    {worldState.danger || (yugenMeter > 70
+                      ? t.ui.modal.dangerHeightened
+                      : yugenMeter > 35 ? t.ui.modal.dangerLatent : t.ui.modal.dangerDormant)}
                   </p>
                   <span className="text-[10px] text-[#5A5F63] font-mono mt-1 block">
-                    Instability threshold
+                    {t.ui.modal.instabilityThreshold}
                   </span>
                 </div>
               </div>
@@ -307,14 +309,14 @@ export default function WorldStateModal({
               <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
                 <div>
                   <h3 className="font-cinematic text-lg font-semibold text-[#F1EEE8]">
-                    Active State Variables & Thresholds
+                    {t.ui.modal.activeStateVariables}
                   </h3>
                   <p className="text-[11px] text-[#858A8D] font-mono">
-                    Persistent key-value variables altered by previous decisions
+                    {t.ui.modal.persistentVariables}
                   </p>
                 </div>
                 <span className="text-[10px] font-mono text-[#C4AD88]">
-                  {varEntries.length} Recorded
+                  {varEntries.length} {t.ui.modal.recorded}
                 </span>
               </div>
 
@@ -327,10 +329,10 @@ export default function WorldStateModal({
                   </div>
                   <div className="space-y-1 max-w-sm">
                     <p className="font-cinematic text-lg text-[#D7DCE0]">
-                      The world has yet to reveal its true nature.
+                      {t.ui.modal.worldEmpty}
                     </p>
                     <p className="text-xs text-[#5A5F63] font-mono leading-relaxed">
-                      As your journey unfolds, its hidden conditions will emerge.
+                      {t.ui.modal.worldEmptyDescription}
                     </p>
                   </div>
                 </div>
@@ -359,11 +361,11 @@ export default function WorldStateModal({
                                   : 'border-white/10 bg-white/5 text-[#5A5F63]'
                               }`}
                             >
-                              {isTrue ? 'Active · 展' : 'False · 閉'}
+                              {isTrue ? t.ui.modal.activeValue : t.ui.modal.falseValue}
                             </span>
                           ) : (
                             <span className="rounded-full border border-white/10 bg-[#1B2228] px-2 py-0.5 text-[10px] font-mono text-[#C4AD88]">
-                              Value
+                              {t.ui.modal.value}
                             </span>
                           )}
                         </div>
@@ -374,10 +376,10 @@ export default function WorldStateModal({
 
                         {isExpanded && (
                           <div className="mt-3 pt-3 border-t border-white/5 text-[11px] text-[#858A8D] font-mono">
-                            <span>Key: </span>
+                            <span>{t.ui.keyLabel} </span>
                             <span className="text-[#C4AD88]">{key}</span>
                             <span className="block mt-0.5 text-[10px] text-[#5A5F63]">
-                              Stored in unified playthrough memory
+                              {t.ui.modal.storedMemory}
                             </span>
                           </div>
                         )}
@@ -395,20 +397,20 @@ export default function WorldStateModal({
               <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
                 <div>
                   <h3 className="font-cinematic text-lg font-semibold text-[#F1EEE8]">
-                    Story Geography & Anchors
+                    {t.ui.modal.storyGeography}
                   </h3>
                   <p className="text-[11px] text-[#858A8D] font-mono">
-                    Locations manifested and recorded in this journey
+                    {t.ui.modal.locationsDescription}
                   </p>
                 </div>
                 <span className="text-[10px] font-mono text-[#C4AD88]">
-                  {scenes.length} Anchors
+                  {scenes.length} {t.ui.modal.anchors}
                 </span>
               </div>
 
               {scenes.length === 0 ? (
                 <div className="rounded-xl border border-white/10 bg-[#171C21] p-6 text-center text-xs text-[#858A8D]">
-                  Location topography is still cloaked in mountain fog.
+                  {t.ui.modal.locationsEmpty}
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -440,19 +442,19 @@ export default function WorldStateModal({
                             {isCurrent && (
                               <span className="flex items-center gap-1.5 rounded-full border border-[#A33B42]/60 bg-[#A33B42]/20 px-2.5 py-0.5 text-[10px] font-semibold text-[#F1EEE8]">
                                 <span className="h-1.5 w-1.5 rounded-full bg-[#A33B42] animate-ping" />
-                                Current Location
+                                {t.ui.modal.currentLocation}
                               </span>
                             )}
                             {sc.is_ending && (
                               <span className="rounded-full border border-[#C4AD88]/50 bg-[#C4AD88]/10 px-2 py-0.5 text-[10px] text-[#C4AD88]">
-                                ✦ Climax
+                                ✦ {t.ui.modal.locationClimax}
                               </span>
                             )}
                           </div>
                         </div>
 
                         <p className="mt-1 text-xs text-[#858A8D] font-mono">
-                          Atmosphere · {sc.mood || 'Unsettling silence'}
+                          {t.ui.modal.atmosphere} · {sc.mood || t.ui.modal.unsettlingSilence}
                         </p>
 
                         {isExpanded && (
@@ -465,7 +467,7 @@ export default function WorldStateModal({
                             {sc.haiku && (
                               <div className="border-l-2 border-[#C4AD88]/40 pl-3 py-1">
                                 <span className="text-[9px] uppercase font-mono tracking-widest text-[#C4AD88] block">
-                                  Poetic Reflection
+                                  {t.ui.modal.reflection}
                                 </span>
                                 <p className="font-cinematic italic text-xs text-[#C4AD88]/90 whitespace-pre-line">
                                   {sc.haiku}
@@ -488,14 +490,14 @@ export default function WorldStateModal({
               <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
                 <div>
                   <h3 className="font-cinematic text-lg font-semibold text-[#F1EEE8]">
-                    Character Emotional Presence
+                    {t.ui.modal.characterPresence}
                   </h3>
                   <p className="text-[11px] text-[#858A8D] font-mono">
-                    Living state of individuals touched by this realm
+                    {t.ui.modal.characterPresenceDescription}
                   </p>
                 </div>
                 <span className="text-[10px] font-mono text-[#C4AD88]">
-                  {characterList.length} Inhabitant{characterList.length !== 1 ? 's' : ''}
+                  {characterList.length} {characterList.length === 1 ? t.ui.modal.inhabitant : t.ui.modal.inhabitants}
                 </span>
               </div>
 
@@ -505,10 +507,10 @@ export default function WorldStateModal({
                     人
                   </span>
                   <p className="font-cinematic text-base text-[#D7DCE0]">
-                    No other souls have made themselves known yet.
+                    {t.ui.modal.noCharacters}
                   </p>
                   <p className="text-xs text-[#5A5F63] font-mono">
-                    They wander in the mist until your choices bring them near.
+                    {t.ui.modal.charactersEmptyDescription}
                   </p>
                 </div>
               ) : (
@@ -540,7 +542,7 @@ export default function WorldStateModal({
                           {/* Trust */}
                           <div>
                             <div className="flex justify-between text-[11px] font-mono mb-1">
-                              <span className="text-[#858A8D]">Trust</span>
+                              <span className="text-[#858A8D]">{t.landing.trust}</span>
                               <span className="text-[#C4AD88]">{emos.trust ?? 50}%</span>
                             </div>
                             <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
@@ -554,7 +556,7 @@ export default function WorldStateModal({
                           {/* Fear */}
                           <div>
                             <div className="flex justify-between text-[11px] font-mono mb-1">
-                              <span className="text-[#858A8D]">Fear</span>
+                              <span className="text-[#858A8D]">{t.landing.fear}</span>
                               <span className="text-[#A33B42]">{emos.fear ?? 20}%</span>
                             </div>
                             <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
@@ -568,7 +570,7 @@ export default function WorldStateModal({
                           {/* Affection */}
                           <div>
                             <div className="flex justify-between text-[11px] font-mono mb-1">
-                              <span className="text-[#858A8D]">Affection</span>
+                              <span className="text-[#858A8D]">{t.landing.affection}</span>
                               <span className="text-[#D7DCE0]">{emos.affection ?? 30}%</span>
                             </div>
                             <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
@@ -582,7 +584,7 @@ export default function WorldStateModal({
                           {/* Suspicion */}
                           <div>
                             <div className="flex justify-between text-[11px] font-mono mb-1">
-                              <span className="text-[#858A8D]">Suspicion</span>
+                              <span className="text-[#858A8D]">{t.landing.suspicion}</span>
                               <span className="text-[#77323A]">{emos.suspicion ?? 25}%</span>
                             </div>
                             <div className="h-1.5 w-full rounded-full bg-white/[0.06] overflow-hidden">
@@ -609,7 +611,7 @@ export default function WorldStateModal({
               界
             </span>
             <span>
-              Real-time synchronization with narrative runtime
+              {t.ui.modal.realTimeSync}
             </span>
           </div>
 
@@ -617,7 +619,7 @@ export default function WorldStateModal({
             onClick={onClose}
             className="rounded-lg border border-white/10 bg-[#1B2228] px-5 py-2 text-xs font-semibold text-[#F1EEE8] hover:border-white/20 hover:text-white transition"
           >
-            Close World Matrix
+            {t.ui.modal.closeWorldMatrix}
           </button>
         </div>
       </div>
