@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { useLanguage } from '../context/LanguageContext'
 import { storiesApi } from '../api/client'
+import './dashboard.css'
 
 /**
  * Maps stories to relevant environmental cover artwork with support for generated cover_image_url.
@@ -50,6 +51,214 @@ function getStoryKanji(story) {
   return '幽'
 }
 
+function SanctuaryBrand({ t, onNavigate }) {
+  return (
+    <Link
+      to="/dashboard"
+      onClick={onNavigate}
+      className="group flex min-w-0 items-center gap-3"
+    >
+      <span className="dashboard-brand-emblem flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
+        <svg viewBox="0 0 40 40" className="h-8 w-8" fill="none" aria-hidden="true">
+          <path d="M8 29 15 11l10 16 7-14M8 29l17-2" stroke="currentColor" strokeWidth="1.1" />
+          <circle cx="8" cy="29" r="2.1" fill="currentColor" />
+          <circle cx="15" cy="11" r="2.5" fill="currentColor" />
+          <circle cx="25" cy="27" r="2" fill="currentColor" />
+          <circle cx="32" cy="13" r="2.3" fill="currentColor" />
+          <circle cx="20" cy="7" r="1" fill="currentColor" opacity=".65" />
+          <circle cx="34" cy="31" r="1" fill="currentColor" opacity=".55" />
+        </svg>
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate font-cinematic text-[1.03rem] font-semibold tracking-[0.16em] text-[#F1EEE8] transition-colors group-hover:text-[#D9C9A8]">
+          YŪGEN MAYOIGA
+        </span>
+        <span className="mt-1 block text-[9px] uppercase tracking-[0.25em] text-[#858A8D]">
+          {t.dashboard.storySanctuary}
+        </span>
+      </span>
+    </Link>
+  )
+}
+
+function ConstellationNavigation({ featuredStory, onNavigate, onOpenPreferences, t }) {
+  const itemClass = ({ isActive }) =>
+    `dashboard-constellation-link group flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9C9A8] ${
+      isActive
+        ? 'is-active border border-[#C4AD88]/20 bg-white/[0.055] text-[#F1EEE8]'
+        : 'border border-transparent text-[#B5B2AC] hover:border-white/[0.07] hover:bg-white/[0.035] hover:text-[#F1EEE8]'
+    }`
+
+  return (
+    <nav
+      aria-label={t.dashboard.storySanctuary}
+      className="dashboard-constellation-nav mt-8 space-y-2"
+    >
+      <NavLink to="/dashboard" end onClick={onNavigate} className={itemClass}>
+        <span className="dashboard-constellation-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.45">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 5.5c2.6-.9 5-.3 7.5 1.3 2.5-1.6 4.9-2.2 7.5-1.3v13c-2.6-.9-5-.3-7.5 1.3-2.5-1.6-4.9-2.2-7.5-1.3v-13Z" />
+            <path strokeLinecap="round" d="M12 7v12.8" />
+          </svg>
+        </span>
+        <span className="relative z-[1]">{t.dashboard.chronicleLibrary}</span>
+      </NavLink>
+
+      <NavLink to="/stories/new" onClick={onNavigate} className={itemClass}>
+        <span className="dashboard-constellation-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path strokeLinecap="round" d="M12 5v14M5 12h14" />
+            <circle cx="12" cy="12" r="8.5" />
+          </svg>
+        </span>
+        <span className="relative z-[1]">{t.dashboard.newStory}</span>
+      </NavLink>
+
+      {featuredStory && (
+        <NavLink
+          to={`/stories/${featuredStory.id}`}
+          onClick={onNavigate}
+          className={itemClass}
+        >
+          <span className="dashboard-constellation-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <circle cx="12" cy="12" r="8.5" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="m10 8.5 5.5 3.5-5.5 3.5v-7Z" />
+            </svg>
+          </span>
+          <span className="relative z-[1]">{t.dashboard.continuePlaying}</span>
+          <span className="dashboard-journey-spark ml-auto" aria-hidden="true">✦</span>
+        </NavLink>
+      )}
+
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate?.()
+          onOpenPreferences()
+        }}
+        aria-haspopup="dialog"
+        aria-controls="dashboard-preferences-dialog"
+        className="dashboard-constellation-link group flex min-h-12 w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm text-[#B5B2AC] transition-all duration-300 hover:border-white/[0.07] hover:bg-white/[0.035] hover:text-[#F1EEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9C9A8]"
+      >
+        <span className="dashboard-constellation-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <circle cx="12" cy="12" r="3" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.1l-.2.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.5-1 1.7 1.7 0 0 0-.8.2l-.2.1-2.9-1.7.1-.2a1.7 1.7 0 0 0-.1-1.8l-.1-.2v-3.4l.2-.1a1.7 1.7 0 0 0 .8-1.5 1.7 1.7 0 0 0-.2-.8l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.8-.1l.2-.1h3.4l.1.2a1.7 1.7 0 0 0 1.5 1 1.7 1.7 0 0 0 .8-.2l.2-.1 2.9 1.7-.1.2a1.7 1.7 0 0 0 .1 1.8l.1.2v3.4l-.2.1a1.7 1.7 0 0 0-.8 1.5" />
+          </svg>
+        </span>
+        <span className="relative z-[1]">{t.dashboard.preferences}</span>
+      </button>
+    </nav>
+  )
+}
+
+function AccountSanctuary({ user, storyCount, loading, hasError, langCode, onLogout, t }) {
+  const displayName = user?.username || user?.email
+  const initials = displayName?.trim().charAt(0).toLocaleUpperCase(langCode.toLowerCase())
+  const formattedCount = loading || hasError
+    ? '—'
+    : new Intl.NumberFormat(langCode.toLowerCase()).format(storyCount)
+  const chronicleCount = loading || hasError
+    ? '—'
+    : (storyCount === 1
+      ? t.dashboard.chronicleCountSingular
+      : t.dashboard.chronicleCountPlural
+    ).replace('{count}', formattedCount)
+
+  return (
+    <section className="dashboard-account mt-auto border-t border-white/[0.09] pt-5">
+      <p className="mb-3 px-1 text-[9px] font-medium uppercase tracking-[0.24em] text-[#858A8D]">
+        {t.dashboard.accountInformation}
+      </p>
+      <details className="dashboard-account-details group">
+        <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl p-2 transition hover:bg-white/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9C9A8] [&::-webkit-details-marker]:hidden">
+          <span className="dashboard-account-avatar flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-cinematic text-sm text-[#D9C9A8]" aria-hidden="true">
+            {initials || (
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+                <path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z" />
+              </svg>
+            )}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-xs font-medium text-[#F1EEE8]">
+              {displayName || t.dashboard.accountInformation}
+            </span>
+            <span className="mt-1 block truncate text-[10px] text-[#858A8D]" aria-busy={loading}>
+              {chronicleCount}
+            </span>
+          </span>
+          <svg className="dashboard-account-chevron h-4 w-4 shrink-0 text-[#858A8D] transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </summary>
+        <div className="space-y-3 px-3 pb-3 pt-2 text-[11px]">
+          {user?.username && (
+            <div className="flex flex-col gap-1">
+              <span className="text-[#858A8D]">{t.dashboard.usernameLabel}</span>
+              <span className="break-all text-[#D7DCE0]">{user.username}</span>
+            </div>
+          )}
+          {user?.email && (
+            <div className="flex flex-col gap-1">
+              <span className="text-[#858A8D]">{t.dashboard.emailLabel}</span>
+              <span className="break-all text-[#D7DCE0]">{user.email}</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
+            <span className="text-[#858A8D]">{t.dashboard.chroniclesSaved}</span>
+            <span className="font-mono text-[#D9C9A8]" aria-busy={loading}>{formattedCount}</span>
+          </div>
+        </div>
+      </details>
+      <button
+        type="button"
+        onClick={onLogout}
+        className="mt-3 flex w-full items-center gap-3 rounded-xl border border-white/[0.08] bg-black/10 px-3 py-2.5 text-xs text-[#B5B2AC] transition hover:border-[#A33B42]/40 hover:bg-[#A33B42]/[0.08] hover:text-[#F1EEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9C9A8]"
+      >
+        <svg className="h-4 w-4 text-[#A33B42]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M10 17l5-5-5-5m5 5H3m9-9h5a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-5" />
+        </svg>
+        <span>{t.dashboard.signOut}</span>
+      </button>
+    </section>
+  )
+}
+
+function SidebarContents({
+  featuredStory,
+  user,
+  storyCount,
+  loading,
+  hasError,
+  langCode,
+  onLogout,
+  onNavigate,
+  onOpenPreferences,
+  t,
+}) {
+  return (
+    <div className="flex min-h-full flex-col">
+      <SanctuaryBrand t={t} onNavigate={onNavigate} />
+      <ConstellationNavigation
+        featuredStory={featuredStory}
+        onNavigate={onNavigate}
+        onOpenPreferences={onOpenPreferences}
+        t={t}
+      />
+      <AccountSanctuary
+        user={user}
+        storyCount={storyCount}
+        loading={loading}
+        hasError={hasError}
+        langCode={langCode}
+        onLogout={onLogout}
+        t={t}
+      />
+    </div>
+  )
+}
+
 export default function DashboardPage() {
   const { user, logout } = useAuth()
   const { showToast } = useToast()
@@ -58,26 +267,81 @@ export default function DashboardPage() {
 
   const [stories, setStories] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(false)
   const [deletingStory, setDeletingStory] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
   // Navigation & Filter state
-  const [activeTab, setActiveTab] = useState('library')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedFilter, setSelectedFilter] = useState('all')
   const [sortBy, setSortBy] = useState('newest')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [settingsModalOpen, setSettingsModalOpen] = useState(false)
+  const mobileMenuButtonRef = useRef(null)
+  const mobileDrawerRef = useRef(null)
+
+  const closeMobileNav = useCallback((restoreFocus = false) => {
+    setMobileNavOpen(false)
+    if (restoreFocus) {
+      window.requestAnimationFrame(() => mobileMenuButtonRef.current?.focus())
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const drawer = mobileDrawerRef.current
+    const focusableElements = drawer?.querySelectorAll(
+      'a[href], button:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+    )
+    focusableElements?.[0]?.focus()
+
+    function handleDrawerKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeMobileNav(true)
+        return
+      }
+
+      if (event.key !== 'Tab' || !drawer) return
+      const focusable = Array.from(drawer.querySelectorAll(
+        'a[href], button:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+      ))
+      if (!focusable.length) {
+        event.preventDefault()
+        drawer.focus()
+        return
+      }
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    window.addEventListener('keydown', handleDrawerKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleDrawerKeyDown)
+    }
+  }, [mobileNavOpen, closeMobileNav])
 
   const loadStories = useCallback(async () => {
     setLoading(true)
-    setError('')
+    setError(false)
     try {
       const data = await storiesApi.list()
       setStories(Array.isArray(data) ? data : [])
-    } catch (err) {
-      setError(t.dashboard.archiveError)
+    } catch {
+      setError(true)
     } finally {
       setLoading(false)
     }
@@ -146,196 +410,103 @@ export default function DashboardPage() {
     stories.find(s => s.status !== 'completed' && s.status !== 'abandoned') || null
 
   return (
-    <div className="flex min-h-screen bg-[#101317] text-[#F1EEE8] font-sans selection:bg-[#A33B42] selection:text-white">
-      {/* ─────────────────────────────────────────────────────────────
-          1. ELEGANT SIDEBAR (DESKTOP)
-      ───────────────────────────────────────────────────────────── */}
-      <aside className="hidden md:flex w-64 flex-col justify-between border-r border-white/[0.08] bg-[#14191E] p-6 shrink-0 sticky top-0 h-screen">
-        <div>
-          {/* Logo / Torii Branding */}
-          <Link to="/dashboard" className="group flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#C4AD88]/30 bg-[#101317] text-[#C4AD88] transition group-hover:border-[#C4AD88] group-hover:shadow-[0_0_15px_rgba(196,173,136,0.3)]">
-              <svg className="h-6 w-6 text-[#A33B42] transition group-hover:text-[#C4AD88]" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M2 5h20v2H2V5zm3 3h14v2H5V8zm2 3h2v11H7V11zm8 0h2v11h-2V11zM1 3h22v2H1V3z" />
-              </svg>
-            </div>
-            <div>
-              <span className="font-cinematic text-lg font-bold tracking-[0.2em] text-[#F1EEE8] block group-hover:text-[#C4AD88] transition">
-                YŪGEN MAYOIGA
-              </span>
-              <span className="text-[10px] uppercase font-mono tracking-widest text-[#858A8D] block">
-                {t.dashboard.storySanctuary}
-              </span>
-            </div>
-          </Link>
-
-          {/* Navigation Links */}
-          <nav className="mt-10 space-y-2">
-            <button
-              onClick={() => setActiveTab('library')}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-xs font-medium transition ${
-                activeTab === 'library'
-                  ? 'border border-[#C4AD88]/30 bg-[#1B2228] text-[#C4AD88] shadow-sm'
-                  : 'text-[#858A8D] hover:bg-white/5 hover:text-[#D7DCE0]'
-              }`}
-            >
-              <svg className="h-4 w-4 text-[#C4AD88]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-              </svg>
-              <span>{t.dashboard.chronicleLibrary}</span>
-            </button>
-
-            <Link
-              to="/stories/new"
-              className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-xs font-medium text-[#D7DCE0] hover:bg-white/5 hover:text-[#C4AD88] transition"
-            >
-              <svg className="h-4 w-4 text-[#A33B42]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-              <span>{t.dashboard.newStory}</span>
-            </Link>
-
-            {featuredStory && (
-              <Link
-                to={`/stories/${featuredStory.id}`}
-                className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-xs font-medium text-[#D7DCE0] hover:bg-white/5 hover:text-[#C4AD88] transition"
-              >
-                <svg className="h-4 w-4 text-[#C4AD88]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>{t.dashboard.continuePlaying}</span>
-              </Link>
-            )}
-
-            <button
-              onClick={() => setSettingsModalOpen(true)}
-              className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-xs font-medium text-[#858A8D] hover:bg-white/5 hover:text-[#D7DCE0] transition"
-            >
-              <svg className="h-4 w-4 text-[#858A8D]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-              <span>{t.dashboard.preferences}</span>
-            </button>
-          </nav>
-        </div>
-
-        {/* User Profile & Sign Out */}
-        <div className="border-t border-white/[0.08] pt-6 space-y-4">
-          <p className="text-[10px] font-mono uppercase tracking-widest text-[#C4AD88]">{t.dashboard.accountInformation}</p>
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full border border-[#C4AD88]/30 bg-[#1B2228] font-cinematic text-sm font-semibold text-[#C4AD88]">
-              {user?.username ? user.username.charAt(0).toUpperCase() : 'W'}
-            </div>
-            <div className="overflow-hidden">
-              <span className="text-xs font-semibold text-[#F1EEE8] block truncate">
-                {t.dashboard.usernameLabel}: {user?.username || t.dashboard.wanderer}
-              </span>
-              {user?.email && (
-                <span className="mt-0.5 max-w-[150px] truncate text-[10px] text-[#858A8D] block">
-                  {t.dashboard.emailLabel}: {user.email}
-                </span>
-              )}
-              <span className="text-[10px] text-[#858A8D] font-mono block">
-                {t.dashboard.accountStatus}: {t.dashboard.statusActive}
-              </span>
-              <span className="mt-0.5 text-[10px] text-[#858A8D] font-mono block">
-                {stories.length} {t.dashboard.chroniclesSaved}
-              </span>
-            </div>
-          </div>
-
-          <button
-            onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#101317] py-2.5 text-xs font-medium text-[#858A8D] hover:border-[#A33B42]/50 hover:bg-[#A33B42]/10 hover:text-[#F1EEE8] transition"
-          >
-            <svg className="h-3.5 w-3.5 text-[#A33B42]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            <span>{t.dashboard.signOut}</span>
-          </button>
-        </div>
+    <div className="flex min-h-screen min-w-0 bg-[#101317] font-sans text-[#F1EEE8] selection:bg-[#A33B42] selection:text-white">
+      <aside className="dashboard-sidebar sticky top-0 hidden h-screen w-[18rem] shrink-0 overflow-y-auto border-r border-white/[0.08] p-6 md:flex">
+        <SidebarContents
+          featuredStory={featuredStory}
+          user={user}
+          storyCount={stories.length}
+          loading={loading}
+          hasError={error}
+          langCode={langCode}
+          onLogout={handleLogout}
+          onOpenPreferences={() => setSettingsModalOpen(true)}
+          t={t}
+        />
       </aside>
 
-      {/* ─────────────────────────────────────────────────────────────
-          2. MOBILE HEADER & NAVIGATION DRAWER
-      ───────────────────────────────────────────────────────────── */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-40 border-b border-white/[0.08] bg-[#14191E]/90 backdrop-blur-md px-6 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C4AD88]/30 bg-[#101317] text-[#C4AD88]">
-            <svg className="h-5 w-5 text-[#A33B42]" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M2 5h20v2H2V5zm3 3h14v2H5V8zm2 3h2v11H7V11zm8 0h2v11h-2V11zM1 3h22v2H1V3z" />
+      <header className="dashboard-mobile-header fixed inset-x-0 top-0 z-40 flex items-center justify-between border-b border-white/[0.08] px-4 py-3 backdrop-blur-xl md:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="dashboard-brand-emblem flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+            <svg viewBox="0 0 40 40" className="h-6 w-6" fill="none" aria-hidden="true">
+              <path d="M8 29 15 11l10 16 7-14M8 29l17-2" stroke="currentColor" strokeWidth="1.3" />
+              <circle cx="8" cy="29" r="2" fill="currentColor" />
+              <circle cx="15" cy="11" r="2.3" fill="currentColor" />
+              <circle cx="25" cy="27" r="1.8" fill="currentColor" />
+              <circle cx="32" cy="13" r="2" fill="currentColor" />
             </svg>
-          </div>
-          <span className="font-cinematic text-lg font-bold tracking-widest text-[#F1EEE8]">
+          </span>
+          <span className="truncate font-cinematic text-sm font-semibold tracking-[0.13em] text-[#F1EEE8]">
             YŪGEN MAYOIGA
           </span>
         </div>
 
         <button
-          onClick={() => setMobileNavOpen((v) => !v)}
+          ref={mobileMenuButtonRef}
+          type="button"
+          onClick={() => setMobileNavOpen((open) => !open)}
           aria-label={t.ui.toggleMenu}
+          aria-controls={mobileNavOpen ? 'dashboard-mobile-navigation' : undefined}
           aria-expanded={mobileNavOpen}
-          className="rounded-lg border border-white/10 p-2 text-[#858A8D] hover:text-[#F1EEE8]"
+          className="ml-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.035] text-[#D7DCE0] transition hover:border-[#C4AD88]/40 hover:text-[#D9C9A8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9C9A8]"
         >
           {mobileNavOpen ? (
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           ) : (
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           )}
         </button>
-      </div>
+      </header>
 
-      {/* Mobile Drawer */}
       {mobileNavOpen && (
-        <div className="md:hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col justify-between p-6">
-          <div className="space-y-6 pt-12">
-            <div className="flex justify-between items-center border-b border-white/10 pb-4">
-              <span className="font-cinematic text-2xl font-bold text-[#F1EEE8]">Yūgen Mayoiga</span>
-              <button onClick={() => setMobileNavOpen(false)} aria-label={t.dashboard.menuClose} className="text-xl text-[#858A8D]">✕</button>
-            </div>
-            <nav className="flex flex-col space-y-4 text-sm font-medium">
+        <div
+          className="dashboard-mobile-overlay md:hidden"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeMobileNav(true)
+          }}
+        >
+          <aside
+            ref={mobileDrawerRef}
+            id="dashboard-mobile-navigation"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.dashboard.storySanctuary}
+            tabIndex={-1}
+            className="dashboard-sidebar dashboard-mobile-drawer flex h-full w-[min(88vw,22rem)] flex-col overflow-y-auto border-r border-white/[0.1] p-5 shadow-2xl"
+          >
+            <div className="mb-4 flex justify-end">
               <button
-                onClick={() => {
-                  setActiveTab('library')
-                  setMobileNavOpen(false)
-                }}
-                className="text-left text-[#C4AD88]"
+                type="button"
+                onClick={() => closeMobileNav(true)}
+                aria-label={t.dashboard.menuClose}
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 text-[#B5B2AC] transition hover:border-[#C4AD88]/40 hover:text-[#F1EEE8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9C9A8]"
               >
-                {t.dashboard.chronicleLibrary}
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                  <path strokeLinecap="round" d="m6 6 12 12M18 6 6 18" />
+                </svg>
               </button>
-              <Link to="/stories/new" onClick={() => setMobileNavOpen(false)} className="text-[#D7DCE0]">
-                + {t.dashboard.beginNewStory.replace('＋ ', '')}
-              </Link>
-              {featuredStory && (
-                <Link to={`/stories/${featuredStory.id}`} onClick={() => setMobileNavOpen(false)} className="text-[#D7DCE0]">
-                  {t.dashboard.continueLast || t.dashboard.continuePlaying}
-                </Link>
-              )}
-            </nav>
-          </div>
-
-          <div className="border-t border-white/10 pt-6 space-y-4">
-            <div className="text-xs text-[#858A8D]">{t.dashboard.loggedInAs} {user?.username}</div>
-            <button
-              onClick={handleLogout}
-              className="w-full rounded-lg border border-[#A33B42]/50 bg-[#A33B42]/20 py-2.5 text-xs text-[#F1EEE8]"
-            >
-              {t.dashboard.signOut}
-            </button>
-          </div>
+            </div>
+            <SidebarContents
+              featuredStory={featuredStory}
+              user={user}
+              storyCount={stories.length}
+              loading={loading}
+              hasError={error}
+              langCode={langCode}
+              onLogout={handleLogout}
+              onNavigate={() => closeMobileNav()}
+              onOpenPreferences={() => setSettingsModalOpen(true)}
+              t={t}
+            />
+          </aside>
         </div>
       )}
 
-      {/* ─────────────────────────────────────────────────────────────
-          3. MAIN CONTENT AREA
-      ───────────────────────────────────────────────────────────── */}
-      <main className="flex-1 overflow-y-auto px-6 py-8 pt-20 md:pt-10 max-w-7xl mx-auto w-full space-y-10">
+      <main className="mx-auto min-w-0 w-full max-w-7xl flex-1 space-y-10 overflow-y-auto px-4 py-8 pt-20 sm:px-6 md:pt-10">
         {/* Welcome / Sanctuary Hero Header */}
         <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#171C21] p-8 sm:p-12 shadow-2xl">
           {/* Atmospheric Environmental Backdrop with Gradient */}
@@ -548,7 +719,7 @@ export default function DashboardPage() {
           {/* Error State */}
           {!loading && error && (
             <div className="rounded-2xl border border-[#A33B42]/30 bg-[#171C21] p-8 text-center space-y-4">
-              <p className="text-sm text-[#A33B42]">{error}</p>
+              <p className="text-sm text-[#A33B42]">{t.dashboard.archiveError}</p>
               <button
                 onClick={loadStories}
                 className="rounded-lg bg-[#A33B42] px-5 py-2 text-xs font-semibold text-white hover:bg-[#702B34] transition"

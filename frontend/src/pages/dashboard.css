@@ -1,0 +1,193 @@
+.dashboard-sidebar {
+  overflow-x: hidden;
+  background:
+    radial-gradient(75% 34% at 8% 0%, rgba(196, 173, 136, 0.1), transparent 76%),
+    radial-gradient(65% 38% at 100% 100%, rgba(163, 59, 66, 0.07), transparent 78%),
+    linear-gradient(165deg, #171c21 0%, #13171b 54%, #101317 100%);
+  box-shadow: 18px 0 56px rgba(0, 0, 0, 0.18);
+}
+
+.dashboard-brand-emblem {
+  position: relative;
+  overflow: hidden;
+  color: #d9c9a8;
+  border: 1px solid rgba(196, 173, 136, 0.28);
+  background:
+    radial-gradient(circle at 50% 30%, rgba(196, 173, 136, 0.15), transparent 66%),
+    rgba(16, 19, 23, 0.76);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.055), 0 8px 26px rgba(0, 0, 0, 0.22);
+  transition: border-color 220ms ease, box-shadow 220ms ease, color 220ms ease;
+}
+
+.group:hover .dashboard-brand-emblem {
+  color: #f0dfbd;
+  border-color: rgba(217, 201, 168, 0.58);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.08), 0 0 24px rgba(196, 173, 136, 0.12);
+}
+
+.dashboard-mobile-header {
+  background: linear-gradient(100deg, rgba(20, 25, 30, 0.96), rgba(16, 19, 23, 0.9));
+}
+
+.dashboard-constellation-nav {
+  position: relative;
+  isolation: isolate;
+}
+
+.dashboard-constellation-nav::before {
+  position: absolute;
+  z-index: -1;
+  top: 1.65rem;
+  bottom: 1.65rem;
+  left: 1.02rem;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(196, 173, 136, 0.24) 10%,
+    rgba(196, 173, 136, 0.12) 48%,
+    rgba(196, 173, 136, 0.22) 88%,
+    transparent
+  );
+  content: "";
+}
+
+.dashboard-constellation-link {
+  position: relative;
+  isolation: isolate;
+  text-decoration: none;
+}
+
+.dashboard-constellation-link::before {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 1.02rem;
+  width: 7px;
+  height: 7px;
+  border: 1px solid rgba(196, 173, 136, 0.5);
+  border-radius: 50%;
+  background: #171c21;
+  content: "";
+  transform: translate(-50%, -50%);
+  transition: background-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+.dashboard-constellation-link[aria-current="page"]::before {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 0;
+  background: #d9c9a8;
+  box-shadow: 0 0 8px rgba(217, 201, 168, 0.88), 0 0 20px rgba(196, 173, 136, 0.38);
+  clip-path: polygon(50% 0, 62% 36%, 100% 50%, 62% 64%, 50% 100%, 38% 64%, 0 50%, 38% 36%);
+}
+
+.dashboard-constellation-link:hover::before {
+  background: #d9c9a8;
+  box-shadow: 0 0 10px rgba(217, 201, 168, 0.66);
+  transform: translate(-50%, -50%) scale(1.12);
+}
+
+.dashboard-constellation-icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 2.15rem;
+  height: 2.15rem;
+  flex: 0 0 2.15rem;
+  place-items: center;
+  border: 1px solid rgba(196, 173, 136, 0.12);
+  border-radius: 50%;
+  background: #151a1e;
+  color: #a9a69f;
+  transition: border-color 240ms ease, background 240ms ease, box-shadow 240ms ease, color 240ms ease, transform 240ms ease;
+}
+
+.dashboard-constellation-icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.dashboard-constellation-link:hover .dashboard-constellation-icon,
+.dashboard-constellation-link[aria-current="page"] .dashboard-constellation-icon {
+  border-color: rgba(196, 173, 136, 0.42);
+  background: radial-gradient(circle at 50% 35%, rgba(196, 173, 136, 0.15), #171c21 72%);
+  color: #d9c9a8;
+  box-shadow: 0 0 18px rgba(196, 173, 136, 0.1);
+}
+
+.dashboard-constellation-link:hover .dashboard-constellation-icon {
+  transform: translateY(-1px);
+}
+
+.dashboard-journey-spark {
+  color: #d9c9a8;
+  font-size: 0.7rem;
+  opacity: 0.7;
+  animation: dashboard-spark 4.8s ease-in-out infinite;
+}
+
+.dashboard-account {
+  background: linear-gradient(180deg, transparent, rgba(8, 10, 12, 0.16));
+}
+
+.dashboard-account-avatar {
+  border: 1px solid rgba(196, 173, 136, 0.34);
+  background:
+    radial-gradient(circle at 35% 20%, rgba(217, 201, 168, 0.15), transparent 60%),
+    rgba(16, 19, 23, 0.72);
+  box-shadow: inset 0 0 18px rgba(196, 173, 136, 0.055);
+}
+
+.dashboard-account-details summary {
+  list-style: none;
+}
+
+.dashboard-account-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.dashboard-mobile-overlay {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  background: rgba(4, 6, 8, 0.72);
+  backdrop-filter: blur(7px);
+  overscroll-behavior: contain;
+  animation: dashboard-overlay-in 180ms ease-out both;
+}
+
+.dashboard-mobile-drawer {
+  animation: dashboard-drawer-in 240ms cubic-bezier(0.2, 0.72, 0.2, 1) both;
+}
+
+@keyframes dashboard-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes dashboard-drawer-in {
+  from { opacity: 0.75; transform: translateX(-1.25rem); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes dashboard-spark {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-brand-emblem,
+  .dashboard-constellation-link,
+  .dashboard-constellation-link::before,
+  .dashboard-constellation-icon,
+  .dashboard-journey-spark,
+  .dashboard-mobile-overlay,
+  .dashboard-mobile-drawer {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
