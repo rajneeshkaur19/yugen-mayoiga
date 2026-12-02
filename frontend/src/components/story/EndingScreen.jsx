@@ -43,7 +43,7 @@ export default function EndingScreen({
   const charCount = Object.keys(runtime?.characters || {}).length
   const sceneCount = scenes.length || 1
 
-  const endingTitle = matchingEnding?.name || currentScene?.location || 'The Final Threshold'
+  const endingTitle = matchingEnding?.name || currentScene?.location || labels.finalThreshold
   const sealText = matchingEnding?.seal_text || '終幕'
 
   return (
@@ -56,7 +56,7 @@ export default function EndingScreen({
         <div className="absolute inset-0 z-0 overflow-hidden">
           <img
             src={currentScene?.scene_image_url || story?.cover_image_url || '/assets/backgrounds/mayoiga-estate-night.png'}
-            alt="The Final Scene"
+            alt={labels.finalScene}
             onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/assets/backgrounds/mayoiga-estate-night.png' }}
             className="h-full w-full object-cover object-center filter brightness-85 contrast-125 scale-105"
           />
@@ -100,7 +100,7 @@ export default function EndingScreen({
               {endingTitle}
             </h1>
             <p className="font-cinematic text-lg sm:text-xl italic text-[#C4AD88]/90">
-              — {currentScene?.location || 'Where the Mist Settles'} —
+              — {currentScene?.location || labels.whereMistSettles} —
             </p>
           </div>
 

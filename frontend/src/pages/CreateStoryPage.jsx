@@ -163,16 +163,16 @@ export default function CreateStoryPage() {
       } else if (res.missing_config) {
         showToast(t.ui.providerKey, 'error')
       } else {
-        showToast(res.message || 'Generation failed.', 'error')
+        showToast(t.ui.generationFailed, 'error')
       }
     } catch (err) {
       setAiResponseInfo({
         success: false,
-        message: err.message || 'Unable to reach backend AI generation service.',
+        message: t.ui.imageServiceUnavailable,
         missing_config: 'GEMINI_API_KEY or OPENAI_API_KEY in backend/.env',
         prompt_used: `Cinematic concept art of ${customLocForm.name.trim()}. Atmosphere: ${customLocForm.atmosphere.trim()}`,
       })
-      showToast(err.message || 'Unable to generate image.', 'error')
+      showToast(t.ui.imageGenerationFailed, 'error')
     } finally {
       setGeneratingAi(false)
     }
@@ -197,7 +197,7 @@ export default function CreateStoryPage() {
     setCustomSettingCreated(newCustomSetting)
     setSelectedSetting(newCustomSetting)
     setCustomModalOpen(false)
-    showToast(`"${newCustomSetting.title}" is now your active story realm.`, 'success')
+    showToast(`"${newCustomSetting.title}" ${t.ui.activeRealmToast}`, 'success')
   }
 
   // Step navigation validations
@@ -995,14 +995,25 @@ export default function CreateStoryPage() {
       }
       showToast(
         createdStory
-          ? `Initial story setup failed (${error.message}). Partial record was rolled back so you can try again.`
-          : error.message || 'Unable to create your story.',
+          ? t.ui.initialSetupFailed.replace('{error}', t.ui.storyCreationFailed)
+          : t.ui.storyCreationFailed,
         'error'
       )
     } finally {
       setSubmitting(false)
     }
   }
+
+  const selectedSettingCopy = t.createOptions.settings[selectedSetting.id]
+  const selectedSettingTitle = selectedSetting.isCustom
+    ? selectedSetting.title
+    : selectedSettingCopy?.title || selectedSetting.title
+  const selectedSettingLocation = selectedSetting.isCustom
+    ? selectedSetting.locationName
+    : selectedSettingCopy?.location || selectedSetting.locationName
+  const selectedSettingDescription = selectedSetting.isCustom
+    ? selectedSetting.description
+    : selectedSettingCopy?.description || selectedSetting.description
 
   return (
     <div className="min-h-screen bg-[#101317] text-[#F1EEE8] font-sans selection:bg-[#A33B42] selection:text-white">
@@ -1018,7 +1029,7 @@ export default function CreateStoryPage() {
             <span className="flex h-7 w-7 items-center justify-center rounded border border-white/10 bg-[#1B2228] text-sm group-hover:border-[#C4AD88] transition">
               ←
             </span>
-            <span className="hidden sm:inline font-medium">Sanctuary Library</span>
+            <span className="hidden sm:inline font-medium">{t.dashboard.chronicleLibrary}</span>
           </Link>
 
           {/* Center Brand Title */}
@@ -1029,12 +1040,12 @@ export default function CreateStoryPage() {
               </svg>
             </div>
             <span className="font-cinematic text-lg font-bold tracking-widest text-[#F1EEE8]">
-              MANIFEST CHRONICLE
+              {t.create.manifestChronicle}
             </span>
           </div>
 
           <span className="text-[11px] font-mono text-[#C4AD88]">
-            Step 0{currentStep} of 04
+            {t.create.step} 0{currentStep} {t.create.of} 04
           </span>
         </div>
 
@@ -1060,13 +1071,13 @@ export default function CreateStoryPage() {
         <div className="relative z-10 mx-auto max-w-2xl">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#C4AD88]/30 bg-[#1B2228]/80 px-3 py-0.5 text-[11px] font-mono text-[#C4AD88]">
             <span>幽玄 · 世界創世</span>
-            <span>· World Weaver</span>
+            <span>· {t.create.worldWeaver}</span>
           </div>
           <h1 className="font-cinematic text-3xl sm:text-5xl font-semibold tracking-wide text-[#F1EEE8]">
-            Begin a Story That Remembers.
+            {t.create.heroTitle}
           </h1>
           <p className="mt-2.5 font-cinematic text-base sm:text-lg italic text-[#D7DCE0]">
-            “Choose a world. Define its silence. Decide what it remembers.”
+            {t.create.heroQuote}
           </p>
         </div>
       </section>
@@ -1116,12 +1127,12 @@ export default function CreateStoryPage() {
         {currentStep === 1 && (
           <div className="space-y-8 animate-fadeIn">
             <div>
-              <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">Phase 01</span>
+              <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">{t.create.phase1}</span>
               <h2 className="font-cinematic text-3xl font-semibold text-[#F1EEE8] mt-1">
-                Name Your World & Choose Its Threshold
+                {t.create.worldHeading}
               </h2>
               <p className="text-xs text-[#858A8D] mt-1">
-                Every story in Mayoiga begins with a name and a threshold where memory lingers.
+                {t.create.worldDescription}
               </p>
             </div>
 
@@ -1129,7 +1140,7 @@ export default function CreateStoryPage() {
             <div className="space-y-5 rounded-2xl border border-white/10 bg-[#171C21] p-6 sm:p-8">
               <div>
                 <label htmlFor="title" className="block text-xs uppercase tracking-wider text-[#C4AD88] font-mono mb-2">
-                  Chronicle Title <span className="text-[#A33B42]">*</span>
+                  {t.create.storyTitleLabel} <span className="text-[#A33B42]">*</span>
                 </label>
                 <input
                   id="title"
@@ -1145,7 +1156,7 @@ export default function CreateStoryPage() {
 
               <div>
                 <label htmlFor="premise" className="block text-xs uppercase tracking-wider text-[#858A8D] font-mono mb-2">
-                  Premise or Central Mystery (Optional)
+                  {t.create.premiseOptional}
                 </label>
                 <textarea
                   id="premise"
@@ -1157,7 +1168,7 @@ export default function CreateStoryPage() {
                   className="w-full rounded-xl border border-white/10 bg-[#101317] px-4 py-3 text-xs sm:text-sm text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition resize-none"
                 />
                 <span className="text-[10px] text-[#858A8D] font-mono text-right block mt-1">
-                  {premise.length}/100 characters
+                  {premise.length}/100 {t.create.characters}
                 </span>
               </div>
             </div>
@@ -1165,7 +1176,7 @@ export default function CreateStoryPage() {
             {/* Selectable Setting Cards with ACTUAL images */}
             <div>
               <label className="block text-xs uppercase tracking-wider text-[#C4AD88] font-mono mb-4">
-                Choose Environmental Setting
+                {t.create.environmentSetting}
               </label>
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -1186,7 +1197,7 @@ export default function CreateStoryPage() {
                       <div className="relative h-32 w-full overflow-hidden bg-[#101317]">
                         <img
                           src={set.image}
-                          alt={set.title}
+                          alt={t.createOptions.settings[set.id]?.title || set.title}
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-[#171C21] via-transparent to-black/30" />
@@ -1199,23 +1210,23 @@ export default function CreateStoryPage() {
                       <div className="p-4 flex-1 flex flex-col justify-between">
                         <div>
                           <h4 className="font-cinematic text-lg font-semibold text-[#F1EEE8] group-hover:text-[#C4AD88] transition">
-                            {set.title}
+                            {t.createOptions.settings[set.id]?.title || set.title}
                           </h4>
                           <p className="mt-1 text-[11px] text-[#858A8D] line-clamp-2 leading-relaxed">
-                            {set.description}
+                            {t.createOptions.settings[set.id]?.description || set.description}
                           </p>
                         </div>
 
                         <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between text-[10px] font-mono">
-                          <span className="text-[#C4AD88]">{set.locationName}</span>
-                          {isSelected && <span className="text-[#A33B42] font-semibold">Selected ✓</span>}
+                          <span className="text-[#C4AD88]">{t.createOptions.settings[set.id]?.location || set.locationName}</span>
+                          {isSelected &&                           <span className="text-[#A33B42] font-semibold">{t.ui.selected} ✓</span>}
                         </div>
                       </div>
                     </button>
                   )
                 })}
 
-                {/* 7th Card: Other / Custom Location */}
+                {/* 7th Card: Custom Location */}
                 <div
                   className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border text-left transition-all ${
                     selectedSetting.id === 'custom-location'
@@ -1236,7 +1247,7 @@ export default function CreateStoryPage() {
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-[#171C21] via-transparent to-black/30" />
                         <span className="absolute top-2.5 right-2.5 rounded bg-black/60 px-2 py-0.5 font-cinematic text-xs text-[#C4AD88] backdrop-blur-sm">
-                          創 · Custom
+                          創 · {t.create.custom}
                         </span>
                       </div>
 
@@ -1250,7 +1261,7 @@ export default function CreateStoryPage() {
                               {customSettingCreated.title}
                             </h4>
                             <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-[#A33B42]/20 text-[#C4AD88] border border-[#A33B42]/30">
-                              Original
+                              {t.create.original}
                             </span>
                           </div>
                           <p className="mt-1 text-[11px] text-[#858A8D] line-clamp-2 leading-relaxed">
@@ -1267,10 +1278,10 @@ export default function CreateStoryPage() {
                             }}
                             className="text-[#C4AD88] hover:text-white underline transition"
                           >
-                            ✎ Edit / Regenerate
+                            ✎ {t.create.editRegenerate}
                           </button>
                           {selectedSetting.id === 'custom-location' && (
-                            <span className="text-[#A33B42] font-semibold">Selected ✓</span>
+                            <span className="text-[#A33B42] font-semibold">{t.ui.selected} ✓</span>
                           )}
                         </div>
                       </div>
@@ -1285,25 +1296,25 @@ export default function CreateStoryPage() {
                           <span className="font-cinematic text-lg">創</span>
                         </div>
                         <span className="text-[10px] font-mono text-[#C4AD88] border border-[#C4AD88]/30 px-2 py-0.5 rounded bg-[#101317]">
-                          + Custom Realm
+                          {t.create.customRealm}
                         </span>
                       </div>
 
                       <div className="my-auto py-2">
                         <h4 className="font-cinematic text-lg font-semibold text-[#F1EEE8] group-hover:text-[#C4AD88] transition">
-                          Other / Custom Location
+                          {t.create.customLocation}
                         </h4>
                         <p className="mt-1.5 text-[11px] text-[#858A8D] leading-relaxed">
-                          Forge an original threshold. Define custom lore, atmosphere, and generate or select environmental imagery.
+                          {t.create.customLocationDescription}
                         </p>
                       </div>
 
                       <div className="mt-4 pt-3 border-t border-dashed border-white/10 flex items-center justify-between">
                         <span className="text-[11px] font-mono text-[#C4AD88] group-hover:underline flex items-center gap-1">
-                          <span>+ Forge New Realm</span>
+                          <span>{t.create.forgeRealm}</span>
                           <span>→</span>
                         </span>
-                        <span className="text-[10px] text-[#858A8D] font-mono">AI Generated</span>
+                        <span className="text-[10px] text-[#858A8D] font-mono">{t.create.aiGenerated}</span>
                       </div>
                     </div>
                   )}
@@ -1319,19 +1330,19 @@ export default function CreateStoryPage() {
         {currentStep === 2 && (
           <div className="space-y-8 animate-fadeIn">
             <div>
-              <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">Phase 02</span>
+              <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">{t.create.phase2}</span>
               <h2 className="font-cinematic text-3xl font-semibold text-[#F1EEE8] mt-1">
-                Define the Story's Soul & Atmosphere
+                {t.create.soulHeading}
               </h2>
               <p className="text-xs text-[#858A8D] mt-1">
-                Select the emotional frequency and seasonal atmosphere that will guide character reactions.
+                {t.create.soulDescription}
               </p>
             </div>
 
             {/* Genre Grid */}
             <div>
               <label className="block text-xs uppercase tracking-wider text-[#C4AD88] font-mono mb-3">
-                Genre Frequency
+                {t.create.genreFrequency}
               </label>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {genreOptions.map((g) => {
@@ -1348,11 +1359,11 @@ export default function CreateStoryPage() {
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-cinematic text-lg font-semibold text-[#F1EEE8]">{g.id}</span>
+                        <span className="font-cinematic text-lg font-semibold text-[#F1EEE8]">{t.createOptions.genreNames[g.id] || g.id}</span>
                         <span className="font-cinematic text-sm text-[#C4AD88]">{g.kanji}</span>
                       </div>
                       <p className="mt-1 text-[11px] text-[#858A8D] leading-relaxed">
-                        {g.description}
+                        {t.createOptions.genres[g.id] || g.description}
                       </p>
                     </button>
                   )
@@ -1366,21 +1377,21 @@ export default function CreateStoryPage() {
               {/* Tone Selection */}
               <div>
                 <label className="block text-xs uppercase tracking-wider text-[#C4AD88] font-mono mb-3">
-                  Dominant Atmosphere (Tone)
+                  {t.create.dominantTone}
                 </label>
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  {toneOptions.map((t) => (
+                  {toneOptions.map((toneOption) => (
                     <button
-                      key={t}
+                      key={toneOption}
                       type="button"
-                      onClick={() => setTone(t)}
+                      onClick={() => setTone(toneOption)}
                       className={`rounded-lg border px-3 py-2 text-left transition ${
-                        tone === t
+                        tone === toneOption
                           ? 'border-[#C4AD88] bg-[#C4AD88]/15 text-[#C4AD88] font-medium'
                           : 'border-white/5 bg-[#101317] text-[#858A8D] hover:text-[#D7DCE0]'
                       }`}
                     >
-                      {t}
+                      {t.createOptions.tones[toneOption] || toneOption}
                     </button>
                   ))}
                 </div>
@@ -1389,7 +1400,7 @@ export default function CreateStoryPage() {
               {/* Season Selection */}
               <div>
                 <label className="block text-xs uppercase tracking-wider text-[#C4AD88] font-mono mb-3">
-                  Season of the Estate
+                  {t.create.seasonEstate}
                 </label>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   {seasonOptions.map((s) => (
@@ -1403,7 +1414,7 @@ export default function CreateStoryPage() {
                           : 'border-white/5 bg-[#101317] text-[#858A8D] hover:text-[#D7DCE0]'
                       }`}
                     >
-                      {s}
+                      {t.createOptions.seasons[s] || s}
                     </button>
                   ))}
                 </div>
@@ -1418,12 +1429,12 @@ export default function CreateStoryPage() {
         {currentStep === 3 && (
           <div className="space-y-8 animate-fadeIn">
             <div>
-              <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">Phase 03</span>
+              <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">{t.create.phase3}</span>
               <h2 className="font-cinematic text-3xl font-semibold text-[#F1EEE8] mt-1">
-                Configure Story Length & Script Language
+                {t.create.experienceHeading}
               </h2>
               <p className="text-xs text-[#858A8D] mt-1">
-                Story language governs narrative generation, kept distinct from your interface language.
+                {t.create.languageDescription}
               </p>
             </div>
 
@@ -1460,7 +1471,7 @@ export default function CreateStoryPage() {
             {/* Story Length Selection */}
             <div className="space-y-4">
               <label className="block text-xs uppercase tracking-wider text-[#C4AD88] font-mono">
-                Manuscript Scope & Length
+                {t.create.manuscriptScope}
               </label>
               <div className="grid gap-4 sm:grid-cols-3">
                 {lengthOptions.map((len) => {
@@ -1477,13 +1488,13 @@ export default function CreateStoryPage() {
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-cinematic text-xl font-semibold text-[#F1EEE8]">{len.label}</span>
+                        <span className="font-cinematic text-xl font-semibold text-[#F1EEE8]">{t.createOptions.lengths[len.id]?.label || len.label}</span>
                         <span className="rounded bg-white/5 px-2 py-0.5 text-[10px] font-mono text-[#C4AD88]">
-                          {len.chapters}
+                          {t.createOptions.lengths[len.id]?.chapters || len.chapters}
                         </span>
                       </div>
                       <p className="mt-2 text-xs text-[#858A8D] leading-relaxed">
-                        {len.desc}
+                        {t.createOptions.lengths[len.id]?.description || len.desc}
                       </p>
                     </button>
                   )
@@ -1500,12 +1511,12 @@ export default function CreateStoryPage() {
         {currentStep === 4 && (
           <div className="space-y-8 animate-fadeIn">
             <div>
-              <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">Phase 04 · Review</span>
+              <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">{t.create.phase4}</span>
               <h2 className="font-cinematic text-3xl font-semibold text-[#F1EEE8] mt-1">
-                Behold the Threshold Before You
+                {t.create.reviewHeading}
               </h2>
               <p className="text-xs text-[#858A8D] mt-1">
-                Your world parameters are engraved. Review your configuration before entering the mist.
+                {t.create.reviewDescription}
               </p>
             </div>
 
@@ -1514,14 +1525,14 @@ export default function CreateStoryPage() {
               <div className="relative h-64 w-full overflow-hidden bg-[#101317]">
                 <img
                   src={selectedSetting.image}
-                  alt={selectedSetting.title}
+                  alt={selectedSettingTitle}
                   className="h-full w-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#171C21] via-transparent to-black/40" />
 
                 <div className="absolute top-4 left-4 flex items-center gap-2">
                   <span className="rounded-full bg-[#A33B42] px-3 py-0.5 text-xs font-semibold text-white">
-                    {genre}
+                    {t.createOptions.genreNames[genre] || genre}
                   </span>
                   <span className="rounded-md border border-white/20 bg-black/60 px-2 py-0.5 font-cinematic text-xs text-[#C4AD88] backdrop-blur-sm">
                     {selectedSetting.kanji}
@@ -1530,10 +1541,10 @@ export default function CreateStoryPage() {
 
                 <div className="absolute bottom-4 left-6 right-6">
                   <span className="text-[10px] uppercase font-mono tracking-wider text-[#C4AD88]">
-                    {season} · {tone} Atmosphere · {selectedSetting.locationName}
+                    {t.createOptions.seasons[season] || season} · {t.createOptions.tones[tone] || tone} {t.create.atmosphere} · {selectedSettingLocation}
                   </span>
                   <h3 className="font-cinematic text-3xl sm:text-4xl font-semibold text-[#F1EEE8] mt-1">
-                    {title || 'Untitled Chronicle'}
+                    {title || t.create.untitledChronicle}
                   </h3>
                 </div>
               </div>
@@ -1541,7 +1552,7 @@ export default function CreateStoryPage() {
               <div className="p-6 sm:p-8 space-y-6">
                 <div>
                   <span className="text-[10px] uppercase font-mono tracking-wider text-[#858A8D] block mb-1">
-                    Engraved Premise
+                    {t.create.engravedPremise}
                   </span>
                   <p className="font-cinematic text-lg italic text-[#D7DCE0] leading-relaxed">
                     “{premise.trim() || selectedSetting.description}”
@@ -1551,20 +1562,20 @@ export default function CreateStoryPage() {
                 {/* Grid Metadata */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs border-t border-white/10 pt-5">
                   <div className="p-3 rounded-lg bg-[#101317] border border-white/5">
-                    <span className="text-[#858A8D] block text-[10px] font-mono">Setting</span>
-                    <span className="text-[#F1EEE8] font-medium mt-0.5 block">{selectedSetting.title}</span>
+                    <span className="text-[#858A8D] block text-[10px] font-mono">{t.create.setting}</span>
+                    <span className="text-[#F1EEE8] font-medium mt-0.5 block">{selectedSettingTitle}</span>
                   </div>
                   <div className="p-3 rounded-lg bg-[#101317] border border-white/5">
-                    <span className="text-[#858A8D] block text-[10px] font-mono">Genre</span>
-                    <span className="text-[#F1EEE8] font-medium mt-0.5 block">{genre}</span>
+                    <span className="text-[#858A8D] block text-[10px] font-mono">{t.create.genreLabel}</span>
+                    <span className="text-[#F1EEE8] font-medium mt-0.5 block">{t.createOptions.genreNames[genre] || genre}</span>
                   </div>
                   <div className="p-3 rounded-lg bg-[#101317] border border-white/5">
-                    <span className="text-[#858A8D] block text-[10px] font-mono">Script</span>
+                    <span className="text-[#858A8D] block text-[10px] font-mono">{t.create.script}</span>
                     <span className="text-[#C4AD88] font-medium mt-0.5 block">{storyLanguage}</span>
                   </div>
                   <div className="p-3 rounded-lg bg-[#101317] border border-white/5">
-                    <span className="text-[#858A8D] block text-[10px] font-mono">Scope</span>
-                    <span className="text-[#F1EEE8] font-medium mt-0.5 block capitalize">{length}</span>
+                    <span className="text-[#858A8D] block text-[10px] font-mono">{t.create.scope}</span>
+                    <span className="text-[#F1EEE8] font-medium mt-0.5 block">{t.createOptions.lengths[length]?.label || length}</span>
                   </div>
                 </div>
               </div>
@@ -1582,7 +1593,7 @@ export default function CreateStoryPage() {
                 <span className="text-[#C4AD88]">→</span>
               </button>
               <p className="text-[11px] text-[#858A8D] font-mono mt-3">
-                Once crossed, every decision leaves a permanent trace.
+                {t.create.crossingNote}
               </p>
             </div>
           </div>
@@ -1632,14 +1643,14 @@ export default function CreateStoryPage() {
             <div className="flex items-start justify-between border-b border-white/10 pb-4">
               <div>
                 <div className="flex items-center gap-2 text-xs font-mono text-[#C4AD88]">
-                  <span className="rounded bg-[#1B2228] px-2 py-0.5 border border-[#C4AD88]/30 font-cinematic">創世 · Genesis</span>
-                  <span>Custom World Weaver</span>
+                  <span className="rounded bg-[#1B2228] px-2 py-0.5 border border-[#C4AD88]/30 font-cinematic">創世 · {t.create.genesis}</span>
+                  <span>{t.create.worldWeaver}</span>
                 </div>
                 <h3 className="font-cinematic text-2xl font-semibold text-[#F1EEE8] mt-1">
-                  Forge an Original Sanctuary
+                  {t.create.forgeSanctuary}
                 </h3>
                 <p className="text-xs text-[#858A8D] mt-0.5">
-                  Define an uncatalogued location in Mayoiga and manifest its environmental art.
+                  {t.create.forgeDescription}
                 </p>
               </div>
               <button
@@ -1655,7 +1666,7 @@ export default function CreateStoryPage() {
             <div className="space-y-4 text-xs">
               <div>
                 <label className="block text-[11px] uppercase tracking-wider text-[#C4AD88] font-mono mb-1.5">
-                  Realm / Location Name <span className="text-[#A33B42]">*</span>
+                  {t.create.locationName} <span className="text-[#A33B42]">*</span>
                 </label>
                 <input
                   type="text"
@@ -1670,7 +1681,7 @@ export default function CreateStoryPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] uppercase tracking-wider text-[#C4AD88] font-mono mb-1.5">
-                    Atmosphere & Mood
+                    {t.create.atmosphereMood}
                   </label>
                   <input
                     type="text"
@@ -1682,7 +1693,7 @@ export default function CreateStoryPage() {
                 </div>
                 <div>
                   <label className="block text-[11px] uppercase tracking-wider text-[#858A8D] font-mono mb-1.5">
-                    Architectural & Visual Cues
+                    {t.create.visualCues}
                   </label>
                   <input
                     type="text"
@@ -1696,7 +1707,7 @@ export default function CreateStoryPage() {
 
               <div>
                 <label className="block text-[11px] uppercase tracking-wider text-[#858A8D] font-mono mb-1.5">
-                  Lore & Environmental Description
+                  {t.create.loreDescription}
                 </label>
                 <textarea
                   rows={2}
@@ -1713,10 +1724,10 @@ export default function CreateStoryPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/5 pb-3">
                 <div>
                   <span className="text-[10px] font-mono uppercase tracking-wider text-[#C4AD88] block">
-                    AI Visual Manifestation
+                    {t.create.visualManifestation}
                   </span>
                   <h4 className="font-cinematic text-sm font-semibold text-[#F1EEE8]">
-                    Environmental Concept Imagery
+                    {t.create.conceptImagery}
                   </h4>
                 </div>
                 <button
@@ -1728,11 +1739,11 @@ export default function CreateStoryPage() {
                   {generatingAi ? (
                     <>
                       <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                      <span>Weaving Artwork...</span>
+                      <span>{t.create.weavingArtwork}</span>
                     </>
                   ) : (
                     <>
-                      <span>✨ Generate with AI</span>
+                      <span>{t.create.generateAI}</span>
                     </>
                   )}
                 </button>
@@ -1743,32 +1754,32 @@ export default function CreateStoryPage() {
                 {customLocForm.image ? (
                   <img
                     src={customLocForm.image}
-                    alt={customLocForm.name || 'Custom Location'}
+                    alt={customLocForm.name || t.create.customLocation}
                     className="h-full w-full object-cover"
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-xs text-[#858A8D]">
-                    No image bound yet. Generate with AI or pick a curated anchor below.
+                    {t.create.noImage}
                   </div>
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20" />
                 <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
                   <div>
                     <span className="text-[10px] font-mono text-[#C4AD88] uppercase block">
-                      Active Environment Art
+                      {t.create.activeEnvironmentArt}
                     </span>
                     <span className="font-cinematic text-sm text-[#F1EEE8] font-medium">
-                      {customLocForm.name.trim() || 'Untitled Sanctuary'}
+                      {customLocForm.name.trim() || t.create.untitledChronicle}
                     </span>
                   </div>
                   {aiResponseInfo?.success && (
                     aiResponseInfo.is_fallback ? (
                       <span className="rounded bg-amber-950/80 border border-amber-500/40 px-2 py-0.5 text-[10px] font-mono text-amber-300">
-                        Curated Artwork ({aiResponseInfo.quota_exhausted ? 'AI Quota Exhausted' : 'Fallback'})
+                        {t.create.curatedArtwork} ({aiResponseInfo.quota_exhausted ? t.create.quotaExhausted : t.create.fallback})
                       </span>
                     ) : (
                       <span className="rounded bg-emerald-950/80 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-mono text-emerald-400">
-                        ✓ {aiResponseInfo.source_type === 'cached' ? 'Cached AI Art' : 'AI Generated'} ({aiResponseInfo.provider})
+                        ✓ {aiResponseInfo.source_type === 'cached' ? t.create.cachedAIArt : t.create.aiGenerated} ({aiResponseInfo.provider})
                       </span>
                     )
                   )}
@@ -1780,17 +1791,17 @@ export default function CreateStoryPage() {
                 <div className="rounded-lg border border-[#A33B42]/50 bg-[#1B1517] p-3.5 text-xs text-[#D7DCE0] space-y-2">
                   <div className="flex items-center gap-2 text-[#C4AD88] font-semibold">
                     <span>⚠️</span>
-                    <span>AI Provider Configuration Required for Live Image Model</span>
+                    <span>{t.create.aiConfigTitle}</span>
                   </div>
                   <p className="text-[11px] text-[#858A8D] leading-relaxed">
-                    The backend AI image service is connected and ready, but neither <code className="bg-black/50 px-1 py-0.5 rounded text-[#C4AD88]">GEMINI_API_KEY</code> nor <code className="bg-black/50 px-1 py-0.5 rounded text-[#C4AD88]">OPENAI_API_KEY</code> was detected in your <code className="bg-black/50 px-1 py-0.5 rounded text-[#C4AD88]">backend/.env</code>.
+                    {t.create.aiConfigBody} <code className="bg-black/50 px-1 py-0.5 rounded text-[#C4AD88]">GEMINI_API_KEY</code> · <code className="bg-black/50 px-1 py-0.5 rounded text-[#C4AD88]">OPENAI_API_KEY</code> · <code className="bg-black/50 px-1 py-0.5 rounded text-[#C4AD88]">backend/.env</code>.
                   </p>
                   <div className="rounded bg-black/60 p-2.5 font-mono text-[10px] text-[#858A8D] space-y-1">
-                    <div className="text-[#C4AD88]">Prepared Prompt:</div>
+                    <div className="text-[#C4AD88]">{t.create.preparedPrompt}</div>
                     <div className="text-white/80 italic">"{aiResponseInfo.prompt_used}"</div>
                   </div>
                   <p className="text-[10px] text-[#858A8D]">
-                    To enable live Imagen 3 or DALL-E 3, add your API key to <code className="text-[#C4AD88]">backend/.env</code> and restart the server. In the meantime, select any curated high-resolution environmental artwork below!
+                    {t.create.aiConfigInstructions}
                   </p>
                 </div>
               )}
@@ -1798,7 +1809,7 @@ export default function CreateStoryPage() {
               {/* Curated Fallback Selection */}
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-wider text-[#858A8D] block mb-2">
-                  Curated Atmospheric Anchors (Select to Apply Instantly):
+                  {t.create.curatedAnchors}
                 </span>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                   {curatedAtmospheres.map((atm) => {
@@ -1816,12 +1827,12 @@ export default function CreateStoryPage() {
                             ? 'border-[#C4AD88] ring-1 ring-[#C4AD88]'
                             : 'border-white/10 hover:border-white/30 opacity-70 hover:opacity-100'
                         }`}
-                        title={atm.name}
+                        title={t.createOptions.artwork[atm.id] || atm.name}
                       >
-                        <img src={atm.image} alt={atm.name} className="h-full w-full object-cover" />
+                        <img src={atm.image} alt={t.createOptions.artwork[atm.id] || atm.name} className="h-full w-full object-cover" />
                         <div className="absolute inset-0 bg-black/40 group-hover:bg-transparent transition" />
                         <span className="absolute bottom-1 left-1 right-1 text-[8px] font-mono text-white truncate text-center bg-black/70 px-1 rounded">
-                          {atm.name.split(' ')[0]}
+                          {t.createOptions.artwork[atm.id] || atm.name}
                         </span>
                       </button>
                     )
@@ -1837,14 +1848,14 @@ export default function CreateStoryPage() {
                 onClick={() => setCustomModalOpen(false)}
                 className="rounded-lg border border-white/10 px-4 py-2 text-xs font-medium text-[#858A8D] hover:text-white transition"
               >
-                Cancel
+                {t.create.cancel}
               </button>
               <button
                 type="button"
                 onClick={handleAcceptCustomLocation}
                 className="rounded-lg border border-[#C4AD88] bg-[#C4AD88] px-6 py-2 text-xs font-semibold text-[#101317] hover:bg-[#d6c29e] transition shadow-[0_0_15px_rgba(196,173,136,0.3)]"
               >
-                Accept & Bind Realm
+                {t.create.acceptRealm}
               </button>
             </div>
           </div>

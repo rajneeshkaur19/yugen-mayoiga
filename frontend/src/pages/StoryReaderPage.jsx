@@ -122,11 +122,11 @@ export default function StoryReaderPage() {
         state.current_scene_id || sceneList[0]?.id || null
       )
     } catch (err) {
-      setError(err.message || 'Unable to open this story.')
+      setError(t.reader.openFailed)
     } finally {
       setLoading(false)
     }
-  }, [storyId])
+  }, [storyId, t])
 
   useEffect(() => {
     loadStory()
@@ -146,14 +146,14 @@ export default function StoryReaderPage() {
       } catch (err) {
         if (active) {
           setChoices([])
-          showToast(err.message || 'Unable to load choices.', 'error')
+          showToast(t.reader.loadChoicesFailed, 'error')
         }
       }
     }
 
     loadChoices()
     return () => { active = false }
-  }, [storyId, currentSceneId, showToast])
+  }, [storyId, currentSceneId, showToast, t])
 
   // Fetch dynamic AI choices for the current scene (Phase 5)
   useEffect(() => {
@@ -283,7 +283,7 @@ export default function StoryReaderPage() {
       // Post-action AI narrative continuation
       triggerNarrativeContinuation({ choice_text: choice.choice_text })
     } catch (err) {
-      showToast(err.message || 'Unable to apply this choice.', 'error')
+      showToast(t.reader.applyChoiceFailed, 'error')
     } finally {
       setBusy(false)
     }
@@ -316,17 +316,17 @@ export default function StoryReaderPage() {
         // Post-action AI narrative continuation
         triggerNarrativeContinuation({ choice_text: dynamicChoice.choice_text })
       } else if (res.status === 'rejected') {
-        setValidationError(res.validation_error || 'That action was rejected by the story rules.')
-        showToast(res.validation_error || 'Action rejected.', 'error')
+        setValidationError(t.reader.actionRejected)
+        showToast(t.reader.actionRejected, 'error')
       } else if (res.status === 'ambiguous') {
-        setClarificationMessage(res.clarification_needed || 'The action is ambiguous.')
+        setClarificationMessage(t.reader.actionAmbiguous)
       } else if (res.status === 'unavailable') {
-        setValidationError('AI action interpretation is temporarily unavailable.')
+        setValidationError(t.reader.interpretUnavailable)
         showToast(t.ui.aiUnavailable, 'error')
       }
     } catch (err) {
-      setValidationError(err.message || 'Unable to apply this dynamic path.')
-      showToast(err.message || 'Unable to apply dynamic path.', 'error')
+      setValidationError(t.reader.applyDynamicFailed)
+      showToast(t.reader.applyDynamicFailed, 'error')
     } finally {
       setBusy(false)
     }
@@ -363,17 +363,17 @@ export default function StoryReaderPage() {
         // Post-action AI narrative continuation
         triggerNarrativeContinuation({ free_text: trimmed })
       } else if (res.status === 'ambiguous') {
-        setClarificationMessage(res.clarification_needed || 'Please clarify your intended action.')
+        setClarificationMessage(t.reader.clarifyAction)
       } else if (res.status === 'rejected') {
-        setValidationError(res.validation_error || 'That action cannot be taken in this scene.')
-        showToast(res.validation_error || 'Action rejected.', 'error')
+        setValidationError(t.reader.actionUnavailableScene)
+        showToast(t.reader.actionRejected, 'error')
       } else if (res.status === 'unavailable') {
-        setValidationError('AI interpretation is currently unavailable. You may select an established choice.')
+        setValidationError(t.reader.actionInterpretUnavailable)
         showToast(t.ui.interpretUnavailable, 'error')
       }
     } catch (err) {
-      setValidationError(err.message || 'Unable to process your action.')
-      showToast(err.message || 'Action failed.', 'error')
+      setValidationError(t.reader.processActionFailed)
+      showToast(t.reader.actionFailed, 'error')
     } finally {
       setBusy(false)
     }
@@ -388,7 +388,7 @@ export default function StoryReaderPage() {
       <main className="flex min-h-screen items-center justify-center bg-[#101317] text-[#858A8D]">
         <div className="flex flex-col items-center gap-4">
           <div className="h-3 w-3 rounded-full bg-[#A33B42] animate-ping" />
-          <p className="font-cinematic text-lg text-[#F1EEE8]">Unfolding the manuscript...</p>
+          <p className="font-cinematic text-lg text-[#F1EEE8]">{t.ui.unfoldingManuscript}</p>
         </div>
       </main>
     )
@@ -487,7 +487,7 @@ export default function StoryReaderPage() {
             </h1>
             <div className="flex items-center justify-center gap-2 mt-0.5">
               <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">
-                {currentScene?.location || 'Sanctuary Interior'}
+                {currentScene?.location || t.reader.locationFallback}
               </span>
               {storyLanguage && storyLanguage !== 'English' && (
                 <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-mono uppercase tracking-wider border border-[#C4AD88]/30 text-[#C4AD88] bg-[#1B2228]">
@@ -505,7 +505,7 @@ export default function StoryReaderPage() {
               title={t.ui.saveProgress}
             >
               <span className="text-[11px] text-[#C4AD88]">💾</span>
-              <span className="hidden sm:inline">Save</span>
+              <span className="hidden sm:inline">{t.ui.save}</span>
             </button>
 
             <button
@@ -548,11 +548,11 @@ export default function StoryReaderPage() {
                   <div className="flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-[#A33B42] animate-pulse" />
                     <span className="font-mono text-xs uppercase tracking-widest text-[#C4AD88]">
-                      {currentScene?.location || 'Sanctuary'}
+                      {currentScene?.location || t.reader.sanctuaryFallback}
                     </span>
                   </div>
                   <span className="text-[11px] font-mono text-[#858A8D]">
-                    Mood · {currentScene?.mood || 'Subtle & Mysterious'}
+                    {t.reader.moodLabel} · {currentScene?.mood || t.reader.moodFallback}
                   </span>
                 </div>
 
@@ -629,7 +629,7 @@ export default function StoryReaderPage() {
                 {narrativeLoading && (
                   <div className="mt-6 flex items-center gap-2.5 rounded-lg border border-[#C4AD88]/20 bg-[#C4AD88]/5 py-2.5 px-4 text-xs text-[#C4AD88] animate-pulse">
                     <div className="h-1.5 w-1.5 rounded-full bg-[#C4AD88]" />
-                    <span>The unseen chronicle weaves continuation...</span>
+                    <span>{t.ui.unseenContinuation}</span>
                   </div>
                 )}
               </div>
@@ -685,7 +685,7 @@ export default function StoryReaderPage() {
                   <div className="mt-4 space-y-2">
                     <div className="flex items-center gap-2 text-xs text-[#C4AD88]/80 font-mono tracking-wider">
                       <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#C4AD88] animate-ping" />
-                      <span>Consulting the unseen threads...</span>
+                      <span>{t.ui.consultingThreads}</span>
                     </div>
                     <div className="h-14 rounded-xl border border-[#C4AD88]/20 bg-[#C4AD88]/5 animate-pulse" />
                   </div>
@@ -697,9 +697,9 @@ export default function StoryReaderPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-[#C4AD88]">
                         <span>✦</span>
-                        <span>Emergent Paths</span>
+                        <span>{t.ui.emergentPaths}</span>
                       </div>
-                      <span className="text-[10px] text-[#858A8D] font-mono">Dynamic AI</span>
+                      <span className="text-[10px] text-[#858A8D] font-mono">{t.ui.dynamicAI}</span>
                     </div>
                     <div className="space-y-2.5">
                       {dynamicChoices.map((dChoice, idx) => (
@@ -746,7 +746,7 @@ export default function StoryReaderPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 font-semibold text-[#C4AD88]">
                         <span>✦</span>
-                        <span>The mist clouds your intent:</span>
+                        <span>{t.ui.mistIntent}</span>
                       </div>
                       <button
                         onClick={() => setClarificationMessage(null)}
@@ -769,7 +769,7 @@ export default function StoryReaderPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 font-semibold text-[#E58288]">
                         <span>⚠</span>
-                        <span>Action Unfulfilled</span>
+                        <span>{t.ui.actionUnfulfilled}</span>
                       </div>
                       <button
                         onClick={() => setValidationError(null)}
@@ -806,12 +806,12 @@ export default function StoryReaderPage() {
                         disabled={busy || !freeText.trim()}
                         className="absolute right-1.5 rounded-lg bg-[#A33B42] hover:bg-[#8B263E] text-white px-3.5 py-1.5 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 shadow-md"
                       >
-                        <span>Act</span>
+                        <span>{t.reader.sendAction}</span>
                         <span className="text-[10px]">↵</span>
                       </button>
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-[#858A8D] px-1">
-                      <span>Natural language actions interpreted by AI & verified by story rules</span>
+                      <span>{t.ui.naturalActions}</span>
                       <span>{freeText.length}/300</span>
                     </div>
                   </form>
@@ -821,7 +821,7 @@ export default function StoryReaderPage() {
                 {busy && (
                   <div className="mt-4 flex items-center justify-center gap-2.5 rounded-lg border border-[#A33B42]/40 bg-[#A33B42]/10 py-2.5 px-4 text-xs text-[#F1EEE8] animate-pulse">
                     <div className="h-1.5 w-1.5 rounded-full bg-[#A33B42]" />
-                    <span>The story is unfolding...</span>
+                    <span>{t.ui.storyUnfolding}</span>
                   </div>
                 )}
               </div>

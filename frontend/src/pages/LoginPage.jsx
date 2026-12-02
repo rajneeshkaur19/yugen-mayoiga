@@ -24,7 +24,7 @@ export default function LoginPage() {
       showToast(t.ui.welcome, 'success')
       navigate('/dashboard', { replace: true })
     } catch (error) {
-      showToast(error.message || 'Unable to sign in. Please verify your credentials.', 'error')
+      showToast(t.ui.signInError, 'error')
     } finally {
       setSubmitting(false)
     }
@@ -71,25 +71,25 @@ export default function LoginPage() {
         <div className="relative z-10 max-w-lg space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#C4AD88]/30 bg-[#101317]/80 px-3.5 py-1 text-xs text-[#C4AD88] font-mono backdrop-blur-md">
             <span className="h-1.5 w-1.5 rounded-full bg-[#A33B42] animate-pulse" />
-            <span>Threshold Entry</span>
-            <span className="text-[#858A8D]">· 帰還</span>
+            <span>{t.ui.thresholdEntry}</span>
+            <span className="text-[#858A8D]">· {t.ui.returnTag}</span>
           </div>
 
           <h2 className="font-cinematic text-4xl sm:text-5xl font-semibold leading-tight text-[#F1EEE8]">
-            Some doors remember who entered.
+            {t.auth.loginHeadline}
           </h2>
 
           <p className="font-cinematic text-base italic text-[#D7DCE0] leading-relaxed">
-            “The lantern still burns in the corridor where you left it. Every decision you carved into the estate waits in the silence.”
+            {t.auth.loginQuote}
           </p>
 
           <div className="pt-2 flex items-center gap-6 text-[11px] text-[#858A8D] font-mono">
             <div>
-              <span className="text-[#C4AD88]">Sanctuary</span>: Connected
+              <span className="text-[#C4AD88]">{t.landing.sanctuary}</span>: {t.ui.sanctuaryConnected}
             </div>
             <div>·</div>
             <div>
-              <span className="text-[#C4AD88]">Memory Matrix</span>: Persistent
+              <span className="text-[#C4AD88]">{t.ui.memoryMatrix}</span>: {t.ui.persistent}
             </div>
           </div>
         </div>
@@ -113,11 +113,11 @@ export default function LoginPage() {
               className="group inline-flex items-center gap-2 text-xs font-mono text-[#858A8D] hover:text-[#C4AD88] transition"
             >
               <span className="transition-transform group-hover:-translate-x-1">←</span>
-              <span>Return to Mayoiga</span>
+              <span>{t.ui.returnMayoiga}</span>
             </Link>
 
             <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">
-              Sanctuary Gate
+              {t.auth.sanctuaryGate}
             </span>
           </div>
 
@@ -184,7 +184,7 @@ export default function LoginPage() {
                   onClick={() => setShowPassword((v) => !v)}
                   className="absolute right-3.5 px-2 py-1 text-xs text-[#858A8D] hover:text-[#C4AD88] transition font-mono text-[11px]"
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? t.auth.recovery.hide : t.auth.recovery.show}
                 </button>
               </div>
             </div>
@@ -195,7 +195,7 @@ export default function LoginPage() {
               disabled={submitting}
               className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl border border-[#A33B42] bg-[#A33B42] py-3.5 px-6 text-sm font-semibold text-[#F1EEE8] shadow-lg hover:bg-[#702B34] transition hover:shadow-[0_0_20px_rgba(163,59,66,0.5)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <span>{submitting ? 'Entering the Sanctuary...' : t.auth.signInBtn}</span>
+              <span>{submitting ? t.auth.signingIn : t.auth.signInBtn}</span>
               <span className="text-[#C4AD88]">→</span>
             </button>
           </form>
@@ -209,7 +209,7 @@ export default function LoginPage() {
           </div>
 
           <p className="text-center text-[10px] font-mono text-[#858A8D]/70 tracking-wider">
-            Every choice leaves something behind.
+            {t.footer.tagline}
           </p>
         </div>
       </div>

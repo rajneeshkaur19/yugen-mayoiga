@@ -336,15 +336,15 @@ export default function LandingPage() {
           {/* Bottom Atmosphere Metadata */}
           <div className="mt-16 flex items-center justify-center gap-8 text-xs text-[#858A8D] font-mono">
             <div>
-              <span className="text-[#C4AD88]">Atmosphere</span>: Night Village
+              <span className="text-[#C4AD88]">{t.landing.metadataAtmosphere}</span>: {t.landing.metadataNightVillage}
             </div>
             <div className="hidden sm:block">·</div>
             <div className="hidden sm:block">
-              <span className="text-[#C4AD88]">Engine</span>: Living Narrative Matrix
+              <span className="text-[#C4AD88]">{t.landing.metadataEngine}</span>: {t.landing.metadataMatrix}
             </div>
             <div>·</div>
             <div>
-              <span className="text-[#C4AD88]">Script</span>: English · 日本語
+              <span className="text-[#C4AD88]">{t.landing.metadataScript}</span>: English · 日本語
             </div>
           </div>
         </div>
@@ -367,10 +367,10 @@ export default function LandingPage() {
           <div className="max-w-2xl">
             <p className="text-xs uppercase tracking-[0.3em] text-[#C4AD88]">{t.landing.sanctuary}</p>
             <h2 className="mt-3 font-cinematic text-4xl font-semibold tracking-wide sm:text-5xl text-[#F1EEE8]">
-              What is Yūgen Mayoiga?
+              {t.landing.aboutTitle}
             </h2>
             <p className="mt-4 text-base leading-relaxed text-[#B5B2AC]">
-              In Japanese folklore, the <em className="text-[#C4AD88] not-italic">Mayoiga</em> is an abandoned estate hidden deep in mist-shrouded peaks, appearing only to travelers who have lost their path. Those who enter leave with treasures of fortune—or curses of their own making.
+              {t.landing.aboutDescription}
             </p>
           </div>
 
@@ -384,10 +384,10 @@ export default function LandingPage() {
                 </svg>
               </div>
               <h3 className="mt-6 font-cinematic text-2xl font-semibold text-[#F1EEE8] group-hover:text-[#C4AD88] transition">
-                Interactive Branching Narrative
+                {t.landing.pillarBranchTitle}
               </h3>
               <p className="mt-3 text-sm leading-relaxed text-[#858A8D]">
-                Every scene offers decisive crossroads. Stories do not simply diverge; choices echo across turns, altering dialogue tone, locked rooms, and historical secrets.
+                {t.landing.pillarBranchDescription}
               </p>
             </div>
 
@@ -399,10 +399,10 @@ export default function LandingPage() {
                 </svg>
               </div>
               <h3 className="mt-6 font-cinematic text-2xl font-semibold text-[#F1EEE8] group-hover:text-[#C4AD88] transition">
-                Living Emotional Matrix
+                {t.landing.pillarEmotionTitle}
               </h3>
               <p className="mt-3 text-sm leading-relaxed text-[#858A8D]">
-                Characters are governed by psychological engines tracking Trust, Fear, Affection, and Suspicion. A companion who fears you will withhold vital clues when the night falls.
+                {t.landing.pillarEmotionDescription}
               </p>
             </div>
 
@@ -414,10 +414,10 @@ export default function LandingPage() {
                 </svg>
               </div>
               <h3 className="mt-6 font-cinematic text-2xl font-semibold text-[#F1EEE8] group-hover:text-[#C4AD88] transition">
-                Atmospheric World State
+                {t.landing.pillarWorldTitle}
               </h3>
               <p className="mt-3 text-sm leading-relaxed text-[#858A8D]">
-                The world responds to your actions. Lanterns burn out, rain swells mountain streams, and the Yūgen Meter measures the boundary between reality and the supernatural.
+                {t.landing.pillarWorldDescription}
               </p>
             </div>
           </div>
@@ -435,12 +435,12 @@ export default function LandingPage() {
           <div className="grid gap-14 lg:grid-cols-2 lg:items-center">
             {/* Left Narrative Text */}
             <div>
-              <p className="text-xs uppercase tracking-[0.3em] text-[#A33B42]">Branching Architecture</p>
+              <p className="text-xs uppercase tracking-[0.3em] text-[#A33B42]">{t.landing.architecture}</p>
               <h2 className="mt-3 font-cinematic text-4xl font-semibold tracking-wide sm:text-5xl text-[#F1EEE8]">
-                Your Choices Shape the Story
+                {t.landing.choicesTitle}
               </h2>
               <p className="mt-5 text-base leading-relaxed text-[#B5B2AC]">
-                Unlike linear visual novels, Yūgen Mayoiga models decisions as structural nodes within an interconnected world graph. Every choice triggers secondary reactions across characters and world parameters.
+                {t.landing.choicesDescription}
               </p>
 
               <div className="mt-8 space-y-4">
@@ -449,8 +449,8 @@ export default function LandingPage() {
                     01
                   </div>
                   <div>
-                    <h4 className="font-cinematic text-lg font-medium text-[#F1EEE8]">Irreversible Consequences</h4>
-                    <p className="text-xs text-[#858A8D] mt-1">Doors locked behind you remain sealed. Broken relics cannot be repaired.</p>
+                    <h4 className="font-cinematic text-lg font-medium text-[#F1EEE8]">{t.landing.consequencesTitle}</h4>
+                    <p className="text-xs text-[#858A8D] mt-1">{t.landing.consequencesDescription}</p>
                   </div>
                 </div>
 
@@ -459,8 +459,8 @@ export default function LandingPage() {
                     02
                   </div>
                   <div>
-                    <h4 className="font-cinematic text-lg font-medium text-[#F1EEE8]">Divergent Endings</h4>
-                    <p className="text-xs text-[#858A8D] mt-1">Multiple authentic resolutions determined by accumulated memory and character trust.</p>
+                    <h4 className="font-cinematic text-lg font-medium text-[#F1EEE8]">{t.landing.endingsTitle}</h4>
+                    <p className="text-xs text-[#858A8D] mt-1">{t.landing.endingsDescription}</p>
                   </div>
                 </div>
 
@@ -469,8 +469,8 @@ export default function LandingPage() {
                     03
                   </div>
                   <div>
-                    <h4 className="font-cinematic text-lg font-medium text-[#F1EEE8]">Branching Replayability</h4>
-                    <p className="text-xs text-[#858A8D] mt-1">Return to your story archive to inspect the branching tree and uncover unexplored paths.</p>
+                    <h4 className="font-cinematic text-lg font-medium text-[#F1EEE8]">{t.landing.replayTitle}</h4>
+                    <p className="text-xs text-[#858A8D] mt-1">{t.landing.replayDescription}</p>
                   </div>
                 </div>
               </div>
@@ -481,9 +481,9 @@ export default function LandingPage() {
               <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-[#A33B42]" />
-                  <span className="text-xs font-mono uppercase tracking-wider text-[#C4AD88]">Story Graph Visualization</span>
+                  <span className="text-xs font-mono uppercase tracking-wider text-[#C4AD88]">{t.landing.graphVisualization}</span>
                 </div>
-                <span className="rounded-full bg-white/5 px-2.5 py-1 text-[10px] text-[#858A8D]">Live Tree</span>
+                <span className="rounded-full bg-white/5 px-2.5 py-1 text-[10px] text-[#858A8D]">{t.landing.liveTree}</span>
               </div>
 
               {/* Node Graph Mockup */}
@@ -496,7 +496,7 @@ export default function LandingPage() {
                   <div className="flex-1 rounded-lg border border-white/10 bg-[#1B2228]/80 p-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-[#F1EEE8]">The Silent Platform</span>
-                      <span className="text-[10px] text-[#C4AD88]">Visited</span>
+                      <span className="text-[10px] text-[#C4AD88]">{t.landing.visited}</span>
                     </div>
                     <p className="text-[11px] text-[#858A8D] mt-0.5">A letter is found on the rain-soaked bench.</p>
                   </div>
@@ -512,7 +512,7 @@ export default function LandingPage() {
                     <div className="flex-1 rounded-lg border border-[#A33B42]/40 bg-[#1B2228] p-3 shadow-[0_0_15px_rgba(163,59,66,0.15)]">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-[#F1EEE8]">Follow the Distant Bell</span>
-                        <span className="text-[10px] text-[#A33B42]">Active Path</span>
+                        <span className="text-[10px] text-[#A33B42]">{t.landing.activePath}</span>
                       </div>
                       <p className="text-[11px] text-[#B5B2AC] mt-0.5">Descend into the forgotten subway shrine.</p>
                     </div>
@@ -526,9 +526,9 @@ export default function LandingPage() {
                     <div className="flex-1 rounded-lg border border-white/5 bg-[#171C21] p-3">
                       <div className="flex items-center justify-between">
                         <span className="text-xs text-[#858A8D]">Unfold the Wax Letter</span>
-                        <span className="text-[10px] text-[#858A8D]">Alternate Branch</span>
+                        <span className="text-[10px] text-[#858A8D]">{t.landing.alternateBranch}</span>
                       </div>
-                      <p className="text-[11px] text-[#858A8D] mt-0.5">Unlocks memory: "The Vow of Rain".</p>
+                      <p className="text-[11px] text-[#858A8D] mt-0.5">{t.landing.unlocksMemory}: "The Vow of Rain".</p>
                     </div>
                   </div>
 
@@ -537,7 +537,7 @@ export default function LandingPage() {
                     <div className="flex items-center gap-3">
                       <div className="h-2 w-2 rounded-full bg-[#C4AD88]" />
                       <span className="text-xs font-cinematic italic text-[#C4AD88]">
-                        Outcome: The Gilded Pact — Character Fear +20%, Trust +15%
+                        {t.landing.outcome}: The Gilded Pact — {t.landing.fear} +20%, {t.landing.trust} +15%
                       </span>
                     </div>
                   </div>
@@ -556,10 +556,10 @@ export default function LandingPage() {
           <div className="text-center max-w-3xl mx-auto">
             <p className="text-xs uppercase tracking-[0.3em] text-[#C4AD88]">{t.landing.psychological}</p>
             <h2 className="mt-3 font-cinematic text-4xl font-semibold tracking-wide sm:text-5xl text-[#F1EEE8]">
-              Characters Remember
+              {t.landing.charactersTitle}
             </h2>
             <p className="mt-4 text-base leading-relaxed text-[#B5B2AC]">
-              No character in Mayoiga is a passive prop. Their internal emotional states evolve with every sentence spoken and every hesitation observed.
+              {t.landing.charactersDescription}
             </p>
           </div>
 
@@ -569,12 +569,12 @@ export default function LandingPage() {
             <div className="rounded-2xl border border-white/[0.08] bg-[#171C21] p-8 transition hover:border-[#C4AD88]/30">
               <div className="flex items-start justify-between border-b border-white/[0.08] pb-5">
                 <div>
-                  <span className="text-[10px] uppercase tracking-[0.25em] text-[#C4AD88]">Companion Entity</span>
+                  <span className="text-[10px] uppercase tracking-[0.25em] text-[#C4AD88]">{t.landing.companionEntity}</span>
                   <h3 className="font-cinematic text-3xl font-semibold text-[#F1EEE8] mt-1">Aiko</h3>
-                  <p className="text-xs text-[#858A8D] mt-0.5">The Keeper of Whispers · Role: Companion</p>
+                  <p className="text-xs text-[#858A8D] mt-0.5">{t.landing.keeperRole}</p>
                 </div>
                 <span className="rounded-full border border-[#A33B42]/50 bg-[#A33B42]/20 px-3 py-1 text-xs font-medium text-[#F1EEE8]">
-                  Fearful & Guarded
+                  {t.landing.fearfulGuarded}
                 </span>
               </div>
 
@@ -632,12 +632,12 @@ export default function LandingPage() {
             <div className="rounded-2xl border border-white/[0.08] bg-[#171C21] p-8 transition hover:border-[#C4AD88]/30">
               <div className="flex items-start justify-between border-b border-white/[0.08] pb-5">
                 <div>
-                  <span className="text-[10px] uppercase tracking-[0.25em] text-[#C4AD88]">Guardian Presence</span>
+                  <span className="text-[10px] uppercase tracking-[0.25em] text-[#C4AD88]">{t.landing.guardianPresence}</span>
                   <h3 className="font-cinematic text-3xl font-semibold text-[#F1EEE8] mt-1">The Caretaker</h3>
-                  <p className="text-xs text-[#858A8D] mt-0.5">Master of Mayoiga · Role: Threshold Guardian</p>
+                  <p className="text-xs text-[#858A8D] mt-0.5">{t.landing.guardianRole}</p>
                 </div>
                 <span className="rounded-full border border-white/20 bg-white/5 px-3 py-1 text-xs font-medium text-[#D7DCE0]">
-                  Vigilant & Calculating
+                  {t.landing.vigilantCalculating}
                 </span>
               </div>
 
@@ -700,12 +700,12 @@ export default function LandingPage() {
       <section id="world" className="relative border-t border-white/[0.08] bg-[#171C21] px-6 py-28">
         <div className="mx-auto max-w-7xl">
           <div className="max-w-3xl">
-            <p className="text-xs uppercase tracking-[0.3em] text-[#C4AD88]">Living Universe</p>
+            <p className="text-xs uppercase tracking-[0.3em] text-[#C4AD88]">{t.landing.worldSection}</p>
             <h2 className="mt-3 font-cinematic text-4xl font-semibold tracking-wide sm:text-5xl text-[#F1EEE8]">
-              A World That Changes
+              {t.landing.worldTitle}
             </h2>
             <p className="mt-4 text-base leading-relaxed text-[#B5B2AC]">
-              Mayoiga is not a fixed backdrop. Events, choices, world states, memories, and timeline anchors form a continuously evaluating systemic engine.
+              {t.landing.worldDescription}
             </p>
           </div>
 
@@ -713,10 +713,10 @@ export default function LandingPage() {
           <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {/* Box 1: Dynamic Events */}
             <div className="rounded-xl border border-white/[0.08] bg-[#101317] p-6 hover:border-[#C4AD88]/30 transition">
-              <div className="text-[#C4AD88] font-mono text-xs uppercase tracking-wider">01 · Events</div>
+              <div className="text-[#C4AD88] font-mono text-xs uppercase tracking-wider">01 · {t.landing.eventsLabel}</div>
               <h4 className="mt-3 font-cinematic text-xl font-medium text-[#F1EEE8]">{t.landing.triggers}</h4>
               <p className="mt-2 text-xs leading-relaxed text-[#858A8D]">
-                The midnight bell rings only if the shrine gate was left unlatched. Random elements are bound to causal story logic.
+                {t.landing.eventDescription}
               </p>
               <div className="mt-4 rounded bg-[#1B2228] p-2.5 text-[11px] font-mono text-[#D7DCE0]">
                 trigger: <span className="text-[#C4AD88]">bell_toll_midnight</span>
@@ -725,10 +725,10 @@ export default function LandingPage() {
 
             {/* Box 2: World State */}
             <div className="rounded-xl border border-white/[0.08] bg-[#101317] p-6 hover:border-[#C4AD88]/30 transition">
-              <div className="text-[#A33B42] font-mono text-xs uppercase tracking-wider">02 · State</div>
+              <div className="text-[#A33B42] font-mono text-xs uppercase tracking-wider">02 · {t.landing.stateLabel}</div>
               <h4 className="mt-3 font-cinematic text-xl font-medium text-[#F1EEE8]">{t.landing.environment}</h4>
               <p className="mt-2 text-xs leading-relaxed text-[#858A8D]">
-                Weather cycles from damp mist to violent tempest; lanterns extinguish as time slips beyond midnight.
+                {t.landing.stateDescription}
               </p>
               <div className="mt-4 rounded bg-[#1B2228] p-2.5 text-[11px] font-mono text-[#D7DCE0]">
                 weather: <span className="text-[#A33B42]">torrential_rain</span>
@@ -737,10 +737,10 @@ export default function LandingPage() {
 
             {/* Box 3: Memories */}
             <div className="rounded-xl border border-white/[0.08] bg-[#101317] p-6 hover:border-[#C4AD88]/30 transition">
-              <div className="text-[#D7DCE0] font-mono text-xs uppercase tracking-wider">03 · Memories</div>
+              <div className="text-[#D7DCE0] font-mono text-xs uppercase tracking-wider">03 · {t.landing.memoriesLabel}</div>
               <h4 className="mt-3 font-cinematic text-xl font-medium text-[#F1EEE8]">{t.landing.impressions}</h4>
               <p className="mt-2 text-xs leading-relaxed text-[#858A8D]">
-                Key narrative breakthroughs are saved as memories, unlocking hidden dialogue and revelation branches later.
+                {t.landing.memoriesDescription}
               </p>
               <div className="mt-4 rounded bg-[#1B2228] p-2.5 text-[11px] font-mono text-[#D7DCE0]">
                 memory: <span className="text-[#D7DCE0]">the_brass_key</span>
@@ -749,10 +749,10 @@ export default function LandingPage() {
 
             {/* Box 4: Timeline */}
             <div className="rounded-xl border border-white/[0.08] bg-[#101317] p-6 hover:border-[#C4AD88]/30 transition">
-              <div className="text-[#C4AD88] font-mono text-xs uppercase tracking-wider">04 · Timeline</div>
+              <div className="text-[#C4AD88] font-mono text-xs uppercase tracking-wider">04 · {t.landing.timelineLabel}</div>
               <h4 className="mt-3 font-cinematic text-xl font-medium text-[#F1EEE8]">{t.landing.temporal}</h4>
               <p className="mt-2 text-xs leading-relaxed text-[#858A8D]">
-                Track the turn-by-turn evolution of your journey. Review past choices and view how the branches were reached.
+                {t.landing.timelineDescription}
               </p>
               <div className="mt-4 rounded bg-[#1B2228] p-2.5 text-[11px] font-mono text-[#D7DCE0]">
                 turn: <span className="text-[#C4AD88]">chapter_03_active</span>
@@ -769,12 +769,12 @@ export default function LandingPage() {
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-white/[0.08] pb-8">
             <div>
-              <p className="text-xs uppercase tracking-[0.3em] text-[#C4AD88]">Atmospheric Chronicles</p>
+              <p className="text-xs uppercase tracking-[0.3em] text-[#C4AD88]">{t.landing.exploreSection}</p>
               <h2 className="mt-3 font-cinematic text-4xl font-semibold tracking-wide sm:text-5xl text-[#F1EEE8]">
-                Discover Your Story
+                {t.landing.exploreTitle}
               </h2>
               <p className="mt-3 text-sm text-[#858A8D]">
-                Select an environmental setting and begin your personalized journey into the forgotten estate.
+                {t.landing.exploreDescription}
               </p>
             </div>
             <Link
@@ -864,11 +864,11 @@ export default function LandingPage() {
           </div>
 
           <h2 className="font-cinematic text-4xl font-semibold tracking-wide text-[#F1EEE8] sm:text-6xl">
-            Every choice leaves something behind.
+            {t.landing.finalTitle}
           </h2>
 
           <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-[#B5B2AC]">
-            The estate does not reveal itself twice in the same manner. Step through the gate and discover what waits in the silence.
+            {t.landing.finalDescription}
           </p>
 
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
@@ -876,14 +876,14 @@ export default function LandingPage() {
               to="/register"
               className="rounded-lg border border-[#A33B42] bg-[#A33B42] px-9 py-4 text-base font-semibold text-[#F1EEE8] transition-all hover:bg-[#702B34] hover:shadow-[0_0_30px_rgba(163,59,66,0.6)]"
             >
-              Begin Your Story
+              {t.landing.finalBegin}
             </Link>
 
             <Link
               to="/login"
               className="rounded-lg border border-white/15 bg-[#1B2228]/80 px-8 py-4 text-base font-medium text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:text-[#F1EEE8] transition"
             >
-              Return to Sanctuary (Sign In)
+              {t.landing.finalSignIn}
             </Link>
           </div>
         </div>
@@ -895,7 +895,7 @@ export default function LandingPage() {
       <section id="feedback" className="py-24 px-6 bg-[#13181E]">
         <div className="mx-auto max-w-2xl">
           <div className="text-center mb-10">
-            <div className="text-xs uppercase tracking-[0.3em] text-[#A33B42] mb-3 font-sans-ui">幽玄 · 感想</div>
+            <div className="text-xs uppercase tracking-[0.3em] text-[#A33B42] mb-3 font-sans-ui">幽玄 · {t.nav.feedback}</div>
             <h2 className="font-cinematic text-3xl font-bold tracking-wide text-[#F1EEE8] mb-4">{t.feedback.heading}</h2>
             <p className="text-sm text-[#858A8D] leading-relaxed">
               {t.feedback.subtitle}
@@ -1019,10 +1019,10 @@ export default function LandingPage() {
                 </span>
               </div>
               <p className="max-w-sm text-xs leading-relaxed text-[#858A8D]">
-                A psychological branching narrative sanctuary where environmental atmosphere and character memory shape your fate.
+                {t.landing.brandDescription}
               </p>
               <p className="text-[11px] font-mono text-[#C4AD88]/70">
-                幽玄 (Yūgen) · Deep grace & subtlety
+                {t.landing.yugenGloss}
               </p>
             </div>
 
@@ -1040,18 +1040,18 @@ export default function LandingPage() {
 
             {/* Access & Auth Column */}
             <div className="space-y-3">
-              <h5 className="text-xs uppercase tracking-wider text-[#F1EEE8] font-semibold">Sanctuary</h5>
+              <h5 className="text-xs uppercase tracking-wider text-[#F1EEE8] font-semibold">{t.landing.footerSanctuary}</h5>
               <ul className="space-y-2 text-xs">
-                <li><Link to="/login" className="hover:text-[#C4AD88] transition">Sign In</Link></li>
+                <li><Link to="/login" className="hover:text-[#C4AD88] transition">{t.nav.signIn}</Link></li>
                 <li><Link to="/register" className="hover:text-[#C4AD88] transition">{t.landing.createAccount}</Link></li>
                 <li><Link to="/forgot-password" className="hover:text-[#C4AD88] transition">{t.landing.passwordRecovery}</Link></li>
-                <li><Link to="/dashboard" className="hover:text-[#C4AD88] transition">Story Library</Link></li>
+                <li><Link to="/dashboard" className="hover:text-[#C4AD88] transition">{t.landing.storyLibrary}</Link></li>
               </ul>
             </div>
 
             {/* Language Selection Column */}
             <div className="space-y-3">
-              <h5 className="text-xs uppercase tracking-wider text-[#F1EEE8] font-semibold">Language / 言語</h5>
+              <h5 className="text-xs uppercase tracking-wider text-[#F1EEE8] font-semibold">{t.landing.languageHeading}</h5>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 {languages.map((l) => (
                   <button
@@ -1074,8 +1074,8 @@ export default function LandingPage() {
 
           {/* Bottom Copyright */}
           <div className="mt-14 border-t border-white/[0.08] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-            <p>© 2026 Yūgen Mayoiga. All rights reserved.</p>
-            <p className="font-cinematic italic text-[#C4AD88]">Every journey leaves something behind.</p>
+            <p>{t.footer.rights}</p>
+            <p className="font-cinematic italic text-[#C4AD88]">{t.landing.bottomTagline}</p>
           </div>
         </div>
       </footer>

@@ -64,7 +64,7 @@ export default function CharacterDossierModal({
         )
       }
     } catch (err) {
-      setPortraitError(err.message || 'Portrait generation unavailable.')
+      setPortraitError(t.ui.modal.portraitError)
     } finally {
       setGeneratingPortrait(false)
     }
@@ -94,7 +94,7 @@ export default function CharacterDossierModal({
           id: dc.id,
           dbId: dc.id,
           name: dc.name,
-          role: dc.role || 'Inhabitant of Mayoiga',
+          role: dc.role || t.ui.modal.inhabitantRole,
           statusTag,
           background: dc.background || 'A presence that has lingered in this mountain sanctuary.',
           visual_description: dc.visual_description,
@@ -148,7 +148,7 @@ export default function CharacterDossierModal({
           id,
           dbId: dbMatch?.id || (typeof id === 'number' ? id : null),
           name: c.name || `Character ${id}`,
-          role: c.role || dbMatch?.role || 'Inhabitant of Mayoiga',
+          role: c.role || dbMatch?.role || t.ui.modal.inhabitantRole,
           statusTag,
           background:
             dbMatch?.background ||
@@ -214,7 +214,7 @@ export default function CharacterDossierModal({
         kanji: '護',
       },
     ]
-  }, [characters, dbCharacters])
+  }, [characters, dbCharacters, t])
 
   if (!isOpen) return null
 
@@ -229,6 +229,20 @@ export default function CharacterDossierModal({
   const relevantRelationships = Object.entries(relationships || {}).filter(
     ([pair]) => pair.includes(String(current.id)) || pair.toLowerCase().includes(current.name?.toLowerCase())
   )
+  const statusTagLabels = t.ui.modal.statusTags
+  const statusTagLabel = current.statusTag === 'Watchful & Reserved'
+    ? statusTagLabels.watchful
+    : current.statusTag === 'Fearful & Guarded'
+      ? statusTagLabels.fearful
+      : current.statusTag === 'Trusting & Allied'
+        ? statusTagLabels.allied
+        : current.statusTag === 'Guarded & Calculating'
+          ? statusTagLabels.guarded
+          : current.statusTag === 'Trembling in Silence'
+            ? statusTagLabels.trembling
+            : current.statusTag === 'Vigilant & Calculating'
+              ? statusTagLabels.vigilant
+              : current.statusTag
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 animate-fadeIn">
@@ -251,14 +265,14 @@ export default function CharacterDossierModal({
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">
-                  Archival Intelligence Dossier
+                  {t.ui.modal.dossierHeader}
                 </span>
                 <span className="text-[10px] text-[#858A8D] font-mono">
                   · REF: SOUL-0{selectedIndex + 1}
                 </span>
               </div>
               <h2 className="font-cinematic text-xl font-semibold tracking-wide text-[#F1EEE8]">
-                Character Dossier · 人物調書
+                {t.ui.modal.dossierTitle} · 人物調書
               </h2>
             </div>
           </div>
@@ -330,7 +344,7 @@ export default function CharacterDossierModal({
                           {current.visual_prompt_anchor || `${current.name} · ${current.role}`}
                         </p>
                         <p className="text-[10px] text-[#858A8D] font-mono">
-                          Portrait not yet inscribed in the archive.
+                          {t.ui.modal.portraitMissing}
                         </p>
                       </div>
                     </div>
@@ -356,12 +370,12 @@ export default function CharacterDossierModal({
                       {generatingPortrait ? (
                         <>
                           <span className="inline-block h-2.5 w-2.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                          <span>Inscribing…</span>
+                          <span>{t.ui.inscribing}</span>
                         </>
                       ) : (
                         <>
                           <span>✨</span>
-                          <span>{current.portrait_image_url ? 'Repaint' : 'Manifest Portrait'}</span>
+                          <span>{current.portrait_image_url ? t.ui.modal.repaint : t.ui.modal.manifestPortrait}</span>
                         </>
                       )}
                     </button>
@@ -390,7 +404,7 @@ export default function CharacterDossierModal({
                   </div>
 
                   <span className="rounded-full border border-[#A33B42]/50 bg-[#A33B42]/20 px-3 py-1 text-[11px] font-semibold text-[#F1EEE8] shrink-0">
-                    {current.statusTag}
+                    {statusTagLabel}
                   </span>
                 </div>
 
@@ -408,7 +422,7 @@ export default function CharacterDossierModal({
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-[#C4AD88]">👁</span>
                   <span className="text-[10px] uppercase font-mono tracking-wider text-[#858A8D]">
-                    Visual Nuance & Attire
+                    {t.ui.modal.visualNuance}
                   </span>
                 </div>
                 <p className="text-xs text-[#D7DCE0] leading-relaxed">
@@ -416,7 +430,7 @@ export default function CharacterDossierModal({
                 </p>
                 {current.visual_prompt_anchor && (
                   <p className="text-[10px] font-mono text-[#858A8D] border-t border-white/5 pt-2">
-                    <span className="text-[#C4AD88]">Visual Anchor:</span> {current.visual_prompt_anchor}
+                    <span className="text-[#C4AD88]">{t.ui.visualAnchor}:</span> {current.visual_prompt_anchor}
                   </p>
                 )}
               </div>
@@ -424,19 +438,19 @@ export default function CharacterDossierModal({
               {/* Fears & Secrets (from backend) */}
               <div className="rounded-xl border border-white/10 bg-[#101317] p-5 space-y-3">
                 <span className="text-[10px] uppercase font-mono tracking-wider text-[#A33B42] block">
-                  Discovered Psychological Vulnerabilities
+                  {t.ui.modal.vulnerabilities}
                 </span>
 
                 {current.fears?.length > 0 && (
                   <div className="text-xs">
-                    <span className="text-[#858A8D] block text-[10px] font-mono">Deepest Fear</span>
+                    <span className="text-[#858A8D] block text-[10px] font-mono">{t.ui.deepestFear}</span>
                     <span className="text-[#D7DCE0] mt-0.5 block">{current.fears[0]}</span>
                   </div>
                 )}
 
                 {current.secrets?.length > 0 && (
                   <div className="text-xs border-t border-white/5 pt-2">
-                    <span className="text-[#858A8D] block text-[10px] font-mono">Known Secret</span>
+                    <span className="text-[#858A8D] block text-[10px] font-mono">{t.ui.knownSecret}</span>
                     <span className="font-cinematic italic text-xs text-[#C4AD88] mt-0.5 block">
                       "{current.secrets[0]}"
                     </span>
@@ -448,18 +462,18 @@ export default function CharacterDossierModal({
               {relevantRelationships.length > 0 && (
                 <div className="rounded-xl border border-white/10 bg-[#101317] p-5 space-y-3">
                   <span className="text-[10px] uppercase font-mono tracking-wider text-[#C4AD88] block">
-                    Relationship Dynamics
+                    {t.ui.modal.relationshipDynamics}
                   </span>
                   <div className="space-y-2">
                     {relevantRelationships.map(([pair, rel]) => (
                       <div key={pair} className="text-xs rounded border border-white/5 bg-[#1B2228]/50 p-2.5">
                         <span className="text-[#858A8D] font-mono block text-[10px]">{pair.replace('->', ' → ')}</span>
                         <div className="mt-1 flex flex-wrap gap-2 text-[10px] font-mono text-[#D7DCE0]">
-                          <span>Trust: {rel.trust}%</span>
+                          <span>{t.ui.modal.trust}: {rel.trust}%</span>
                           <span>·</span>
-                          <span>Suspicion: {rel.suspicion}%</span>
+                          <span>{t.ui.modal.suspicion}: {rel.suspicion}%</span>
                           <span>·</span>
-                          <span>Fear: {rel.fear}%</span>
+                          <span>{t.ui.modal.fear}: {rel.fear}%</span>
                         </div>
                       </div>
                     ))}
@@ -475,13 +489,13 @@ export default function CharacterDossierModal({
                 <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
                   <div>
                     <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">
-                      Psychological Resonance
+                      {t.ui.modal.psychologicalResonance}
                     </span>
                     <h4 className="font-cinematic text-xl font-semibold text-[#F1EEE8] mt-0.5">
-                      Emotional Matrix Values
+                      {t.ui.modal.emotionalMatrixValues}
                     </h4>
                   </div>
-                  <span className="text-[10px] font-mono text-[#858A8D]">Real-Time State</span>
+                  <span className="text-[10px] font-mono text-[#858A8D]">{t.ui.realTimeState}</span>
                 </div>
 
                 {/* 4 Core Meters */}
@@ -491,7 +505,7 @@ export default function CharacterDossierModal({
                     <div className="flex justify-between items-center text-xs mb-1.5">
                       <div className="flex items-center gap-2">
                         <span className="h-2 w-2 rounded-full bg-[#C4AD88]" />
-                        <span className="font-medium text-[#F1EEE8]">Trust in Wanderer</span>
+                        <span className="font-medium text-[#F1EEE8]">{t.ui.trustWanderer}</span>
                       </div>
                       <span className="font-mono text-sm font-semibold text-[#C4AD88]">
                         {current.emotions.trust}%
@@ -504,7 +518,7 @@ export default function CharacterDossierModal({
                       />
                     </div>
                     <span className="text-[10px] text-[#858A8D] mt-1.5 block">
-                      Determines willingness to share hidden keys and secret pathways.
+                      {t.ui.trustMeaning}
                     </span>
                   </div>
 
@@ -513,7 +527,7 @@ export default function CharacterDossierModal({
                     <div className="flex justify-between items-center text-xs mb-1.5">
                       <div className="flex items-center gap-2">
                         <span className="h-2 w-2 rounded-full bg-[#A33B42]" />
-                        <span className="font-medium text-[#F1EEE8]">Fear of the Unknown</span>
+                        <span className="font-medium text-[#F1EEE8]">{t.ui.fearUnknown}</span>
                       </div>
                       <span className="font-mono text-sm font-semibold text-[#A33B42]">
                         {current.emotions.fear}%
@@ -526,7 +540,7 @@ export default function CharacterDossierModal({
                       />
                     </div>
                     <span className="text-[10px] text-[#858A8D] mt-1.5 block">
-                      High fear causes hesitation at closed doors and speech in whispers.
+                      {t.ui.fearMeaning}
                     </span>
                   </div>
 
@@ -535,7 +549,7 @@ export default function CharacterDossierModal({
                     <div className="flex justify-between items-center text-xs mb-1.5">
                       <div className="flex items-center gap-2">
                         <span className="h-2 w-2 rounded-full bg-[#D7DCE0]" />
-                        <span className="font-medium text-[#F1EEE8]">Affection / Nostalgia</span>
+                        <span className="font-medium text-[#F1EEE8]">{t.ui.affectionNostalgia}</span>
                       </div>
                       <span className="font-mono text-sm font-semibold text-[#D7DCE0]">
                         {current.emotions.affection}%
@@ -548,7 +562,7 @@ export default function CharacterDossierModal({
                       />
                     </div>
                     <span className="text-[10px] text-[#858A8D] mt-1.5 block">
-                      Emotional resonance connecting the character to your forgotten promises.
+                      {t.ui.affectionMeaning}
                     </span>
                   </div>
 
@@ -557,7 +571,7 @@ export default function CharacterDossierModal({
                     <div className="flex justify-between items-center text-xs mb-1.5">
                       <div className="flex items-center gap-2">
                         <span className="h-2 w-2 rounded-full bg-[#702B34]" />
-                        <span className="font-medium text-[#F1EEE8]">Suspicion of Motives</span>
+                        <span className="font-medium text-[#F1EEE8]">{t.ui.suspicionMotives}</span>
                       </div>
                       <span className="font-mono text-sm font-semibold text-[#C4AD88]">
                         {current.emotions.suspicion}%
@@ -570,7 +584,7 @@ export default function CharacterDossierModal({
                       />
                     </div>
                     <span className="text-[10px] text-[#858A8D] mt-1.5 block">
-                      Increases when examining locked chests or lingering after bells ring.
+                      {t.ui.suspicionMeaning}
                     </span>
                   </div>
                 </div>
@@ -582,11 +596,11 @@ export default function CharacterDossierModal({
                   <div className="flex items-center gap-2">
                     <span className="text-[#C4AD88] font-cinematic text-sm">✦</span>
                     <h4 className="font-cinematic text-xl font-semibold text-[#F1EEE8]">
-                      Memory Engravings
+                      {t.ui.modal.memoryEngravings}
                     </h4>
                   </div>
                   <span className="text-[10px] font-mono text-[#858A8D]">
-                    {relevantMemories.length} Impressions
+                    {relevantMemories.length} {t.ui.modal.impressions}
                   </span>
                 </div>
 
@@ -601,15 +615,15 @@ export default function CharacterDossierModal({
                         >
                           <div className="flex items-center justify-between">
                             <span className="font-mono text-[10px] text-[#C4AD88]">
-                              Turn {mem.created_turn ?? 1} · {mem.type || 'Observation'}
+                              {t.reader.turn} {mem.created_turn ?? 1} · {mem.type || t.ui.modal.observation}
                             </span>
                             {isCritical ? (
                               <span className="rounded bg-[#A33B42]/20 border border-[#A33B42]/50 px-2 py-0.5 text-[9px] text-[#F1EEE8]">
-                                Critical
+                                {t.ui.modal.critical}
                               </span>
                             ) : (
                               <span className="rounded bg-white/5 px-2 py-0.5 text-[9px] text-[#858A8D]">
-                                Impression
+                                {t.ui.modal.memoryTypeImpression}
                               </span>
                             )}
                           </div>
@@ -623,10 +637,10 @@ export default function CharacterDossierModal({
                 ) : (
                   <div className="py-6 text-center text-xs text-[#858A8D] border border-dashed border-white/5 rounded-xl">
                     <p className="font-cinematic text-base italic text-[#D7DCE0]">
-                      “The quiet waters have not yet rippled for this soul.”
+                      “{t.ui.modal.quietWaters}”
                     </p>
                     <p className="mt-1 text-[11px] text-[#858A8D]">
-                      Advance through decisions in the story to engrave permanent memories with {current.name}.
+                      {t.ui.modal.advanceMemory} {current.name}.
                     </p>
                   </div>
                 )}

@@ -51,7 +51,7 @@ export default function ResetPasswordPage() {
       showToast(result.message || t.auth.recovery.updated, 'success')
       navigate('/login', { replace: true })
     } catch (error) {
-      showToast(error.message || t.auth.recovery.updateError, 'error')
+      showToast(t.auth.recovery.updateError, 'error')
     } finally {
       setSubmitting(false)
     }
@@ -65,32 +65,32 @@ export default function ResetPasswordPage() {
         </Link>
 
         <p className="mt-10 text-xs uppercase tracking-[0.25em] text-amber-200/50">
-          Account security
+          {t.ui.accountSecurity}
         </p>
         <h1 className="mt-3 font-serif text-4xl text-[#eeeae2]">
-          Set new password
+          {t.ui.setNewPassword}
         </h1>
         <p className="mt-3 text-sm leading-6 text-gray-400">
-          Choose a new password for your account.
+          {t.ui.chooseNewPassword}
         </p>
 
         {!token ? (
           <div className="mt-8 space-y-4">
             <p className="text-sm text-red-200">
-              This reset link is missing or invalid. Request a new one.
+              {t.ui.invalidResetNotice}
             </p>
             <Link
               to="/forgot-password"
               className="block text-sm text-amber-200 hover:text-amber-100"
             >
-              Request another reset link
+              {t.ui.requestAnotherReset}
             </Link>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">
             <div>
               <label htmlFor="password" className="mb-2 block text-sm text-gray-300">
-                New password
+                {t.auth.password}
               </label>
               <div className="flex rounded-lg border border-white/10 bg-black/20 focus-within:border-amber-200/50">
                 <input
@@ -115,14 +115,14 @@ export default function ResetPasswordPage() {
               </div>
               {strength && (
                 <p className="mt-2 text-xs text-gray-400">
-                  Password strength: <span className="text-amber-200">{strength}</span>
+                  {t.ui.passwordStrength}: <span className="text-amber-200">{strength}</span>
                 </p>
               )}
             </div>
 
             <div>
               <label htmlFor="confirmPassword" className="mb-2 block text-sm text-gray-300">
-                Confirm new password
+                {t.ui.confirmNewPassword}
               </label>
               <input
                 id="confirmPassword"
@@ -150,7 +150,7 @@ export default function ResetPasswordPage() {
 
         <p className="mt-7 text-center text-sm text-gray-400">
           <Link to="/login" className="text-amber-200 hover:text-amber-100">
-            Back to sign in
+            {t.ui.backToSignIn}
           </Link>
         </p>
       </section>

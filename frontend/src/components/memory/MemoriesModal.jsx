@@ -36,7 +36,7 @@ export default function MemoriesModal({
       } catch (err) {
         if (active) {
           setMemories(Array.isArray(runtimeMemories) ? runtimeMemories : [])
-          setError(err?.message || 'Unable to retrieve character memories.')
+          setError(err?.message || t.ui.modal.memoryFetchError)
         }
       } finally {
         if (active) setLoading(false)
@@ -45,7 +45,7 @@ export default function MemoriesModal({
 
     fetchMemories()
     return () => { active = false }
-  }, [isOpen, storyId, runtimeMemories])
+  }, [isOpen, storyId, runtimeMemories, t])
 
   // Filter and sort computation
   const filteredMemories = useMemo(() => {
@@ -104,7 +104,7 @@ export default function MemoriesModal({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">
-                    Memory Vault · 記憶の保管所
+                    {t.ui.memoryMatrix} · 記憶の保管所
                   </span>
                   {storyTitle && (
                     <span className="text-[10px] text-[#858A8D] font-mono">
@@ -113,7 +113,7 @@ export default function MemoriesModal({
                   )}
                 </div>
                 <h2 className="font-cinematic text-2xl font-semibold tracking-wide text-[#F1EEE8]">
-                  Memories That Remain
+                  {t.ui.modal.memoryTitle}
                 </h2>
               </div>
             </div>
@@ -121,7 +121,7 @@ export default function MemoriesModal({
             <button
               onClick={onClose}
               className="rounded-lg border border-white/10 p-2 text-[#858A8D] hover:border-white/20 hover:text-white transition"
-              title={t.ui.closeDossier}
+              title={t.ui.dismiss}
             >
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -130,7 +130,7 @@ export default function MemoriesModal({
           </div>
 
           <p className="font-cinematic text-sm italic text-[#D7DCE0] mt-2">
-            “Every choice leaves a mark. Some fade. Others refuse to disappear.”
+            “{t.ui.modal.memoryQuote}”
           </p>
         </div>
 
@@ -141,12 +141,12 @@ export default function MemoriesModal({
           {/* Filter Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
             {[
-              { id: 'all', label: 'All Records' },
-              { id: 'critical', label: 'Critical' },
-              { id: 'important', label: 'Important' },
-              { id: 'impression', label: 'Impressions' },
-              { id: 'player_choice', label: 'Choices' },
-              { id: 'emotional', label: 'Emotional' },
+              { id: 'all', label: t.ui.modal.memoryFilters.all },
+              { id: 'critical', label: t.ui.modal.memoryFilters.critical },
+              { id: 'important', label: t.ui.modal.memoryFilters.important },
+              { id: 'impression', label: t.ui.modal.memoryFilters.impressions },
+              { id: 'player_choice', label: t.ui.modal.memoryFilters.choices },
+              { id: 'emotional', label: t.ui.modal.memoryFilters.emotional },
             ].map((f) => (
               <button
                 key={f.id}
@@ -179,9 +179,9 @@ export default function MemoriesModal({
               onChange={(e) => setSortBy(e.target.value)}
               className="rounded-lg border border-white/10 bg-[#101317] px-2.5 py-1.5 text-xs text-[#D7DCE0] outline-none focus:border-[#C4AD88]/60 transition"
             >
-              <option value="newest">Newest Turn</option>
-              <option value="oldest">Oldest Turn</option>
-              <option value="importance">Highest Importance</option>
+              <option value="newest">{t.ui.newestTurn}</option>
+              <option value="oldest">{t.ui.oldestTurn}</option>
+              <option value="importance">{t.ui.highestImportance}</option>
             </select>
           </div>
         </div>
@@ -193,7 +193,7 @@ export default function MemoriesModal({
           {loading ? (
             <div className="py-24 text-center">
               <div className="inline-block h-3 w-3 rounded-full bg-[#A33B42] animate-ping" />
-              <p className="mt-3 font-cinematic text-lg text-[#858A8D]">Opening the sealed memory vault...</p>
+              <p className="mt-3 font-cinematic text-lg text-[#858A8D]">{t.ui.openingMemoryVault}</p>
             </div>
           ) : selectedMemory ? (
             /* ─── DETAILED INSPECTION VIEW ─── */
@@ -202,21 +202,21 @@ export default function MemoriesModal({
                 <div className="flex items-center gap-3">
                   <span className="font-cinematic text-lg text-[#C4AD88]">✦</span>
                   <span className="font-mono text-xs uppercase tracking-widest text-[#C4AD88]">
-                    Memory Inspection · Ref #{selectedMemory.id}
+                    {t.ui.modal.memoryInspection} · Ref #{selectedMemory.id}
                   </span>
                 </div>
                 <button
                   onClick={() => setSelectedMemory(null)}
                   className="rounded-lg border border-white/10 px-3 py-1 text-xs text-[#858A8D] hover:text-white transition"
                 >
-                  ← Back to Archive
+                  ← {t.ui.modal.backArchive}
                 </button>
               </div>
 
               {/* Memory Narrative */}
               <div>
                 <span className="text-[10px] uppercase font-mono tracking-wider text-[#858A8D] block mb-2">
-                  Chronicle Inscription
+                  {t.ui.modal.inscription}
                 </span>
                 <p className="font-cinematic text-2xl sm:text-3xl font-semibold italic text-[#F1EEE8] leading-relaxed">
                   “{selectedMemory.event}”
@@ -226,28 +226,32 @@ export default function MemoriesModal({
               {/* Memory Metadata Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-white/10 pt-6 text-xs">
                 <div className="p-3.5 rounded-xl border border-white/5 bg-[#171C21]">
-                  <span className="text-[#858A8D] block text-[10px] font-mono">Turn Recorded</span>
+                  <span className="text-[#858A8D] block text-[10px] font-mono">{t.ui.turnRecorded}</span>
                   <span className="font-cinematic text-lg font-semibold text-[#F1EEE8] mt-1 block">
-                    Turn 0{selectedMemory.created_turn ?? 1}
+                    {t.ui.modal.turnPrefix} 0{selectedMemory.created_turn ?? 1}
                   </span>
                 </div>
 
                 <div className="p-3.5 rounded-xl border border-white/5 bg-[#171C21]">
-                  <span className="text-[#858A8D] block text-[10px] font-mono">Classification</span>
+                  <span className="text-[#858A8D] block text-[10px] font-mono">{t.ui.classification}</span>
                   <span className="font-cinematic text-lg font-semibold text-[#C4AD88] mt-1 block capitalize">
-                    {selectedMemory.type?.replace('_', ' ') || 'Impression'}
+                    {selectedMemory.type === 'player_choice'
+                      ? t.ui.modal.memoryTypeChoice
+                      : selectedMemory.type === 'emotional'
+                        ? t.ui.modal.memoryTypeEmotional
+                        : t.ui.modal.memoryTypeImpression}
                   </span>
                 </div>
 
                 <div className="p-3.5 rounded-xl border border-white/5 bg-[#171C21]">
-                  <span className="text-[#858A8D] block text-[10px] font-mono">Significance</span>
+                  <span className="text-[#858A8D] block text-[10px] font-mono">{t.ui.significance}</span>
                   <span className="font-mono text-lg font-semibold text-[#F1EEE8] mt-1 block">
                     {selectedMemory.importance ?? 50}%
                   </span>
                 </div>
 
                 <div className="p-3.5 rounded-xl border border-white/5 bg-[#171C21]">
-                  <span className="text-[#858A8D] block text-[10px] font-mono">Emotional Weight</span>
+                  <span className="text-[#858A8D] block text-[10px] font-mono">{t.ui.emotionalWeight}</span>
                   <span
                     className={`font-mono text-lg font-semibold mt-1 block ${
                       (selectedMemory.emotional_weight ?? 0) >= 0 ? 'text-[#C4AD88]' : 'text-[#A33B42]'
@@ -263,14 +267,18 @@ export default function MemoriesModal({
               {/* Status Meaning */}
               <div className="rounded-xl border border-white/5 bg-[#1B2228] p-4 text-xs">
                 <span className="text-[10px] uppercase font-mono tracking-wider text-[#C4AD88] block mb-1">
-                  Engine Status: {selectedMemory.status || 'Normal'}
+                  {t.ui.modal.engineStatus}: {selectedMemory.status === 'cracked'
+                    ? t.ui.modal.statusCracked
+                    : selectedMemory.status === 'gilded'
+                      ? t.ui.modal.statusGilded
+                      : t.ui.modal.normal}
                 </span>
                 <p className="text-[#D7DCE0] leading-relaxed">
                   {selectedMemory.status === 'cracked'
-                    ? 'A cracked memory marks an irreversible turning point in the chronicle that permanently altered character disposition.'
+                    ? t.ui.modal.crackedMemory
                     : selectedMemory.status === 'gilded'
-                    ? 'A gilded memory represents an enduring oath that resonates across scenes and elevates character trust.'
-                    : 'A standard memory impression quietly influencing subtle dialogue choices.'}
+                    ? t.ui.modal.gildedMemory
+                    : t.ui.modal.standardMemory}
                 </p>
               </div>
             </div>
@@ -283,12 +291,12 @@ export default function MemoriesModal({
                 </svg>
               </div>
               <h3 className="font-cinematic text-2xl font-semibold text-[#F1EEE8]">
-                Nothing has been written into the archive yet.
+                {t.ui.modal.memoryEmptyTitle}
               </h3>
               <p className="text-xs text-[#858A8D] leading-relaxed">
                 {searchQuery
-                  ? 'No memory engravings match your search term.'
-                  : 'Your choices will leave their first traces here. Step into the story and make your decisions.'}
+                  ? t.ui.modal.memoryNoMatch
+                  : t.ui.modal.memoryEmptyBody}
               </p>
             </div>
           ) : (
@@ -314,26 +322,30 @@ export default function MemoriesModal({
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex items-center gap-2.5">
                         <span className="font-mono text-xs text-[#C4AD88]">
-                          Turn 0{mem.created_turn ?? 1}
+                          {t.ui.modal.turnPrefix} 0{mem.created_turn ?? 1}
                         </span>
                         <span className="text-[#858A8D] text-xs">·</span>
                         <span className="text-[11px] font-mono text-[#858A8D] capitalize">
-                          {mem.type?.replace('_', ' ') || 'Impression'}
+                          {mem.type === 'player_choice'
+                            ? t.ui.modal.memoryTypeChoice
+                            : mem.type === 'emotional'
+                              ? t.ui.modal.memoryTypeEmotional
+                              : t.ui.modal.memoryTypeImpression}
                         </span>
                       </div>
 
                       {/* Significance Badge */}
                       {isCritical ? (
                         <span className="rounded-full border border-[#A33B42] bg-[#A33B42]/20 px-3 py-0.5 text-[10px] font-semibold text-[#F1EEE8] shadow-sm">
-                          Critical Memory
+                          {t.ui.modal.criticalMemory}
                         </span>
                       ) : isImportant ? (
                         <span className="rounded-full border border-[#C4AD88]/50 bg-[#C4AD88]/15 px-3 py-0.5 text-[10px] font-medium text-[#C4AD88]">
-                          Important
+                          {t.ui.modal.memoryFilters.important}
                         </span>
                       ) : (
                         <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] text-[#858A8D]">
-                          Impression
+                          {t.ui.modal.memoryTypeImpression}
                         </span>
                       )}
                     </div>
@@ -347,11 +359,11 @@ export default function MemoriesModal({
                     <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs text-[#858A8D]">
                       <div className="flex items-center gap-4 text-[11px] font-mono">
                         <div>
-                          Importance: <span className="text-[#F1EEE8]">{mem.importance ?? 50}%</span>
+                          {t.ui.modal.importance}: <span className="text-[#F1EEE8]">{mem.importance ?? 50}%</span>
                         </div>
                         <div>·</div>
                         <div>
-                          Weight:{' '}
+                          {t.ui.modal.weight}:{' '}
                           <span
                             className={
                               (mem.emotional_weight ?? 0) >= 0 ? 'text-[#C4AD88]' : 'text-[#A33B42]'
@@ -365,7 +377,7 @@ export default function MemoriesModal({
                       </div>
 
                       <span className="text-[11px] text-[#C4AD88] group-hover:underline flex items-center gap-1">
-                        <span>Inspect detail</span>
+                        <span>{t.ui.inspectDetail}</span>
                         <span>→</span>
                       </span>
                     </div>

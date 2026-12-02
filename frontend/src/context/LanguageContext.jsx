@@ -8,27 +8,25 @@ import {
 
 const LanguageContext = createContext(null)
 
-// Missing locale keys safely fall back to English until their translations are added.
 const localizedTranslations = (code) => {
-  const selected = translations[code] || translations.EN
-  return new Proxy(selected, {
-    get(target, section) {
-      const localSection = target[section]
-      const englishSection = translations.EN[section]
-      if (
-        localSection &&
-        typeof localSection === 'object' &&
-        !Array.isArray(localSection)
-      ) {
-        return new Proxy(localSection, {
-          get(sectionTarget, key) {
-            return sectionTarget[key] ?? englishSection?.[key] ?? key
-          },
-        })
-      }
-      return localSection ?? englishSection
-    },
-  })
+  const createLocaleProxy = (selected, fallback) =>
+    new Proxy(selected || {}, {
+      get(target, key) {
+        if (typeof key === 'symbol') return Reflect.get(target, key)
+        const localValue = Reflect.get(target, key)
+        const fallbackValue = fallback?.[key]
+        if (
+          localValue &&
+          typeof localValue === 'object' &&
+          !Array.isArray(localValue)
+        ) {
+          return createLocaleProxy(localValue, fallbackValue)
+        }
+        return localValue ?? fallbackValue ?? ''
+      },
+    })
+
+  return createLocaleProxy(translations[code] || translations.EN, translations.EN)
 }
 
 /**

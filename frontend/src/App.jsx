@@ -9,16 +9,18 @@ import DashboardPage from './pages/DashboardPage'
 import CreateStoryPage from './pages/CreateStoryPage'
 import StoryReaderPage from './pages/StoryReaderPage'
 import ProtectedRoute from './components/ProtectedRoute'
+import { useLanguage } from './context/LanguageContext'
 
 function RootRoute() {
   const { user, loading } = useAuth()
+  const { t } = useLanguage()
 
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#101317] text-sm text-[#858A8D]">
         <div className="flex items-center gap-3">
           <div className="h-2 w-2 rounded-full bg-[#A33B42] animate-ping" />
-          <span>Entering the sanctuary...</span>
+          <span>{t.ui.enteringSanctuary}</span>
         </div>
       </main>
     )

@@ -47,7 +47,7 @@ export default function RegisterPage() {
       showToast(t.ui.accountCreated, 'success')
       navigate('/login', { replace: true })
     } catch (error) {
-      showToast(error.message || 'Unable to create your account.', 'error')
+      showToast(t.ui.accountError, 'error')
     } finally {
       setSubmitting(false)
     }
@@ -94,25 +94,25 @@ export default function RegisterPage() {
         <div className="relative z-10 max-w-lg space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#C4AD88]/30 bg-[#101317]/80 px-3.5 py-1 text-xs text-[#C4AD88] font-mono backdrop-blur-md">
             <span className="h-1.5 w-1.5 rounded-full bg-[#A33B42] animate-pulse" />
-            <span>Sanctuary Initiation</span>
-            <span className="text-[#858A8D]">· 創世</span>
+            <span>{t.landing.sanctuary}</span>
+            <span className="text-[#858A8D]">· {t.create.genesis}</span>
           </div>
 
           <h2 className="font-cinematic text-4xl sm:text-5xl font-semibold leading-tight text-[#F1EEE8]">
-            Leave the ordinary world behind.
+            {t.auth.leaveOrdinary}
           </h2>
 
           <p className="font-cinematic text-base italic text-[#D7DCE0] leading-relaxed">
-            “Your name will be carved into the cedar ledger of Mayoiga. Here, your choices do not dissolve into the air; they build the world you inhabit.”
+            {t.auth.registerQuote}
           </p>
 
           <div className="pt-2 flex items-center gap-6 text-[11px] text-[#858A8D] font-mono">
             <div>
-              <span className="text-[#C4AD88]">World Type</span>: Interactive Matrix
+              <span className="text-[#C4AD88]">{t.auth.worldType}</span>: {t.auth.interactiveMatrix}
             </div>
             <div>·</div>
             <div>
-              <span className="text-[#C4AD88]">Registration</span>: Permanent Archive
+              <span className="text-[#C4AD88]">{t.auth.registration}</span>: {t.auth.permanentArchive}
             </div>
           </div>
         </div>
@@ -136,11 +136,11 @@ export default function RegisterPage() {
               className="group inline-flex items-center gap-2 text-xs font-mono text-[#858A8D] hover:text-[#C4AD88] transition"
             >
               <span className="transition-transform group-hover:-translate-x-1">←</span>
-              <span>Return to Mayoiga</span>
+              <span>{t.ui.returnMayoiga}</span>
             </Link>
 
             <span className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">
-              New Chronicle
+              {t.auth.newChronicle}
             </span>
           </div>
 
@@ -178,7 +178,7 @@ export default function RegisterPage() {
                 className="w-full rounded-xl border border-white/10 bg-[#101317] px-4 py-3 text-sm text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"
               />
               <span className="text-[10px] text-[#858A8D] font-mono mt-1 block">
-                3–50 characters; letters, numbers and _ only.
+                {t.create.usernameHint}
               </span>
             </div>
 
@@ -222,7 +222,7 @@ export default function RegisterPage() {
                   onClick={() => setShowPassword((v) => !v)}
                   className="absolute right-3.5 px-2 py-1 text-xs text-[#858A8D] hover:text-[#C4AD88] transition font-mono text-[11px]"
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? t.auth.recovery.hide : t.auth.recovery.show}
                 </button>
               </div>
             </div>
@@ -230,7 +230,7 @@ export default function RegisterPage() {
             {/* Confirm Password */}
             <div>
               <label htmlFor="confirmPassword" className="block text-xs uppercase tracking-wider text-[#C4AD88] font-mono mb-1.5">
-                Confirm Password
+                {t.create.confirmPassword}
               </label>
               <input
                 id="confirmPassword"

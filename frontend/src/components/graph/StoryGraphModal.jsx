@@ -18,7 +18,7 @@ const STATUS_COLORS = {
     fill: '#1B2228',
     glow: 'rgba(196, 173, 136, 0.4)',
     text: '#C4AD88',
-    badge: 'Origin · 起',
+    badge: 'origin',
     badgeCls: 'border-[#C4AD88]/50 bg-[#C4AD88]/15 text-[#C4AD88]',
   },
   current: {
@@ -26,7 +26,7 @@ const STATUS_COLORS = {
     fill: '#1E1418',
     glow: 'rgba(163, 59, 66, 0.7)',
     text: '#F1EEE8',
-    badge: 'Current Position · 現',
+    badge: 'current',
     badgeCls: 'border-[#A33B42]/60 bg-[#A33B42]/20 text-[#F1EEE8]',
   },
   visited: {
@@ -34,7 +34,7 @@ const STATUS_COLORS = {
     fill: '#14191E',
     glow: 'rgba(196, 173, 136, 0.2)',
     text: '#D7DCE0',
-    badge: 'Traversed · 過',
+    badge: 'visited',
     badgeCls: 'border-[#C4AD88]/30 bg-[#C4AD88]/10 text-[#C4AD88]',
   },
   ending: {
@@ -42,7 +42,7 @@ const STATUS_COLORS = {
     fill: '#201618',
     glow: 'rgba(196, 173, 136, 0.5)',
     text: '#F1EEE8',
-    badge: 'Narrative Climax · 結',
+    badge: 'ending',
     badgeCls: 'border-[#C4AD88]/50 bg-[#C4AD88]/15 text-[#C4AD88]',
   },
   upcoming: {
@@ -50,7 +50,7 @@ const STATUS_COLORS = {
     fill: '#101317',
     glow: 'transparent',
     text: '#858A8D',
-    badge: 'Uncharted · 未',
+    badge: 'upcoming',
     badgeCls: 'border-white/10 bg-white/5 text-[#5A5F63]',
   },
 }
@@ -316,7 +316,7 @@ export default function StoryGraphModal({
             <div>
               <div className="flex items-center gap-2 mb-0.5">
                 <p className="text-[9px] font-mono uppercase tracking-[0.3em] text-[#858A8D]">
-                  BRANCHING NARRATIVE MAP · 運命の糸
+                  {t.ui.modal.graph.header}
                 </p>
                 {storyTitle && (
                   <>
@@ -328,10 +328,10 @@ export default function StoryGraphModal({
                 )}
               </div>
               <h2 className="font-cinematic text-2xl font-semibold tracking-wide text-[#F1EEE8]">
-                The Threads of Fate
+                {t.ui.modal.graph.title}
               </h2>
               <p className="text-[11px] text-[#858A8D] font-mono">
-                Every path begins with a choice.
+                {t.ui.modal.graph.description}
               </p>
             </div>
           </div>
@@ -340,15 +340,15 @@ export default function StoryGraphModal({
           <div className="hidden lg:flex items-center gap-3 text-[10px] font-mono">
             <div className="flex items-center gap-1.5 rounded-full border border-[#A33B42]/40 bg-[#1B2228] px-3 py-1 text-[#F1EEE8]">
               <span className="h-2 w-2 rounded-full bg-[#A33B42] animate-ping" />
-              <span>Current Scene</span>
+              <span>{t.ui.currentScene}</span>
             </div>
             <div className="flex items-center gap-1.5 rounded-full border border-[#C4AD88]/30 bg-[#1B2228] px-3 py-1 text-[#C4AD88]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#C4AD88]" />
-              <span>{visitedCount}/{totalNodes} Nodes Traversed</span>
+              <span>{visitedCount}/{totalNodes} {t.ui.modal.graph.nodesTraversed}</span>
             </div>
             {branchCount > 0 && (
               <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[#1B2228] px-3 py-1 text-[#858A8D]">
-                <span>{branchCount} Branch Choices</span>
+                <span>{branchCount} {t.ui.modal.graph.branchChoices}</span>
               </div>
             )}
           </div>
@@ -643,7 +643,7 @@ export default function StoryGraphModal({
                       fontSize="10"
                       fontFamily="monospace"
                     >
-                      {sc.mood ? sc.mood.slice(0, 24) : 'Quiet mist'}
+                      {sc.mood ? sc.mood.slice(0, 24) : t.ui.modal.graph.quietMist}
                     </text>
 
                     {/* Status Pill Tag */}
@@ -667,7 +667,11 @@ export default function StoryGraphModal({
                         fontFamily="sans-serif"
                         fontWeight="bold"
                       >
-                        {sc.is_ending ? 'Ending ✦' : isCurrent ? 'Active' : idx === 0 ? 'Start' : 'Passed'}
+                        {sc.is_ending
+                          ? `${t.ui.modal.graph.ending} ✦`
+                          : isCurrent
+                            ? t.ui.modal.graph.active
+                            : idx === 0 ? t.ui.modal.graph.start : t.ui.modal.graph.passed}
                       </text>
                     </g>
                   </g>
@@ -685,10 +689,10 @@ export default function StoryGraphModal({
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-[#C4AD88]">
-                        Node #{String(selectedIndex + 1).padStart(2, '0')}
+                        {t.ui.modal.graph.node} #{String(selectedIndex + 1).padStart(2, '0')}
                       </span>
                       <span className={`rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase ${selectedStatusCfg.badgeCls}`}>
-                        {selectedStatusCfg.badge}
+                        {t.ui.modal.graph[selectedStatusCfg.badge]}
                       </span>
                     </div>
                     <h3 className="font-cinematic text-2xl font-semibold text-[#F1EEE8] mt-1">
@@ -709,10 +713,10 @@ export default function StoryGraphModal({
                 {/* Mood Tag */}
                 <div className="rounded-lg border border-white/5 bg-[#1B2228]/60 p-3">
                   <span className="text-[10px] uppercase font-mono tracking-wider text-[#858A8D] block">
-                    Scene Atmosphere
+                    {t.ui.modal.graph.sceneAtmosphere}
                   </span>
                   <p className="font-cinematic text-base italic text-[#C4AD88] mt-0.5">
-                    {selectedScene.mood || 'Veiled and solemn'}
+                    {selectedScene.mood || t.ui.modal.graph.veiledSolemn}
                   </p>
                 </div>
 
@@ -720,7 +724,7 @@ export default function StoryGraphModal({
                 {selectedScene.content && (
                   <div>
                     <span className="text-[10px] uppercase font-mono tracking-wider text-[#858A8D] block mb-1">
-                      Narrative Fragment
+                      {t.ui.modal.graph.narrativeFragment}
                     </span>
                     <p className="font-cinematic text-sm leading-relaxed text-[#D7DCE0]/80 italic bg-[#101317]/50 rounded-lg p-3 border border-white/5 max-h-36 overflow-y-auto">
                       “{selectedScene.content}”
@@ -732,7 +736,7 @@ export default function StoryGraphModal({
                 {selectedScene.haiku && (
                   <div className="border-l-2 border-[#C4AD88]/50 pl-3 py-1">
                     <span className="text-[9px] uppercase font-mono tracking-widest text-[#C4AD88] block mb-0.5">
-                      俳句 · Reflection
+                      俳句 · {t.ui.modal.graph.reflection}
                     </span>
                     <p className="font-cinematic italic text-xs text-[#C4AD88]/90 whitespace-pre-line leading-relaxed">
                       {selectedScene.haiku}
@@ -744,18 +748,18 @@ export default function StoryGraphModal({
                 <div className="pt-2">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[10px] uppercase font-mono tracking-wider text-[#858A8D]">
-                      Diverging Choices ({selectedChoices.length})
+                      {t.ui.modal.graph.divergingChoices} ({selectedChoices.length})
                     </span>
                     {loadingChoices && (
-                      <span className="text-[9px] text-[#C4AD88] animate-pulse">Reading fate...</span>
+                      <span className="text-[9px] text-[#C4AD88] animate-pulse">{t.ui.readingFate}</span>
                     )}
                   </div>
 
                   {selectedChoices.length === 0 ? (
                     <p className="text-xs text-[#5A5F63] font-mono italic">
                       {selectedScene.is_ending
-                        ? 'This path reaches the end of the chronicle.'
-                        : 'Single forward path through the sanctuary.'}
+                        ? t.ui.modal.graph.pathEnding
+                        : t.ui.modal.graph.singlePath}
                     </p>
                   ) : (
                     <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
@@ -774,7 +778,7 @@ export default function StoryGraphModal({
                           </div>
                           {ch.next_scene_id && (
                             <span className="block mt-1 text-[9px] font-mono text-[#858A8D]">
-                              Leads to Node #{ch.next_scene_id}
+                              {t.ui.modal.graph.leadsToNode} #{ch.next_scene_id}
                             </span>
                           )}
                         </div>
@@ -786,13 +790,13 @@ export default function StoryGraphModal({
 
               {/* Panel Footer Action */}
               <div className="mt-4 pt-3 border-t border-white/[0.08] flex items-center justify-between text-[11px] font-mono text-[#858A8D]">
-                <span>Status: {selectedStatus.toUpperCase()}</span>
+                <span>{t.ui.modal.graph.status}: {t.ui.modal.graph[selectedStatus] || selectedStatus.toUpperCase()}</span>
                 <button
                   type="button"
                   onClick={() => setSelectedScene(null)}
                   className="rounded border border-white/10 px-3 py-1 text-xs text-[#F1EEE8] hover:bg-white/5 transition"
                 >
-                  Dismiss
+                  {t.ui.modal.graph.dismiss}
                 </button>
               </div>
             </div>
@@ -806,7 +810,7 @@ export default function StoryGraphModal({
               糸
             </span>
             <span>
-              Pan: Click and drag canvas · Zoom: Controls top-left or mousewheel
+              {t.ui.modal.graph.canvasHelp}
             </span>
           </div>
 
@@ -814,7 +818,7 @@ export default function StoryGraphModal({
             onClick={onClose}
             className="rounded-lg border border-white/10 bg-[#1B2228] px-5 py-2 text-xs font-semibold text-[#F1EEE8] hover:border-white/20 transition"
           >
-            Close Graph
+            {t.ui.modal.graph.closeGraph}
           </button>
         </div>
       </div>
