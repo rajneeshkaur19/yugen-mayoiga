@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
@@ -14,6 +14,7 @@ export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [langMenuOpen, setLangMenuOpen] = useState(false)
   const [activeStoryPreview, setActiveStoryPreview] = useState(0)
+  const mobileMenuButtonRef = useRef(null)
 
   // Feedback form state
   const [feedbackType, setFeedbackType] = useState('Suggestion')
@@ -31,6 +32,19 @@ export default function LandingPage() {
       navigate('/dashboard', { replace: true })
     }
   }, [user, navigate])
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+
+    function handleEscape(event) {
+      if (event.key !== 'Escape') return
+      setMobileMenuOpen(false)
+      mobileMenuButtonRef.current?.focus()
+    }
+
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [mobileMenuOpen])
 
   const storyPreviews = [
     {
@@ -155,6 +169,8 @@ export default function LandingPage() {
                 type="button"
                 onClick={() => setLangMenuOpen((v) => !v)}
                 className="flex items-center gap-1.5 rounded-md border border-white/10 bg-[#1B2228]/80 px-3 py-1.5 text-xs text-[#B5B2AC] hover:border-[#C4AD88]/40 hover:text-[#F1EEE8] transition"
+                aria-expanded={langMenuOpen}
+                aria-controls="landing-language-options"
               >
                 <span className="text-[11px] text-[#C4AD88]">語</span>
                 <span>{selectedLanguage}</span>
@@ -164,7 +180,7 @@ export default function LandingPage() {
               </button>
 
               {langMenuOpen && (
-                <div className="absolute right-0 mt-2 w-36 rounded-lg border border-white/10 bg-[#1B2228] py-2 shadow-2xl backdrop-blur-xl z-50">
+                <div id="landing-language-options" className="absolute right-0 mt-2 w-36 rounded-lg border border-white/10 bg-[#1B2228] py-2 shadow-2xl backdrop-blur-xl z-50">
                   {languages.map((l) => (
                     <button
                       key={l.code}
@@ -205,10 +221,13 @@ export default function LandingPage() {
           {/* Mobile Menu Button */}
           <div className="flex md:hidden items-center gap-2">
             <button
+              ref={mobileMenuButtonRef}
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               className="rounded-lg border border-white/10 p-2 text-[#B5B2AC] hover:text-[#F1EEE8]"
               aria-label={t.ui.toggleMenu}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="landing-mobile-navigation"
             >
               {mobileMenuOpen ? (
                 <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -225,7 +244,7 @@ export default function LandingPage() {
 
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
-          <div className="border-b border-white/10 bg-[#171C21] px-6 py-5 md:hidden space-y-4">
+          <div id="landing-mobile-navigation" className="border-b border-white/10 bg-[#171C21] px-6 py-5 md:hidden space-y-4">
             <nav className="flex flex-col space-y-3 text-sm text-[#B5B2AC]">
               <a href="#about" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">{t.landing.mobileAbout}</a>
               <a href="#choices" onClick={() => setMobileMenuOpen(false)} className="hover:text-[#C4AD88]">{t.landing.mobileBranching}</a>
@@ -276,15 +295,11 @@ export default function LandingPage() {
       <section className="relative flex min-h-screen items-center justify-center overflow-hidden pt-20">
         {/* Background Image with Layered Overlays */}
         <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-transform duration-1000 scale-105 filter brightness-95 contrast-120"
-          style={{
-            backgroundImage: "url('/assets/backgrounds/landing-hero.png')",
-          }}
+          className="landing-hero-background absolute inset-0"
         />
 
         {/* Cinematic Darkness & Vignette Gradients */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#101317] via-[#101317]/40 to-transparent" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_30%,#101317_90%)]" />
+        <div className="landing-hero-overlay absolute inset-0" />
 
         {/* Ambient Mist Drift Overlay */}
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(196,173,136,0.08),transparent_70%)] animate-ambient-glow" />

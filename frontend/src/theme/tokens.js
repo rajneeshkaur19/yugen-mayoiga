@@ -23,6 +23,16 @@ export const colors = {
     border:     '#343C43',   // default border color
   },
 
+  // Translucent surfaces and separators for layered layouts
+  surface: {
+    glass:       'rgba(27, 34, 40, 0.76)',
+    glassStrong: 'rgba(20, 25, 30, 0.94)',
+  },
+  border: {
+    subtle:     'rgba(196, 173, 136, 0.14)',
+    highlight:  'rgba(196, 173, 136, 0.32)',
+  },
+
   // Text hierarchy
   text: {
     primary:    '#F1EEE8',   // body, headings

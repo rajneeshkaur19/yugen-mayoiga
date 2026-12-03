@@ -40,6 +40,7 @@ class StoryStateRead(BaseModel):
     world_state: dict[str, Any]
     characters: dict[int, Any]
     relationships: dict[str, Any]
+    narrative_generated_scene_ids: list[int] = Field(default_factory=list)
 
 
 class YugenMeterRead(BaseModel):

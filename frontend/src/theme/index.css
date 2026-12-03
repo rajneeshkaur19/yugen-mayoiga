@@ -18,6 +18,10 @@
   --color-bg-elevated:    #1B2228;
   --color-bg-secondary:   #242C33;
   --color-bg-border:      #343C43;
+  --color-surface-glass:  rgba(27, 34, 40, 0.76);
+  --color-surface-glass-strong: rgba(20, 25, 30, 0.94);
+  --color-border-subtle:  rgba(196, 173, 136, 0.14);
+  --color-border-highlight: rgba(196, 173, 136, 0.32);
 
   --color-text-primary:   #F1EEE8;
   --color-text-secondary: #B5B2AC;
@@ -41,6 +45,16 @@
   --radius-lg:   10px;
   --radius-xl:   14px;
   --radius-2xl:  16px;
+
+  /* Editorial type scale */
+  --text-ui-xs: 0.75rem;
+  --text-ui-sm: 0.8125rem;
+  --text-body: 0.9375rem;
+  --text-editorial-lg: 1.125rem;
+  --text-editorial-xl: 1.25rem;
+  --text-editorial-2xl: 1.5rem;
+  --text-editorial-3xl: 1.875rem;
+  --text-display: 3.75rem;
 
   /* Transitions */
   --transition-fast:   150ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -93,11 +107,19 @@
   /* Spacing anchor */
   --space-unit: 4px;
 
+  /* Layered surfaces and separators */
+  --surface-glass: rgba(27, 34, 40, 0.76);
+  --surface-glass-strong: rgba(20, 25, 30, 0.94);
+  --border-subtle: rgba(196, 173, 136, 0.14);
+  --border-highlight: rgba(196, 173, 136, 0.32);
+
   /* Shadows */
   --shadow-sm: 0 1px 3px rgba(0,0,0,0.4);
   --shadow-md: 0 4px 12px rgba(0,0,0,0.5);
   --shadow-lg: 0 8px 24px rgba(0,0,0,0.6);
   --shadow-xl: 0 16px 48px rgba(0,0,0,0.7);
+  --shadow-gold-glow: 0 0 24px rgba(196,173,136,0.18);
+  --shadow-crimson-glow: 0 0 24px rgba(163,59,66,0.22);
 
   /* Z-index scale */
   --z-raised:   10;
@@ -110,67 +132,71 @@
   --z-tooltip:  700;
 }
 
-/* ─── Base resets & document defaults ──────────────────────────────────── */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+/* Keep base defaults below Tailwind utilities in the cascade. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
-html {
-  /* Prevent font scaling in landscape while allowing user zoom */
-  -webkit-text-size-adjust: 100%;
-  scroll-behavior: smooth;
-}
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
 
-body {
-  min-height: 100dvh;
-  min-width: 320px;
-  background-color: var(--bg-obsidian);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: 0.9375rem;  /* 15px narrative base */
-  line-height: 1.6;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  font-synthesis: none;
-}
+  body {
+    min-height: 100dvh;
+    min-width: 320px;
+    background-color: var(--bg-obsidian);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-synthesis: none;
+  }
 
-/* ─── Selection ─────────────────────────────────────────────────────────── */
-::selection {
-  background-color: rgba(196, 173, 136, 0.25);
-  color: var(--text-primary);
-}
+  ::selection {
+    background-color: rgba(196, 173, 136, 0.25);
+    color: var(--text-primary);
+  }
 
-/* ─── Focus ring ────────────────────────────────────────────────────────── */
-:focus-visible {
-  outline: 2px solid var(--accent-gold);
-  outline-offset: 3px;
-  border-radius: 4px;
-}
+  :focus-visible {
+    outline: 2px solid var(--accent-gold);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
 
-/* ─── Scrollbar styling (webkit) ────────────────────────────────────────── */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: var(--bg-obsidian);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--bg-border);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--accent-gold);
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--bg-obsidian);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--bg-border);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--accent-gold);
+  }
 }
 
 /* ─── Typography base classes ───────────────────────────────────────────── */
 .font-serif  { font-family: var(--font-serif); }
 .font-sans   { font-family: var(--font-sans); }
+.font-cinematic {
+  font-family: "Cormorant Garamond", "Noto Serif JP", Georgia, serif;
+}
+.font-sans-ui {
+  font-family: "Inter", "Noto Sans JP", "Noto Sans Devanagari", "Noto Sans Gurmukhi", system-ui, -apple-system, sans-serif;
+}
 
 /* Narrative text — comfortable, unhurried reading */
 .narrative-text {

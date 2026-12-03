@@ -58,8 +58,8 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-5 py-12">
-      <section className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.035] p-7 shadow-2xl sm:p-9">
+    <main className="auth-page flex min-h-screen items-center justify-center px-5 py-12">
+      <section className="auth-recovery-card w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.035] p-7 shadow-2xl sm:p-9">
         <Link to="/" className="text-xs uppercase tracking-[0.3em] text-amber-200/60">
           Yugen Mayoiga
         </Link>

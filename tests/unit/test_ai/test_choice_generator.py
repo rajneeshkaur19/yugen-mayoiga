@@ -25,7 +25,11 @@ from backend.app.ai.exceptions import (
     AIRateLimitError,
     AITimeoutError,
 )
-from backend.app.ai.providers import BaseLLMProvider
+from backend.app.ai.providers import (
+    BaseLLMProvider,
+    FallbackRouter,
+    ProviderHealthTracker,
+)
 from backend.app.ai.schemas import (
     CharacterContext,
     CharacterEmotionContext,
@@ -461,6 +465,35 @@ def test_provider_timeout_handled():
 
     assert result.generation_status == ChoiceGenerationStatus.FAILED
     assert "timed out" in result.generation_metadata["error"]
+
+
+def test_default_provider_chain_uses_bounded_choice_attempts(monkeypatch):
+    """Keep fallback providers available without multiplying provider retries."""
+    primary = MockChoiceProvider(
+        model_name="primary",
+        raise_exception=AITimeoutError("Request timed out"),
+    )
+    fallback = MockChoiceProvider(
+        model_name="fallback",
+        return_text=SAMPLE_VALID_CHOICES_JSON,
+    )
+    router = FallbackRouter(
+        providers=[primary, fallback],
+        health_tracker=ProviderHealthTracker(cooldown_seconds=0),
+    )
+    monkeypatch.setattr(
+        "backend.app.ai.choice_generator.get_default_provider",
+        lambda: router,
+    )
+
+    result = DynamicChoiceGenerator().generate_choices(_build_sample_context())
+
+    assert result.generation_status == ChoiceGenerationStatus.SUCCESS
+    assert primary.max_retries == 0
+    assert fallback.max_retries == 0
+    assert primary.timeout == 4.0
+    assert fallback.timeout == 4.0
+    assert primary.calls and fallback.calls
 
 
 def test_missing_api_configuration_handled(monkeypatch):

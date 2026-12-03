@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from pydantic import TypeAdapter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -32,6 +33,7 @@ from backend.app.ai.schemas import (
     CharacterTraitsContext,
     HistoryEntryContext,
     MemoryContext,
+    NarrativeBeatContext,
     PlayerInputContext,
     RelationshipContext,
     SceneContext,
@@ -48,7 +50,14 @@ from backend.app.models.story_state import StoryState
 from backend.app.models.user_choices_log import UserChoicesLog
 from backend.app.services.emotion_engine import get_character_emotions_dict
 from backend.app.services.memory_service import retrieve_relevant_memories
-from backend.app.services.world_state_engine import get_all_world_vars
+from backend.app.schemas.story import StoryGenerationBrief
+from backend.app.services.world_state_engine import (
+    GENERATED_NARRATIVE_SCENES_KEY,
+    NARRATIVE_HISTORY_KEY,
+    STORY_GENERATION_BRIEF_KEY,
+    get_all_world_vars,
+    get_world_var,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -339,6 +348,22 @@ class StoryContextBuilder:
             dict(story_state.hidden_variables) if story_state is not None else {}
         )
         world_state: dict[str, Any] = get_all_world_vars(db, story_id)
+        raw_generation_brief = get_world_var(
+            db, story_id, STORY_GENERATION_BRIEF_KEY
+        )
+        generation_brief = (
+            StoryGenerationBrief.model_validate(raw_generation_brief)
+            if raw_generation_brief is not None
+            else None
+        )
+        generated_scene_ids = get_world_var(
+            db, story_id, GENERATED_NARRATIVE_SCENES_KEY, []
+        )
+        established_narrative = TypeAdapter(
+            list[NarrativeBeatContext]
+        ).validate_python(
+            get_world_var(db, story_id, NARRATIVE_HISTORY_KEY, [])
+        )
 
         runtime = StoryRuntimeContext(
             turn_number=turn_number,
@@ -428,6 +453,9 @@ class StoryContextBuilder:
             story_length=story.length,
             story_language=story.story_language or "English",
             story_status=story.status,
+            story_generation_brief=generation_brief,
+            generated_scene_ids=generated_scene_ids,
+            established_narrative=established_narrative,
             current_scene=current_scene,
             previous_scene=previous_scene,
             runtime=runtime,

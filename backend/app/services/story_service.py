@@ -5,6 +5,10 @@ from backend.app.models.scene import Scene
 from backend.app.models.story import Story
 from backend.app.models.story_state import StoryState
 from backend.app.schemas.story import StoryCreate, StoryUpdate
+from backend.app.services.world_state_engine import (
+    STORY_GENERATION_BRIEF_KEY,
+    set_world_var,
+)
 
 
 def create_story(
@@ -14,13 +18,20 @@ def create_story(
 ) -> Story:
     """Create and persist a new story for a user."""
 
-    story = Story(
-        user_id=user_id,
-        **story_data.model_dump(),
-    )
+    generation_brief = story_data.generation_brief
+    story_fields = story_data.model_dump(exclude={"generation_brief"})
+    story = Story(user_id=user_id, **story_fields)
 
     try:
         db.add(story)
+        db.flush()
+        if generation_brief is not None:
+            set_world_var(
+                db,
+                story.id,
+                STORY_GENERATION_BRIEF_KEY,
+                generation_brief.model_dump(exclude_none=True),
+            )
         db.commit()
         db.refresh(story)
         return story

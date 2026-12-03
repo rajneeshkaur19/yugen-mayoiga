@@ -1,18 +1,27 @@
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../../context/LanguageContext'
+import { useModalAccessibility } from '../../hooks/useModalAccessibility'
 
 export default function InGameMenuModal({ isOpen, onClose, story = null, onSave = () => {} }) {
   const { t } = useLanguage()
+  const dialogRef = useModalAccessibility(isOpen, onClose)
   if (!isOpen) return null
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div onClick={onClose} className="fixed inset-0 bg-black/80 backdrop-blur-md" />
 
-      <div className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#14191E] text-[#F1EEE8] shadow-2xl p-6 sm:p-8 space-y-6">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="story-menu-title"
+        tabIndex={-1}
+        className="story-modal-panel relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#14191E] text-[#F1EEE8] shadow-2xl p-6 sm:p-8 space-y-6"
+      >
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div>
-            <h2 className="font-cinematic text-2xl font-semibold text-[#F1EEE8]">
+            <h2 id="story-menu-title" className="font-cinematic text-2xl font-semibold text-[#F1EEE8]">
               {t.ui.sanctuaryMenu}
             </h2>
             <p className="text-xs text-[#858A8D] mt-0.5">
@@ -22,6 +31,7 @@ export default function InGameMenuModal({ isOpen, onClose, story = null, onSave 
           <button
             onClick={onClose}
             className="rounded-lg border border-white/10 p-2 text-[#858A8D] hover:text-[#F1EEE8] transition"
+            aria-label={t.ui.close}
           >
             ✕
           </button>

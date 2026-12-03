@@ -5,7 +5,7 @@ Covers:
 - Cross-user story access → 404
 - Cross-user memory / relationship / world_state access → 404
 - Invalid / expired JWT → 401
-- Missing JWT → 403 / 401
+- Missing JWT → 401
 - Action on completed story → 422
 - Oversized input → 422
 - Blank world_state key → 422
@@ -85,10 +85,11 @@ def test_cross_user_world_state_access_returns_404(
 
 # ─── authentication ───────────────────────────────────────────────────────────
 
-def test_missing_jwt_returns_401_or_403(client: TestClient):
-    """Requests without a JWT must be rejected (401 or 403)."""
+def test_missing_jwt_returns_401(client: TestClient):
+    """Requests without a JWT return 401 and advertise the bearer scheme."""
     response = client.get("/stories/")
-    assert response.status_code in (401, 403), response.text
+    assert response.status_code == 401, response.text
+    assert response.headers["www-authenticate"] == "Bearer"
 
 
 def test_invalid_jwt_returns_401(client: TestClient):
@@ -98,6 +99,16 @@ def test_invalid_jwt_returns_401(client: TestClient):
         headers={"Authorization": "Bearer this.is.not.a.valid.jwt"},
     )
     assert response.status_code == 401, response.text
+
+
+def test_non_bearer_authorization_returns_401(client: TestClient):
+    """Unsupported authorization schemes are treated as missing bearer credentials."""
+    response = client.get(
+        "/stories/",
+        headers={"Authorization": "Basic dXNlcjpwYXNz"},
+    )
+    assert response.status_code == 401, response.text
+    assert response.headers["www-authenticate"] == "Bearer"
 
 
 def test_expired_jwt_returns_401(client: TestClient, db_session: Session, test_user):

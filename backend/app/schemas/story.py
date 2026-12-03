@@ -7,6 +7,21 @@ from pydantic import BaseModel, ConfigDict, Field
 StoryLength = Literal["short", "medium", "long"]
 StoryStatus = Literal["active", "completed", "abandoned"]
 StoryLanguage = Literal["English", "Japanese", "Hindi", "French"]
+SuspenseLevel = Literal["low", "medium", "high"]
+
+
+class StoryGenerationBrief(BaseModel):
+    """Persistent player-selected direction used by every narrative generation."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    premise: str | None = Field(default=None, max_length=500)
+    setting_name: str = Field(min_length=1, max_length=100)
+    setting_description: str = Field(default="", max_length=1500)
+    atmosphere: str | None = Field(default=None, max_length=300)
+    visual_details: str | None = Field(default=None, max_length=500)
+    image_description: str | None = Field(default=None, max_length=2000)
+    suspense_level: SuspenseLevel = "medium"
 
 
 class StoryCreate(BaseModel):
@@ -22,6 +37,7 @@ class StoryCreate(BaseModel):
     length: StoryLength
     story_language: StoryLanguage = "English"
     cover_image_url: str | None = None
+    generation_brief: StoryGenerationBrief | None = None
 
 class StoryUpdate(BaseModel):
     """Fields that can be updated in an existing story."""

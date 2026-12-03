@@ -17,7 +17,11 @@ from backend.app.models.scene import Scene
 from backend.app.models.story_state import StoryState
 from backend.app.models.world_state import WorldState
 from backend.app.services.emotion_engine import get_character_emotions_dict
-from backend.app.services.world_state_engine import get_all_world_vars
+from backend.app.services.world_state_engine import (
+    GENERATED_NARRATIVE_SCENES_KEY,
+    get_all_world_vars,
+    get_world_var,
+)
 
 
 def _scene_in_story(db: Session, story_id: int, scene_id: int) -> bool:
@@ -196,6 +200,9 @@ def get_unified_story_state(
         "turn_number": state_row.turn_number,
         "yugen_meter": state_row.yugen_meter,
         "world_state": world,
+        "narrative_generated_scene_ids": get_world_var(
+            db, story_id, GENERATED_NARRATIVE_SCENES_KEY, []
+        ),
         "characters": char_states,
         "relationships": rel_map,
     }

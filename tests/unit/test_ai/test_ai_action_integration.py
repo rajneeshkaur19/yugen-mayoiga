@@ -462,7 +462,11 @@ def test_api_ai_action_endpoint(
 
 
 def test_api_generate_narrative_endpoint_success(
-    client: TestClient, setup_story: dict, auth_headers: dict, monkeypatch
+    client: TestClient,
+    setup_story: dict,
+    auth_headers: dict,
+    monkeypatch,
+    db_session: Session,
 ):
     """Verify POST /stories/{story_id}/generate-narrative returns generated narrative envelope."""
     story = setup_story["story"]
@@ -499,17 +503,36 @@ def test_api_generate_narrative_endpoint_success(
     assert data["status"] == "success"
     assert data["narrative"] is not None
     assert "dilapidated bamboo grove" in data["narrative"]["narrative_text"]
+    assert data["scene"]["content"] == data["narrative"]["narrative_text"]
     assert len(data["narrative"]["dialogue"]) == 1
     assert data["narrative"]["dialogue"][0]["character_name"] == "Ren"
+    from backend.app.services.world_state_engine import (
+        NARRATIVE_HISTORY_KEY,
+        get_world_var,
+    )
+
+    history = get_world_var(db_session, story.id, NARRATIVE_HISTORY_KEY)
+    assert history[0]["summary"] == "The traveler paused to observe the quiet grove."
+    assert history[0]["location"] == data["scene"]["location"]
 
 
 def test_api_generate_narrative_endpoint_unavailable(
-    client: TestClient, setup_story: dict, auth_headers: dict, monkeypatch
+    client: TestClient,
+    setup_story: dict,
+    auth_headers: dict,
+    monkeypatch,
+    db_session: Session,
 ):
     """Verify POST /stories/{story_id}/generate-narrative returns graceful unavailable envelope on provider failure."""
     story = setup_story["story"]
+    scene = setup_story["scene1"]
+    original_content = scene.content
 
     from backend.app.ai.exceptions import AIProviderError
+    from backend.app.services.world_state_engine import (
+        GENERATED_NARRATIVE_SCENES_KEY,
+        get_world_var,
+    )
 
     monkeypatch.setattr(
         "backend.app.ai.narrative_generator.get_default_provider",
@@ -529,6 +552,9 @@ def test_api_generate_narrative_endpoint_unavailable(
     assert data["status"] == "unavailable"
     assert data["narrative"] is None
     assert "AI narrative generator unavailable" in data["error_message"]
+    db_session.refresh(scene)
+    assert scene.content == original_content
+    assert get_world_var(db_session, story.id, GENERATED_NARRATIVE_SCENES_KEY) is None
 
 
 def test_api_generate_narrative_endpoint_unauthorized(

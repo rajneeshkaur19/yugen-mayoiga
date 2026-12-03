@@ -1,16 +1,16 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { storiesApi, scenesApi, choicesApi, stateApi, actionApi, aiApi } from '../api/client'
 import { useToast } from '../context/ToastContext'
 import { useLanguage } from '../context/LanguageContext'
 
-import CharacterDossierModal from '../components/character/CharacterDossierModal'
-import MemoriesModal from '../components/memory/MemoriesModal'
-import TimelineModal from '../components/story/TimelineModal'
-import WorldStateModal from '../components/world/WorldStateModal'
-import StoryGraphModal from '../components/graph/StoryGraphModal'
-import InGameMenuModal from '../components/story/InGameMenuModal'
-import EndingScreen from '../components/story/EndingScreen'
+const CharacterDossierModal = lazy(() => import('../components/character/CharacterDossierModal'))
+const MemoriesModal = lazy(() => import('../components/memory/MemoriesModal'))
+const TimelineModal = lazy(() => import('../components/story/TimelineModal'))
+const WorldStateModal = lazy(() => import('../components/world/WorldStateModal'))
+const StoryGraphModal = lazy(() => import('../components/graph/StoryGraphModal'))
+const InGameMenuModal = lazy(() => import('../components/story/InGameMenuModal'))
+const EndingScreen = lazy(() => import('../components/story/EndingScreen'))
 
 function getList(data) {
   if (Array.isArray(data)) return data
@@ -91,6 +91,9 @@ export default function StoryReaderPage() {
   const [validationError, setValidationError] = useState(null)
   const [aiNarrative, setAiNarrative] = useState(null)
   const [narrativeLoading, setNarrativeLoading] = useState(false)
+  const [narrativeError, setNarrativeError] = useState('')
+  const openingNarrativeRequestedRef = React.useRef(new Set())
+  const lastNarrativeInputRef = React.useRef({})
 
   // Modal states for the 5 story tools + in-game menu
   const [characterModalOpen, setCharacterModalOpen] = useState(false)
@@ -235,27 +238,54 @@ export default function StoryReaderPage() {
   useEffect(() => {
     setSceneImageError(false)
     setAiNarrative(null)
+    setNarrativeError('')
     setClarificationMessage(null)
     setValidationError(null)
   }, [currentSceneId])
 
-  async function triggerNarrativeContinuation(inputContext) {
+  const triggerNarrativeContinuation = useCallback(async (inputContext = {}) => {
     setNarrativeLoading(true)
     setAiNarrative(null)
+    setNarrativeError('')
+    lastNarrativeInputRef.current = inputContext
     try {
       const res = await aiApi.generateNarrative(storyId, inputContext)
       if (res && res.status === 'success' && res.narrative) {
+        if (res.scene) {
+          setScenes((previous) => previous.map((scene) =>
+            String(scene.id) === String(res.scene.id) ? res.scene : scene
+          ))
+        }
         setAiNarrative(res.narrative)
       } else {
-        setAiNarrative(null)
+        const message = res?.error_message || t.ui.aiUnavailable
+        setNarrativeError(message)
+        showToast(t.ui.aiUnavailable, 'error')
       }
-    } catch {
-      // Graceful degradation: failure never breaks narrative gameplay
-      setAiNarrative(null)
+    } catch (error) {
+      setNarrativeError(error?.message || t.ui.aiUnavailable)
+      showToast(t.ui.aiUnavailable, 'error')
     } finally {
       setNarrativeLoading(false)
     }
-  }
+  }, [storyId, showToast, t])
+
+  useEffect(() => {
+    if (!story || !runtime || runtime.turn_number !== 0 || !currentSceneId) return
+    const generatedSceneIds = runtime.narrative_generated_scene_ids || []
+    if (generatedSceneIds.some((id) => String(id) === String(currentSceneId))) return
+
+    const requestKey = `${storyId}:${currentSceneId}`
+    if (openingNarrativeRequestedRef.current.has(requestKey)) return
+    openingNarrativeRequestedRef.current.add(requestKey)
+    triggerNarrativeContinuation({})
+  }, [
+    storyId,
+    story,
+    runtime,
+    currentSceneId,
+    triggerNarrativeContinuation,
+  ])
 
   async function followChoice(choice) {
     if (busy) return
@@ -404,13 +434,13 @@ export default function StoryReaderPage() {
               onClick={loadStory}
               className="rounded-lg bg-[#A33B42] px-5 py-2 text-xs font-semibold text-white hover:bg-[#702B34] transition"
             >
-              Try Again
+              {t.reader.tryAgain}
             </button>
             <Link
               to="/dashboard"
               className="rounded-lg border border-white/10 px-5 py-2 text-xs text-[#858A8D] hover:text-white transition"
             >
-              Return to Archive
+              {t.reader.returnDashboard}
             </Link>
           </div>
         </div>
@@ -433,7 +463,7 @@ export default function StoryReaderPage() {
   })()
 
   return (
-    <div className="relative min-h-screen w-full bg-[#101317] text-[#F1EEE8] font-sans selection:bg-[#A33B42] selection:text-white overflow-x-hidden">
+    <div className="reader-shell relative min-h-screen w-full bg-[#101317] text-[#F1EEE8] font-sans selection:bg-[#A33B42] selection:text-white overflow-x-hidden">
       {/* ─────────────────────────────────────────────────────────────
           1. FULLSCREEN CINEMATIC ENVIRONMENTAL BACKGROUND
       ───────────────────────────────────────────────────────────── */}
@@ -526,15 +556,17 @@ export default function StoryReaderPage() {
       ───────────────────────────────────────────────────────────── */}
       <main className="relative z-10 mx-auto max-w-7xl min-h-screen px-6 pt-24 pb-28 flex flex-col justify-center">
         {isEnding ? (
-          <EndingScreen
-            story={story}
-            currentScene={currentScene}
-            runtime={runtime}
-            scenes={scenes}
-            onOpenTimeline={() => setTimelineModalOpen(true)}
-            onOpenGraph={() => setGraphModalOpen(true)}
-            onOpenMemories={() => setMemoriesModalOpen(true)}
-          />
+          <Suspense fallback={<div className="reader-loading" role="status">{t.reader.loadingStory}</div>}>
+            <EndingScreen
+              story={story}
+              currentScene={currentScene}
+              runtime={runtime}
+              scenes={scenes}
+              onOpenTimeline={() => setTimelineModalOpen(true)}
+              onOpenGraph={() => setGraphModalOpen(true)}
+              onOpenMemories={() => setMemoriesModalOpen(true)}
+            />
+          </Suspense>
         ) : (
           /* ───────────────────────────────────────────────
               ACTIVE SCENE GAMEPLAY VIEW (Screen 6)
@@ -542,7 +574,7 @@ export default function StoryReaderPage() {
           <div className="grid gap-8 lg:grid-cols-12 items-start my-auto">
             {/* Left / Center Narrative Card (Col 1-7) */}
             <div className="lg:col-span-7 flex flex-col gap-6">
-              <div className="rounded-2xl border border-white/10 bg-[#101317]/85 backdrop-blur-xl p-6 sm:p-9 shadow-2xl">
+              <div className="reader-narrative rounded-2xl border border-white/10 bg-[#101317]/85 backdrop-blur-xl p-6 sm:p-9 shadow-2xl">
                 {/* Scene Mood & Location Bar */}
                 <div className="flex items-center justify-between border-b border-white/[0.08] pb-4 mb-6">
                   <div className="flex items-center gap-2">
@@ -579,7 +611,7 @@ export default function StoryReaderPage() {
                 {currentScene?.haiku && (
                   <div className="mt-8 border-l-2 border-[#C4AD88]/60 bg-[#171C21]/60 py-3 px-5 rounded-r-lg">
                     <span className="text-[9px] uppercase font-mono tracking-widest text-[#C4AD88] block mb-1">
-                      Poetic Reflection · 俳句
+                      {t.reader.poeticReflection} · 俳句
                     </span>
                     <p className="font-cinematic italic text-sm text-[#C4AD88] leading-relaxed whitespace-pre-line">
                       {currentScene.haiku}
@@ -594,7 +626,7 @@ export default function StoryReaderPage() {
                       <div className="flex items-center gap-2">
                         <span className="text-[#C4AD88] text-xs">◈</span>
                         <span className="font-mono text-[10px] uppercase tracking-widest text-[#C4AD88]">
-                          Atmospheric Echo · 余韻
+                          {t.reader.atmosphericEcho} · 余韻
                         </span>
                       </div>
                       {aiNarrative.scene_mood && (
@@ -619,9 +651,6 @@ export default function StoryReaderPage() {
                       </div>
                     )}
 
-                    <div className="font-cinematic text-lg sm:text-xl leading-relaxed text-[#D7DCE0] whitespace-pre-line space-y-3">
-                      {aiNarrative.narrative_text}
-                    </div>
                   </div>
                 )}
 
@@ -632,21 +661,37 @@ export default function StoryReaderPage() {
                     <span>{t.ui.unseenContinuation}</span>
                   </div>
                 )}
+                {narrativeError && (
+                  <div
+                    className="mt-6 flex items-center justify-between gap-4 rounded-lg border border-[#A33B42]/40 bg-[#A33B42]/10 py-3 px-4 text-xs text-[#F1EEE8]"
+                    role="alert"
+                  >
+                    <span>{t.ui.aiUnavailable}</span>
+                    <button
+                      type="button"
+                      onClick={() => triggerNarrativeContinuation(lastNarrativeInputRef.current)}
+                      disabled={narrativeLoading}
+                      className="font-semibold text-[#C4AD88] underline underline-offset-2 disabled:opacity-50"
+                    >
+                      {t.reader.tryAgain}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
             {/* Right Choices Panel (Col 8-12) */}
             <div className="lg:col-span-5 flex flex-col gap-4">
-              <div className="rounded-2xl border border-white/10 bg-[#101317]/85 backdrop-blur-xl p-6 sm:p-7 shadow-2xl">
+              <div className="reader-choice-panel rounded-2xl border border-white/10 bg-[#101317]/85 backdrop-blur-xl p-6 sm:p-7 shadow-2xl">
                 <div className="flex items-center justify-between border-b border-white/[0.08] pb-3 mb-5">
                   <div className="flex items-center gap-2">
                     <span className="text-[#C4AD88] font-cinematic text-base">✦</span>
                     <h3 className="font-cinematic text-xl font-semibold tracking-wide text-[#F1EEE8]">
-                      What will you choose?
+                      {t.reader.choosePrompt}
                     </h3>
                   </div>
                   <span className="text-[10px] uppercase font-mono tracking-wider text-[#858A8D]">
-                    {choices.length + (dynamicChoices.length > 0 ? dynamicChoices.length : 0)} options
+                    {choices.length + (dynamicChoices.length > 0 ? dynamicChoices.length : 0)} {t.reader.optionsCount}
                   </span>
                 </div>
 
@@ -676,7 +721,7 @@ export default function StoryReaderPage() {
                   </div>
                 ) : (
                   <div className="py-8 text-center text-xs text-[#858A8D]">
-                    No paths diverge from here. The mist lies still.
+                    {t.reader.noPaths}
                   </div>
                 )}
 
@@ -726,7 +771,7 @@ export default function StoryReaderPage() {
                             <div className="flex items-center gap-2 pl-6 text-[11px] text-[#858A8D] group-hover:text-[#C4AD88]/90 transition">
                               {dChoice.risk_level && (
                                 <span className="capitalize font-mono text-[10px] px-1.5 py-0.5 rounded border border-white/10 bg-black/20 text-[#C4AD88]">
-                                  {dChoice.risk_level} risk
+                                  {dChoice.risk_level} {t.reader.risk}
                                 </span>
                               )}
                               {dChoice.consequence_hint && (
@@ -758,7 +803,7 @@ export default function StoryReaderPage() {
                     </div>
                     <p className="leading-relaxed text-[#D7DCE0]">{clarificationMessage}</p>
                     <p className="text-[11px] text-[#858A8D] italic">
-                      Refine your action below and try again.
+                      {t.reader.refineAction}
                     </p>
                   </div>
                 )}
@@ -787,7 +832,7 @@ export default function StoryReaderPage() {
                 <div className="mt-5 pt-4 border-t border-white/[0.08]">
                   <form onSubmit={handleFreeTextSubmit} className="space-y-2">
                     <label htmlFor="free-action-input" className="block text-xs font-mono uppercase tracking-wider text-[#858A8D]">
-                      Forge Your Own Path
+                      {t.reader.forgeOwnPath}
                     </label>
                     <div className="relative flex items-center">
                       <input
@@ -829,15 +874,15 @@ export default function StoryReaderPage() {
               {/* Compact Atmosphere Preview Tag */}
               <div className="rounded-xl border border-white/5 bg-[#101317]/60 p-4 flex items-center justify-between text-xs text-[#858A8D]">
                 <div className="flex items-center gap-2">
-                  <span className="text-[#C4AD88]">Turn {runtime?.turn_number ?? 1}</span>
+                  <span className="text-[#C4AD88]">{t.reader.turnLabel} {runtime?.turn_number ?? 1}</span>
                   <span>·</span>
-                  <span>{scenes.length} Scenes Encountered</span>
+                  <span>{scenes.length} {t.reader.scenesEncountered}</span>
                 </div>
                 <button
                   onClick={() => setWorldModalOpen(true)}
                   className="text-[#C4AD88] hover:underline text-[11px]"
                 >
-                  View State →
+                  {t.reader.viewState} →
                 </button>
               </div>
             </div>
@@ -848,7 +893,7 @@ export default function StoryReaderPage() {
       {/* ─────────────────────────────────────────────────────────────
           4. BOTTOM NAVIGATION DOCK (STORY TOOLS)
       ───────────────────────────────────────────────────────────── */}
-      <footer className="fixed bottom-0 left-0 right-0 z-40 border-t border-white/[0.08] bg-[#101317]/90 backdrop-blur-md">
+      <footer className="reader-bottom-dock fixed bottom-0 left-0 right-0 z-40 border-t border-white/[0.08] bg-[#101317]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-2.5">
           {/* 5 Bottom Navigation Tool Buttons */}
           <div className="flex items-center gap-2 sm:gap-6 overflow-x-auto w-full justify-center">
@@ -929,54 +974,67 @@ export default function StoryReaderPage() {
       {/* ─────────────────────────────────────────────────────────────
           5. MODAL DRAWERS FOR EACH TOOL
       ───────────────────────────────────────────────────────────── */}
-      <CharacterDossierModal
-        isOpen={characterModalOpen}
-        onClose={() => setCharacterModalOpen(false)}
-        characters={runtime?.characters}
-        relationships={runtime?.relationships}
-        storyId={storyId}
-      />
-
-      <MemoriesModal
-        isOpen={memoriesModalOpen}
-        onClose={() => setMemoriesModalOpen(false)}
-        storyId={storyId}
-        runtimeMemories={runtime?.world_state?.memories}
-      />
-
-      <TimelineModal
-        isOpen={timelineModalOpen}
-        onClose={() => setTimelineModalOpen(false)}
-        scenes={scenes}
-        currentSceneId={currentSceneId}
-        turnNumber={runtime?.turn_number}
-        storyTitle={story?.title}
-      />
-
-      <WorldStateModal
-        isOpen={worldModalOpen}
-        onClose={() => setWorldModalOpen(false)}
-        runtime={runtime}
-        currentScene={currentScene}
-        scenes={scenes}
-        storyTitle={story?.title}
-      />
-
-      <StoryGraphModal
-        isOpen={graphModalOpen}
-        onClose={() => setGraphModalOpen(false)}
-        scenes={scenes}
-        currentSceneId={currentSceneId}
-        storyId={storyId}
-        storyTitle={story?.title}
-      />
-
-      <InGameMenuModal
-        isOpen={menuModalOpen}
-        onClose={() => setMenuModalOpen(false)}
-        story={story}
-        onSave={handleQuickSave}
-      />
+      <Suspense fallback={
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#101317]/80" role="status">
+          <span>{t.reader.loadingStory}</span>
+        </div>
+      }>
+        {characterModalOpen && (
+          <CharacterDossierModal
+            isOpen={characterModalOpen}
+            onClose={() => setCharacterModalOpen(false)}
+            characters={runtime?.characters}
+            relationships={runtime?.relationships}
+            storyId={storyId}
+          />
+        )}
+        {memoriesModalOpen && (
+          <MemoriesModal
+            isOpen={memoriesModalOpen}
+            onClose={() => setMemoriesModalOpen(false)}
+            storyId={storyId}
+            runtimeMemories={runtime?.world_state?.memories}
+          />
+        )}
+        {timelineModalOpen && (
+          <TimelineModal
+            isOpen={timelineModalOpen}
+            onClose={() => setTimelineModalOpen(false)}
+            scenes={scenes}
+            currentSceneId={currentSceneId}
+            turnNumber={runtime?.turn_number}
+            storyTitle={story?.title}
+          />
+        )}
+        {worldModalOpen && (
+          <WorldStateModal
+            isOpen={worldModalOpen}
+            onClose={() => setWorldModalOpen(false)}
+            runtime={runtime}
+            currentScene={currentScene}
+            scenes={scenes}
+            storyTitle={story?.title}
+          />
+        )}
+        {graphModalOpen && (
+          <StoryGraphModal
+            isOpen={graphModalOpen}
+            onClose={() => setGraphModalOpen(false)}
+            scenes={scenes}
+            currentSceneId={currentSceneId}
+            storyId={storyId}
+            storyTitle={story?.title}
+          />
+        )}
+        {menuModalOpen && (
+          <InGameMenuModal
+            isOpen={menuModalOpen}
+            onClose={() => setMenuModalOpen(false)}
+            story={story}
+            onSave={handleQuickSave}
+          />
+        )}
+      </Suspense>
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { storiesApi, scenesApi, choicesApi, stateApi, endingsApi, aiApi, charactersApi } from '../api/client'
 import { useToast } from '../context/ToastContext'
 import { useLanguage } from '../context/LanguageContext'
+import { useModalAccessibility } from '../hooks/useModalAccessibility'
 
 // Curated atmospheric artworks available as visual anchors
 const curatedAtmospheres = [
@@ -129,6 +130,7 @@ export default function CreateStoryPage() {
 
   // Custom Location Modal & Live Generation State
   const [customModalOpen, setCustomModalOpen] = useState(false)
+  const customModalRef = useModalAccessibility(customModalOpen, () => setCustomModalOpen(false))
   const [customSettingCreated, setCustomSettingCreated] = useState(null)
   const [customLocForm, setCustomLocForm] = useState({
     name: '',
@@ -567,6 +569,18 @@ export default function CreateStoryPage() {
         ? `${customSettingCreated.title}. ${customSettingCreated.description}`
         : `${selectedSetting.title}. ${selectedSetting.description}`)
     ).slice(0, 100)
+    const settingDescription = selectedSetting.description || ''
+    const imageDescription = [
+      selectedSetting.title,
+      settingDescription,
+      selectedSetting.atmosphere,
+      selectedSetting.visualDetails,
+    ].filter(Boolean).join('. ')
+    const suspenseLevel = ['Suspenseful', 'Unsettling', 'Eerie'].includes(tone)
+      ? 'high'
+      : ['Quiet', 'Dreamlike'].includes(tone)
+        ? 'low'
+        : 'medium'
 
     try {
       // Determine cover image: use AI-generated URL for custom location if available
@@ -590,6 +604,15 @@ export default function CreateStoryPage() {
         length,
         story_language: storyLanguage,
         cover_image_url: coverImageUrl,
+        generation_brief: {
+          premise: premise.trim() || null,
+          setting_name: locationName,
+          setting_description: settingDescription,
+          atmosphere: selectedSetting.atmosphere || null,
+          visual_details: selectedSetting.visualDetails || null,
+          image_description: imageDescription,
+          suspense_level: suspenseLevel,
+        },
       })
 
       // Generate rich branching narrative graph customized for chosen parameters
@@ -1016,7 +1039,7 @@ export default function CreateStoryPage() {
     : selectedSettingCopy?.description || selectedSetting.description
 
   return (
-    <div className="min-h-screen bg-[#101317] text-[#F1EEE8] font-sans selection:bg-[#A33B42] selection:text-white">
+    <div className="create-story-page min-h-screen bg-[#101317] text-[#F1EEE8] font-sans selection:bg-[#A33B42] selection:text-white">
       {/* ─────────────────────────────────────────────────────────────
           1. HEADER WITH MINIMAL NAVIGATION & PROGRESS INDICATOR
       ───────────────────────────────────────────────────────────── */}
@@ -1638,7 +1661,14 @@ export default function CreateStoryPage() {
       ───────────────────────────────────────────────────────────── */}
       {customModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
-          <div className="relative w-full max-w-2xl rounded-2xl border border-[#C4AD88]/30 bg-[#14191E] p-6 sm:p-8 text-[#F1EEE8] shadow-2xl space-y-6 my-8 animate-fadeIn max-h-[90vh] overflow-y-auto">
+          <div
+            ref={customModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="custom-location-title"
+            tabIndex={-1}
+            className="story-modal-panel relative w-full max-w-2xl rounded-2xl border border-[#C4AD88]/30 bg-[#14191E] p-6 sm:p-8 text-[#F1EEE8] shadow-2xl space-y-6 my-8 animate-fadeIn max-h-[90vh] overflow-y-auto"
+          >
             {/* Modal Header */}
             <div className="flex items-start justify-between border-b border-white/10 pb-4">
               <div>
@@ -1646,7 +1676,7 @@ export default function CreateStoryPage() {
                   <span className="rounded bg-[#1B2228] px-2 py-0.5 border border-[#C4AD88]/30 font-cinematic">創世 · {t.create.genesis}</span>
                   <span>{t.create.worldWeaver}</span>
                 </div>
-                <h3 className="font-cinematic text-2xl font-semibold text-[#F1EEE8] mt-1">
+                <h3 id="custom-location-title" className="font-cinematic text-2xl font-semibold text-[#F1EEE8] mt-1">
                   {t.create.forgeSanctuary}
                 </h3>
                 <p className="text-xs text-[#858A8D] mt-0.5">
@@ -1657,6 +1687,7 @@ export default function CreateStoryPage() {
                 type="button"
                 onClick={() => setCustomModalOpen(false)}
                 className="rounded-lg border border-white/10 p-2 text-[#858A8D] hover:text-white hover:border-white/30 transition"
+                aria-label={t.ui.close}
               >
                 ✕
               </button>

@@ -31,7 +31,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#101317] text-[#F1EEE8] font-sans selection:bg-[#A33B42] selection:text-white flex flex-col lg:grid lg:grid-cols-12">
+    <div className="auth-page min-h-screen w-full bg-[#101317] text-[#F1EEE8] font-sans selection:bg-[#A33B42] selection:text-white flex flex-col lg:grid lg:grid-cols-12">
       {/* ─────────────────────────────────────────────────────────────
           1. LEFT SECTION (CINEMATIC ENVIRONMENTAL ART — DESKTOP)
       ───────────────────────────────────────────────────────────── */}
@@ -98,7 +98,7 @@ export default function LoginPage() {
       {/* ─────────────────────────────────────────────────────────────
           2. RIGHT SECTION (AUTHENTICATION FORM)
       ───────────────────────────────────────────────────────────── */}
-      <div className="relative flex-1 lg:col-span-6 xl:col-span-5 flex flex-col justify-center px-6 py-12 sm:px-12 md:px-16 bg-[#14191E] border-l border-white/[0.08] min-h-screen">
+      <div className="auth-form-panel relative flex-1 lg:col-span-6 xl:col-span-5 flex flex-col justify-center px-6 py-12 sm:px-12 md:px-16 bg-[#14191E] border-l border-white/[0.08] min-h-screen">
         {/* Subtle Mobile Environmental Backdrop */}
         <div
           className="lg:hidden absolute inset-0 bg-cover bg-center bg-no-repeat opacity-15 pointer-events-none"
