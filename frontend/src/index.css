@@ -1,9 +1,12 @@
 @import "tailwindcss";
+@import "./theme/index.css";
+@import "./theme/premium.css";
 
 :root {
-  font-family: Inter, system-ui, sans-serif;
-  color: #eeeae2;
-  background: #111318;
+  color-scheme: dark;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  background: var(--bg-obsidian);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -12,8 +15,18 @@
   box-sizing: border-box;
 }
 
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   min-width: 320px;
+  min-height: 100vh;
+}
+
+#root {
   min-height: 100vh;
 }

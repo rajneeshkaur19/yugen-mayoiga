@@ -1,5 +1,6 @@
 import { useLanguage } from '../../context/LanguageContext'
 import { useMemo, useState } from 'react'
+import { useModalAccessibility } from '../../hooks/useModalAccessibility'
 
 // ─── Filter tab definitions ────────────────────────────────────────────────────
 const FILTERS = [
@@ -182,6 +183,7 @@ function SceneCard({ scene, status, index, isExpanded, onToggle, isLast, t }) {
 // ─── Main component ────────────────────────────────────────────────────────────
 export default function TimelineModal({ isOpen, onClose, scenes = [], currentSceneId, turnNumber = 1, storyTitle = '' }) {
   const { t } = useLanguage()
+  const dialogRef = useModalAccessibility(isOpen, onClose)
   const [activeFilter, setActiveFilter] = useState('all')
   const [expandedId, setExpandedId] = useState(null)
 
@@ -244,7 +246,14 @@ export default function TimelineModal({ isOpen, onClose, scenes = [], currentSce
       />
 
       {/* Panel */}
-      <div className="relative z-10 flex flex-col w-full max-w-2xl max-h-[90vh] rounded-2xl overflow-hidden border border-white/[0.08] bg-[#101317] text-[#F1EEE8] shadow-2xl">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="timeline-modal-title"
+        tabIndex={-1}
+        className="story-modal-panel relative z-10 flex flex-col w-full max-w-2xl max-h-[90vh] rounded-2xl overflow-hidden border border-white/[0.08] bg-[#101317] text-[#F1EEE8] shadow-2xl"
+      >
 
         {/* ── Decorative top bar accent ── */}
         <div className="h-px w-full bg-gradient-to-r from-transparent via-[#C4AD88]/40 to-transparent" />
@@ -283,7 +292,7 @@ export default function TimelineModal({ isOpen, onClose, scenes = [], currentSce
                     </>
                   )}
                 </div>
-                <h2 className="font-cinematic text-2xl font-semibold tracking-wide text-[#F1EEE8]">
+                <h2 id="timeline-modal-title" className="font-cinematic text-2xl font-semibold tracking-wide text-[#F1EEE8]">
                   {t.ui.modal.timelineTitle}
                 </h2>
                 <p className="mt-0.5 text-[11px] text-[#858A8D] font-mono">

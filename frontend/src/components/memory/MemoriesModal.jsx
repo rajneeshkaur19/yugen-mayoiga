@@ -1,6 +1,7 @@
 import { useLanguage } from '../../context/LanguageContext'
 import { useEffect, useMemo, useState } from 'react'
 import { memoriesApi } from '../../api/client'
+import { useModalAccessibility } from '../../hooks/useModalAccessibility'
 
 export default function MemoriesModal({
   isOpen,
@@ -10,6 +11,7 @@ export default function MemoriesModal({
   storyTitle = '',
 }) {
   const { t } = useLanguage()
+  const dialogRef = useModalAccessibility(isOpen, onClose)
   const [memories, setMemories] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -89,7 +91,14 @@ export default function MemoriesModal({
       <div onClick={onClose} className="fixed inset-0 bg-black/85 backdrop-blur-md transition-opacity" />
 
       {/* Main Memory Vault Modal */}
-      <div className="relative z-10 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#14191E] text-[#F1EEE8] shadow-2xl">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="memories-modal-title"
+        tabIndex={-1}
+        className="story-modal-panel relative z-10 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#14191E] text-[#F1EEE8] shadow-2xl"
+      >
         {/* ─────────────────────────────────────────────────────────────
             1. ARCHIVE HEADER
         ───────────────────────────────────────────────────────────── */}
@@ -112,7 +121,7 @@ export default function MemoriesModal({
                     </span>
                   )}
                 </div>
-                <h2 className="font-cinematic text-2xl font-semibold tracking-wide text-[#F1EEE8]">
+                <h2 id="memories-modal-title" className="font-cinematic text-2xl font-semibold tracking-wide text-[#F1EEE8]">
                   {t.ui.modal.memoryTitle}
                 </h2>
               </div>
@@ -122,6 +131,7 @@ export default function MemoriesModal({
               onClick={onClose}
               className="rounded-lg border border-white/10 p-2 text-[#858A8D] hover:border-white/20 hover:text-white transition"
               title={t.ui.dismiss}
+              aria-label={t.ui.close}
             >
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

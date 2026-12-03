@@ -17,9 +17,23 @@ from sqlalchemy.orm import Session
 
 from backend.app.models.world_state import WorldState
 
+STORY_GENERATION_BRIEF_KEY = "_story_generation_brief"
+GENERATED_NARRATIVE_SCENES_KEY = "_generated_narrative_scene_ids"
+NARRATIVE_HISTORY_KEY = "_narrative_history"
+_INTERNAL_WORLD_STATE_KEYS = {
+    STORY_GENERATION_BRIEF_KEY,
+    GENERATED_NARRATIVE_SCENES_KEY,
+    NARRATIVE_HISTORY_KEY,
+}
 
-def get_all_world_vars(db: Session, story_id: int) -> dict[str, Any]:
-    """Return all world state variables for a story as a Python dictionary."""
+
+def get_all_world_vars(
+    db: Session,
+    story_id: int,
+    *,
+    include_internal: bool = False,
+) -> dict[str, Any]:
+    """Return world variables, excluding private narrative metadata by default."""
     records = list(
         db.scalars(
             select(WorldState)
@@ -27,7 +41,11 @@ def get_all_world_vars(db: Session, story_id: int) -> dict[str, Any]:
             .order_by(WorldState.key)
         ).all()
     )
-    return {r.key: r.value for r in records}
+    return {
+        record.key: record.value
+        for record in records
+        if include_internal or record.key not in _INTERNAL_WORLD_STATE_KEYS
+    }
 
 
 def get_world_var(db: Session, story_id: int, key: str, default: Any = None) -> Any:

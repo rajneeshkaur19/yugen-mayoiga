@@ -39,6 +39,9 @@ from backend.app.ai.schemas import (
 )
 from backend.app.ai.translator import TranslationService
 
+CHOICE_PROVIDER_TIMEOUT_SECONDS = 4.0
+CHOICE_TRANSLATION_TIMEOUT_SECONDS = 3.0
+
 
 def _strip_markdown_code_fences(text: str) -> str:
     """Strip leading/trailing markdown code fences (```json ... ```) from provider output."""
@@ -89,7 +92,10 @@ class DynamicChoiceGenerator:
 
     def _resolve_translator(self) -> TranslationService:
         if self._translator is None:
-            self._translator = TranslationService()
+            self._translator = TranslationService(
+                timeout=CHOICE_TRANSLATION_TIMEOUT_SECONDS,
+                max_retries=0,
+            )
         return self._translator
 
     def _resolve_provider(self) -> Optional[BaseLLMProvider]:
@@ -99,6 +105,17 @@ class DynamicChoiceGenerator:
             return get_default_provider()
         except AIConfigurationError:
             return None
+
+    @staticmethod
+    def _bound_default_provider(provider: BaseLLMProvider) -> None:
+        """Bound each configured provider attempt for interactive choice latency."""
+        candidates = getattr(provider, "providers", [provider])
+        for candidate in candidates:
+            timeout = getattr(candidate, "timeout", None)
+            if isinstance(timeout, (int, float)):
+                candidate.timeout = min(timeout, CHOICE_PROVIDER_TIMEOUT_SECONDS)
+            if hasattr(candidate, "max_retries"):
+                candidate.max_retries = 0
 
     def generate_choices(
         self,
@@ -137,6 +154,8 @@ class DynamicChoiceGenerator:
                 generation_status=ChoiceGenerationStatus.UNAVAILABLE,
                 generation_metadata={"error": "No AI provider configured (missing API keys)."},
             )
+        if self._provider is None:
+            self._bound_default_provider(provider)
 
         prompt = build_choice_user_prompt(
             context=context,

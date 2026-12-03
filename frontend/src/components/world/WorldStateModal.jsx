@@ -1,5 +1,6 @@
 import { useLanguage } from '../../context/LanguageContext'
 import { useMemo, useState } from 'react'
+import { useModalAccessibility } from '../../hooks/useModalAccessibility'
 
 const TABS = [
   { id: 'atmosphere', kanji: '気' },
@@ -55,6 +56,7 @@ export default function WorldStateModal({
   storyTitle = '',
 }) {
   const { t } = useLanguage()
+  const dialogRef = useModalAccessibility(isOpen, onClose)
   const [activeTab, setActiveTab] = useState('atmosphere')
   const [expandedLocationId, setExpandedLocationId] = useState(null)
   const [expandedVarKey, setExpandedVarKey] = useState(null)
@@ -93,7 +95,14 @@ export default function WorldStateModal({
       />
 
       {/* Main Modal Panel */}
-      <div className="relative z-10 flex flex-col w-full max-w-3xl max-h-[90vh] rounded-2xl overflow-hidden border border-white/[0.08] bg-[#101317] text-[#F1EEE8] shadow-2xl">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="world-state-modal-title"
+        tabIndex={-1}
+        className="story-modal-panel relative z-10 flex flex-col w-full max-w-3xl max-h-[90vh] rounded-2xl overflow-hidden border border-white/[0.08] bg-[#101317] text-[#F1EEE8] shadow-2xl"
+      >
         {/* Top Gold Horizon Accent */}
         <div className="h-px w-full bg-gradient-to-r from-transparent via-[#C4AD88]/40 to-transparent" />
 
@@ -129,7 +138,7 @@ export default function WorldStateModal({
                     </>
                   )}
                 </div>
-                <h2 className="font-cinematic text-2xl font-semibold tracking-wide text-[#F1EEE8]">
+                <h2 id="world-state-modal-title" className="font-cinematic text-2xl font-semibold tracking-wide text-[#F1EEE8]">
                   {t.ui.modal.worldTitle}
                 </h2>
                 <p className="mt-0.5 text-[11px] text-[#858A8D] font-mono">

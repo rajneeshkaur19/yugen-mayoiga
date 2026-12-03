@@ -1,6 +1,7 @@
 import { useLanguage } from '../../context/LanguageContext'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { choicesApi } from '../../api/client'
+import { useModalAccessibility } from '../../hooks/useModalAccessibility'
 
 // ─── Status classification ──────────────────────────────────────────────────
 function getNodeStatus(scene, currentIndex, sceneIndex) {
@@ -64,6 +65,7 @@ export default function StoryGraphModal({
   storyTitle = '',
 }) {
   const { t } = useLanguage()
+  const dialogRef = useModalAccessibility(isOpen, onClose)
   const [selectedScene, setSelectedScene] = useState(null)
   const [choicesMap, setChoicesMap] = useState({})
   const [loadingChoices, setLoadingChoices] = useState(false)
@@ -296,7 +298,14 @@ export default function StoryGraphModal({
       <div onClick={onClose} className="fixed inset-0 bg-black/85 backdrop-blur-md" />
 
       {/* Main Modal Window */}
-      <div className="relative z-10 flex flex-col w-full max-w-6xl h-[92vh] rounded-2xl overflow-hidden border border-white/[0.08] bg-[#101317] text-[#F1EEE8] shadow-2xl">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="story-graph-modal-title"
+        tabIndex={-1}
+        className="story-modal-panel relative z-10 flex flex-col w-full max-w-6xl h-[92vh] rounded-2xl overflow-hidden border border-white/[0.08] bg-[#101317] text-[#F1EEE8] shadow-2xl"
+      >
         {/* Top Gold Horizon Accent */}
         <div className="h-px w-full bg-gradient-to-r from-transparent via-[#C4AD88]/40 to-transparent" />
 
@@ -327,7 +336,7 @@ export default function StoryGraphModal({
                   </>
                 )}
               </div>
-              <h2 className="font-cinematic text-2xl font-semibold tracking-wide text-[#F1EEE8]">
+              <h2 id="story-graph-modal-title" className="font-cinematic text-2xl font-semibold tracking-wide text-[#F1EEE8]">
                 {t.ui.modal.graph.title}
               </h2>
               <p className="text-[11px] text-[#858A8D] font-mono">

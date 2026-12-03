@@ -41,6 +41,7 @@ from backend.app.ai.context_builder import (
     _build_scene_context,
 )
 from backend.app.ai.schemas import (
+    NarrativeBeatContext,
     PlayerInputContext,
     SceneContext,
     StoryAIContext,
@@ -53,6 +54,15 @@ from backend.app.models.scene import Scene
 from backend.app.models.story import Story
 from backend.app.models.story_state import StoryState
 from backend.app.models.user_choices_log import UserChoicesLog
+from backend.app.schemas.story import StoryCreate, StoryGenerationBrief
+from backend.app.services.story_service import create_story
+from backend.app.services.world_state_engine import (
+    GENERATED_NARRATIVE_SCENES_KEY,
+    NARRATIVE_HISTORY_KEY,
+    STORY_GENERATION_BRIEF_KEY,
+    get_world_var,
+    set_world_var,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -199,6 +209,88 @@ def test_story_metadata(db_session: Session, setup_story: dict) -> None:
     assert ctx.story_season == story.season
     assert ctx.story_length == story.length
     assert ctx.story_status == story.status
+
+
+def test_story_creation_persists_generation_brief_without_schema_columns(
+    db_session: Session,
+    test_user,
+) -> None:
+    brief = StoryGenerationBrief(
+        premise="The final train carries passengers who have forgotten their names.",
+        setting_name="Platform Four",
+        setting_description="A snowbound station with an impossible timetable.",
+        atmosphere="Isolated and uncanny",
+        visual_details="Snow-covered tracks and an amber signal lamp",
+        image_description="An empty station under heavy snow, with an amber lamp glowing through fog.",
+        suspense_level="high",
+    )
+    story = create_story(
+        db_session,
+        test_user.id,
+        StoryCreate(
+            title="The Last Arrival",
+            genre="Mystery",
+            theme="Forgotten passengers",
+            tone="Suspenseful",
+            season="Winter",
+            length="medium",
+            generation_brief=brief,
+        ),
+    )
+
+    persisted = get_world_var(db_session, story.id, STORY_GENERATION_BRIEF_KEY)
+
+    assert persisted == brief.model_dump(exclude_none=True)
+    assert not hasattr(story, "generation_brief")
+
+
+def test_context_builder_loads_persistent_brief_and_generated_scene_ids(
+    db_session: Session,
+    setup_story: dict,
+) -> None:
+    story: Story = setup_story["story"]
+    scene1: Scene = setup_story["scene1"]
+    brief = StoryGenerationBrief(
+        premise="The timetable predicts the player's disappearance.",
+        setting_name="Platform Four",
+        setting_description="A snowbound station with an impossible timetable.",
+        image_description="An amber signal glows through heavy snow.",
+        suspense_level="high",
+    )
+    set_world_var(
+        db_session,
+        story.id,
+        STORY_GENERATION_BRIEF_KEY,
+        brief.model_dump(exclude_none=True),
+    )
+    set_world_var(
+        db_session,
+        story.id,
+        GENERATED_NARRATIVE_SCENES_KEY,
+        [scene1.id],
+    )
+    beat = NarrativeBeatContext(
+        scene_number=1,
+        turn_number=1,
+        location="Platform Four",
+        summary="The train carried a ticket dated for the player's disappearance.",
+    )
+    set_world_var(
+        db_session,
+        story.id,
+        NARRATIVE_HISTORY_KEY,
+        [beat.model_dump()],
+    )
+    _add_story_state(db_session, story.id, scene1.id)
+
+    context = StoryContextBuilder(db_session).build(story.id)
+
+    assert context.story_generation_brief == brief
+    assert context.generated_scene_ids == [scene1.id]
+    assert context.established_narrative == [beat]
+    assert STORY_GENERATION_BRIEF_KEY not in context.runtime.world_state
+    assert GENERATED_NARRATIVE_SCENES_KEY not in context.runtime.world_state
+    assert NARRATIVE_HISTORY_KEY not in context.runtime.world_state
 
 
 # ---------------------------------------------------------------------------

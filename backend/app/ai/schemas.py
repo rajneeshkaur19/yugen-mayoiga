@@ -11,6 +11,9 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.app.schemas.scene import SceneRead
+from backend.app.schemas.story import StoryGenerationBrief
+
 
 # ---------------------------------------------------------------------------
 # Player input
@@ -172,6 +175,15 @@ class StoryRuntimeContext(BaseModel):
     world_state: dict[str, Any] = Field(default_factory=dict)
 
 
+class NarrativeBeatContext(BaseModel):
+    """Persistent short summary of a previously generated narrative passage."""
+
+    scene_number: int = Field(ge=1)
+    turn_number: int = Field(ge=0)
+    location: str
+    summary: str = Field(min_length=1, max_length=1000)
+
+
 # ---------------------------------------------------------------------------
 # Top-level AI context
 # ---------------------------------------------------------------------------
@@ -196,6 +208,9 @@ class StoryAIContext(BaseModel):
     story_length: str
     story_language: str = "English"
     story_status: str
+    story_generation_brief: Optional[StoryGenerationBrief] = None
+    generated_scene_ids: list[int] = Field(default_factory=list)
+    established_narrative: list[NarrativeBeatContext] = Field(default_factory=list)
 
     # Current and previous position
     current_scene: Optional[SceneContext] = None
@@ -265,6 +280,11 @@ class NarrativeGenerationResult(BaseModel):
         default=None,
         description="Optional title or heading for the passage/scene.",
     )
+    scene_location: Optional[str] = Field(
+        default=None,
+        max_length=100,
+        description="Setting-specific location for this passage.",
+    )
     scene_mood: Optional[str] = Field(
         default=None,
         description="Atmospheric mood reflected in the passage (e.g. 'Tense', 'Melancholic').",
@@ -287,6 +307,17 @@ class NarrativeGenerationResult(BaseModel):
         description="Total tokens reported by the provider, if available.",
     )
 
+
+class NarrativePersonalizationReview(BaseModel):
+    """Semantic review of whether an opening honors the player's selected brief."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    adequate: bool
+    missing_dimensions: list[
+        Literal["premise", "genre", "setting", "atmosphere", "image_description", "language"]
+    ] = Field(default_factory=list)
+    feedback: str = Field(default="", max_length=1000)
 
 
 # ---------------------------------------------------------------------------
@@ -686,6 +717,10 @@ class NarrativeResponseEnvelope(BaseModel):
     narrative: Optional[NarrativeGenerationResult] = Field(
         default=None,
         description="Generated narrative passage, if successful.",
+    )
+    scene: Optional[SceneRead] = Field(
+        default=None,
+        description="Persisted scene after the narrative passage was saved.",
     )
     consistency: Optional[ConsistencyReport] = Field(
         default=None,

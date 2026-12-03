@@ -1,6 +1,7 @@
 import { useLanguage } from '../../context/LanguageContext'
 import { useEffect, useMemo, useState } from 'react'
 import { charactersApi, memoriesApi } from '../../api/client'
+import { useModalAccessibility } from '../../hooks/useModalAccessibility'
 
 export default function CharacterDossierModal({
   isOpen,
@@ -10,6 +11,7 @@ export default function CharacterDossierModal({
   storyId = null,
 }) {
   const { t } = useLanguage()
+  const dialogRef = useModalAccessibility(isOpen, onClose)
   const [dbCharacters, setDbCharacters] = useState([])
   const [characterMemories, setCharacterMemories] = useState([])
   const [loadingExtras, setLoadingExtras] = useState(false)
@@ -253,7 +255,14 @@ export default function CharacterDossierModal({
       />
 
       {/* Main Archival Dossier Panel */}
-      <div className="relative z-10 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#14191E] text-[#F1EEE8] shadow-2xl">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="character-dossier-title"
+        tabIndex={-1}
+        className="story-modal-panel relative z-10 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#14191E] text-[#F1EEE8] shadow-2xl"
+      >
         {/* ─────────────────────────────────────────────────────────
             1. DOSSIER TOP BANNER & EMBLEM
         ───────────────────────────────────────────────────────── */}
@@ -271,7 +280,7 @@ export default function CharacterDossierModal({
                   · REF: SOUL-0{selectedIndex + 1}
                 </span>
               </div>
-              <h2 className="font-cinematic text-xl font-semibold tracking-wide text-[#F1EEE8]">
+              <h2 id="character-dossier-title" className="font-cinematic text-xl font-semibold tracking-wide text-[#F1EEE8]">
                 {t.ui.modal.dossierTitle} · 人物調書
               </h2>
             </div>
@@ -281,6 +290,7 @@ export default function CharacterDossierModal({
             onClick={onClose}
             className="rounded-lg border border-white/10 p-2 text-[#858A8D] hover:border-white/20 hover:text-white transition"
             title={t.ui.closeDossier}
+            aria-label={t.ui.closeDossier}
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

@@ -506,7 +506,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <main className="mx-auto min-w-0 w-full max-w-7xl flex-1 space-y-10 overflow-y-auto px-4 py-8 pt-20 sm:px-6 md:pt-10">
+      <main className="dashboard-content mx-auto min-w-0 w-full max-w-7xl flex-1 space-y-10 overflow-y-auto px-4 py-8 pt-20 sm:px-6 md:pt-10">
         {/* Welcome / Sanctuary Hero Header */}
         <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#171C21] p-8 sm:p-12 shadow-2xl">
           {/* Atmospheric Environmental Backdrop with Gradient */}

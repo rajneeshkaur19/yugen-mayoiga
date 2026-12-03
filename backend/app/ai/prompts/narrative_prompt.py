@@ -16,11 +16,33 @@ from backend.app.ai.schemas import StoryAIContext
 # System instruction
 # ---------------------------------------------------------------------------
 
-SYSTEM_INSTRUCTION = """You are the interactive narrator for Yūgen Mayoiga. Write evocative, cohesive prose that strictly honors the story's selected Genre, Tone, Theme/Premise, Season, Language, established character psychology, and player agency. Never hardcode or force a different genre than the one specified. Never invent player actions, force endings, or reference game mechanics. Weave memories and consequences naturally.
+SYSTEM_INSTRUCTION = """You are the interactive narrator for Yūgen Mayoiga. Write evocative, cohesive prose that strictly honors the player's selected genre, premise, setting, atmosphere, suspense level, season, language, established character psychology, and player agency. Build the actual conflict and scene progression from those selections; do not reuse a default plot with renamed characters or locations. Never force a different genre, invent player actions, force endings, or reference game mechanics. Treat ungenerated scene scaffolds as structural placeholders, not story canon. Weave established memories and consequences naturally.
 
 Respond ONLY with a valid JSON object:
-{"narrative_text":"2-4 paragraph prose continuation","scene_title":"brief title or null","scene_mood":"mood tag or null","passage_summary":"1-2 sentence synopsis","dialogue":[{"character_name":"...","dialogue":"..."}]}
+{"narrative_text":"2-4 paragraph prose continuation","scene_title":"brief title or null","scene_location":"short place name in the selected setting or null","scene_mood":"mood tag or null","passage_summary":"1-2 sentence synopsis","dialogue":[{"character_name":"...","dialogue":"..."}]}
 Return ONLY the JSON. No markdown, no extra text."""
+
+_GENRE_DIRECTIONS = {
+    "mystery": "Make the central question and clues drive the scene; reveal information through evidence and inference.",
+    "psychological thriller": "Make uncertainty, perception, trust, and character pressure drive the scene; escalate unease through consequential details.",
+    "dark fantasy": "Make the setting's supernatural rules, folklore, and meaningful costs drive the scene.",
+    "horror": "Build dread through vulnerability, uncertainty, and escalating threat rather than relying on generic shocks.",
+    "romance": "Center emotional intimacy, conflicting needs, and consequential relationship choices.",
+    "adventure": "Center exploration, discovery, obstacles, and forward movement into the unknown.",
+}
+
+_SUSPENSE_PACING = {
+    "low": "Keep pacing unhurried; favor discovery, wonder, and low-stakes curiosity over threat.",
+    "medium": "Use measured escalation with intermittent uncertainty and room for character reflection.",
+    "high": "Tighten pacing through immediate uncertainty, escalating stakes, and shorter moments of relief.",
+}
+
+_LENGTH_SCOPE = {
+    "short": "Keep the central conflict focused and move efficiently toward a meaningful turning point.",
+    "medium": "Develop the central conflict in stages, allowing clues and character choices to accumulate.",
+    "long": "Allow layered motives, secondary revelations, and slower consequences to build across the journey.",
+}
+
 
 # ---------------------------------------------------------------------------
 # Prompt builder function
@@ -31,22 +53,42 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
     """Format a structured StoryAIContext into a rich, comprehensive user prompt."""
     sections: list[str] = []
 
-    # 1. Story Foundation & Theme
     runtime = context.runtime
-    premise_line = ""
-    if runtime.world_state and runtime.world_state.get("story_premise"):
-        premise_line = f"\nPremise / Custom Concept: {runtime.world_state['story_premise']}"
+    brief = context.story_generation_brief
+    genre_direction = _GENRE_DIRECTIONS.get(
+        context.story_genre.strip().lower(),
+        "Honor the selected genre's conventions without substituting a default mystery plot.",
+    )
+    suspense_level = brief.suspense_level if brief else "medium"
+    length_scope = _LENGTH_SCOPE.get(
+        context.story_length,
+        "Scale narrative development to the selected story length.",
+    )
 
     sections.append(
-        "=== STORY FOUNDATION ===\n"
+        "=== PLAYER-SELECTED STORY FOUNDATION ===\n"
         f"Title: {context.story_title}\n"
         f"Genre: {context.story_genre}\n"
-        f"Theme: {context.story_theme}{premise_line}\n"
+        f"Genre-specific narrative direction: {genre_direction}\n"
+        f"Theme: {context.story_theme}\n"
+        f"Premise: {brief.premise if brief and brief.premise else 'No separate premise supplied; derive a fresh conflict from the selected setting and genre.'}\n"
+        f"Primary setting: {brief.setting_name if brief else 'Use the established scene setting.'}\n"
+        f"Setting and environment: {brief.setting_description if brief else 'No additional setting description supplied.'}\n"
+        f"Selected atmosphere: {brief.atmosphere if brief and brief.atmosphere else context.story_tone}\n"
+        f"Suspense level: {suspense_level}\n"
+        f"Suspense pacing direction: {_SUSPENSE_PACING[suspense_level]}\n"
+        f"Image semantic description: {brief.image_description if brief and brief.image_description else 'No semantic image description supplied. Do not infer image meaning from a URL.'}\n"
+        f"Additional visual details: {brief.visual_details if brief and brief.visual_details else 'None supplied.'}\n"
         f"Tone / Mood: {context.story_tone}\n"
         f"Season: {context.story_season}\n"
+        f"Story length target: {context.story_length}\n"
+        f"Story length direction: {length_scope}\n"
         f"Target Language: {context.story_language}\n"
         f"{language_script_directive(context.story_language)}\n"
-        f"Story Status: {context.story_status}"
+        f"Story Status: {context.story_status}\n"
+        "Let the story title inform a recurring motif, while creating a distinctive conflict and progression "
+        "from the premise, setting, and genre together. "
+        "Do not merely mention selected terms; make them causally shape what happens."
     )
 
     # 2. Runtime & World State
@@ -68,30 +110,55 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
         f"Environment Variables: {hidden_vars_str}"
     )
 
-    # 3. Preceding and Current Scene
+    generated_scene_ids = set(context.generated_scene_ids)
+
+    if context.established_narrative:
+        beat_lines = [
+            f"- Turn {beat.turn_number}, Scene {beat.scene_number} ({beat.location}): {beat.summary}"
+            for beat in context.established_narrative[-12:]
+        ]
+        sections.append(
+            "=== PERSISTED NARRATIVE BEATS — CONTINUITY CANON ===\n"
+            "Treat these previously generated events and revelations as established facts. "
+            "Do not contradict, erase, or restart them.\n"
+            + "\n".join(beat_lines)
+        )
+
     if context.previous_scene:
         psc = context.previous_scene
-        prev_snippet = psc.content[:200] + "..." if len(psc.content) > 200 else psc.content
-        sections.append(
-            "=== PRECEDING SCENE THRESHOLD ===\n"
-            f"Previous Location: {psc.location} (Scene #{psc.scene_number})\n"
-            f"Preceding Atmosphere: {psc.mood}\n"
-            f"Preceding Environment Context: {prev_snippet}"
-        )
+        if psc.id in generated_scene_ids:
+            prev_snippet = psc.content[-1200:]
+            sections.append(
+                "=== ESTABLISHED PRECEDING SCENE ===\n"
+                f"Previous Location: {psc.location} (Scene #{psc.scene_number})\n"
+                f"Preceding Atmosphere: {psc.mood}\n"
+                f"Previously established narrative (preserve its consequences):\n{prev_snippet}"
+            )
+        else:
+            sections.append(
+                "=== PRECEDING SCENE STRUCTURE ===\n"
+                f"Scene #{psc.scene_number} was an ungenerated scaffold. Do not treat its sample prose or plot as canon."
+            )
 
     if context.current_scene:
         sc = context.current_scene
         haiku_line = f"\nScene Haiku: {sc.haiku}" if sc.haiku else ""
-        scene_content = sc.content
-        if len(scene_content) > 500:
-            scene_content = scene_content[:500] + "..."
-        sections.append(
-            "=== CURRENT SCENE ===\n"
-            f"Location: {sc.location}\n"
-            f"Mood: {sc.mood}\n"
-            f"Scene Number: {sc.scene_number}{haiku_line}\n"
-            f"Existing Scene Description / Context:\n{scene_content}"
-        )
+        if sc.id in generated_scene_ids:
+            sections.append(
+                "=== CURRENT ESTABLISHED SCENE ===\n"
+                f"Location: {sc.location}\n"
+                f"Mood: {sc.mood}\n"
+                f"Scene Number: {sc.scene_number}{haiku_line}\n"
+                f"Previously generated scene prose (continue, do not restart):\n{sc.content[-1800:]}"
+            )
+        else:
+            sections.append(
+                "=== CURRENT UNGENERATED SCENE SLOT ===\n"
+                f"Scene Number: {sc.scene_number}\n"
+                f"Target setting: {brief.setting_name if brief else sc.location}{haiku_line}\n"
+                "This is an ungenerated structural slot. Ignore its seeded sample location, mood, and prose. "
+                "Write a new scene from the selected story foundation and prior established narrative."
+            )
     else:
         sections.append(
             "=== CURRENT SCENE ===\n"
@@ -190,6 +257,8 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
         f"Tone={context.story_tone}, and Theme={context.story_theme}. Narrate the immediate consequences, "
         "atmospheric sensory shifts, and the responses of any characters present. Maintain psychological "
         "and physical continuity with all context above. "
+        "Adapt the concrete details of a predefined choice to the selected setting when needed, without changing "
+        "the player's intent. Never restart the premise or return to an unrelated default sanctuary plot. "
         f"{language_script_directive(context.story_language)} "
         "Keep JSON keys and character names unchanged. Return ONLY the requested JSON object."
     )

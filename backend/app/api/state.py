@@ -2,6 +2,7 @@
 
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.ai.action_interpreter import ActionInterpreter
@@ -31,6 +32,7 @@ from backend.app.ai.schemas import (
 )
 from backend.app.api.auth import get_current_user, get_db
 from backend.app.models.user import User
+from backend.app.models.scene import Scene
 from backend.app.schemas.state import (
     StoryActionRequest,
     StoryActionResponse,
@@ -45,6 +47,11 @@ from backend.app.services.state_service import (
     get_unified_story_state,
 )
 from backend.app.services.story_service import get_story
+from backend.app.services.world_state_engine import (
+    GENERATED_NARRATIVE_SCENES_KEY,
+    NARRATIVE_HISTORY_KEY,
+    set_world_var,
+)
 
 router = APIRouter(prefix="/stories/{story_id}", tags=["Story State & Action Engine"])
 
@@ -363,6 +370,71 @@ def generate_story_narrative(
                 error_message=f"Narrative generation failed: {exc}",
             )
 
+        if context.current_scene is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot persist a narrative without a current scene.",
+            )
+
+        scene = db.scalar(
+            select(Scene).where(
+                Scene.id == context.current_scene.id,
+                Scene.story_id == story_id,
+            )
+        )
+        if scene is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The current scene no longer exists.",
+            )
+
+        generated_scene_ids = set(context.generated_scene_ids)
+        if scene.id in generated_scene_ids:
+            scene.content = f"{scene.content.rstrip()}\n\n{narrative_result.narrative_text}"
+        else:
+            scene.content = narrative_result.narrative_text
+            if narrative_result.scene_location:
+                scene.location = narrative_result.scene_location
+            elif context.story_generation_brief:
+                scene.location = context.story_generation_brief.setting_name
+
+        if narrative_result.scene_mood:
+            scene.mood = narrative_result.scene_mood
+        generated_scene_ids.add(scene.id)
+        narrative_beats = [
+            beat.model_dump()
+            for beat in context.established_narrative
+        ]
+        narrative_beats.append(
+            {
+                "scene_number": scene.scene_number,
+                "turn_number": context.runtime.turn_number,
+                "location": scene.location,
+                "summary": (
+                    narrative_result.passage_summary
+                    or narrative_result.narrative_text[:400]
+                ),
+            }
+        )
+        try:
+            set_world_var(
+                db,
+                story_id,
+                GENERATED_NARRATIVE_SCENES_KEY,
+                sorted(generated_scene_ids),
+            )
+            set_world_var(
+                db,
+                story_id,
+                NARRATIVE_HISTORY_KEY,
+                narrative_beats[-24:],
+            )
+            db.commit()
+            db.refresh(scene)
+        except Exception:
+            db.rollback()
+            raise
+
         # Advisory consistency check (deterministic to conserve API quota per requirement 8)
         checker = ConsistencyChecker(skip_ai_check=True)
         consistency_report = None
@@ -374,6 +446,7 @@ def generate_story_narrative(
         return NarrativeResponseEnvelope(
             status="success",
             narrative=narrative_result,
+            scene=scene,
             consistency=consistency_report,
             error_message=None,
         )

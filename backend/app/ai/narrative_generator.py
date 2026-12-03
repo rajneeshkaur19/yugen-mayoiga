@@ -36,6 +36,7 @@ from backend.app.ai.prompts.narrative_prompt import (
 )
 from backend.app.ai.providers import BaseLLMProvider, OllamaProvider, get_default_provider
 from backend.app.ai.schemas import (
+    NarrativePersonalizationReview,
     NarrativeGenerationResult,
     StoryAIContext,
 )
@@ -72,6 +73,68 @@ def _parse_narrative_json_robust(text: str) -> dict:
     raise json.JSONDecodeError("Could not locate valid JSON object in output", clean, 0)
 
 
+def _parse_narrative_result(
+    raw_text: str,
+    tokens: Optional[int],
+    model_name: str,
+) -> NarrativeGenerationResult:
+    """Normalize provider JSON and validate it against the narrative output schema."""
+    if not raw_text or not raw_text.strip():
+        raise AIEmptyResponseError("Provider returned an empty narrative response.")
+
+    try:
+        data = _parse_narrative_json_robust(raw_text)
+    except json.JSONDecodeError as exc:
+        raise AIResponseValidationError(
+            f"Failed to parse LLM response as JSON: {exc}. Response snippet: {raw_text[:200]!r}",
+            details={"raw_response": raw_text},
+        ) from exc
+
+    if "title" in data and not data.get("scene_title"):
+        data["scene_title"] = data.pop("title")
+    else:
+        data.pop("title", None)
+
+    raw_dialogue = data.get("dialogue", [])
+    clean_dialogue = []
+    if isinstance(raw_dialogue, list):
+        for item in raw_dialogue:
+            if isinstance(item, dict) and "character_name" in item and "dialogue" in item:
+                clean_dialogue.append({
+                    "character_name": str(item["character_name"]).strip(),
+                    "dialogue": str(item["dialogue"]).strip(),
+                })
+            elif isinstance(item, str) and ":" in item:
+                character_name, dialogue = item.split(":", 1)
+                clean_dialogue.append({
+                    "character_name": character_name.strip(),
+                    "dialogue": dialogue.strip(),
+                })
+    data["dialogue"] = clean_dialogue
+    if not data.get("model_name"):
+        data["model_name"] = model_name
+    if data.get("tokens_used") is None and tokens is not None:
+        data["tokens_used"] = tokens
+
+    valid_keys = set(NarrativeGenerationResult.model_fields)
+    unknown_keys = set(data) - valid_keys
+    if unknown_keys:
+        raise AIResponseValidationError(
+            "LLM response contained unexpected fields that could indicate "
+            f"game-state injection: {sorted(unknown_keys)!r}. "
+            f"Response snippet: {raw_text[:200]!r}",
+            details={"unknown_keys": sorted(unknown_keys), "raw_response": raw_text},
+        )
+
+    try:
+        return NarrativeGenerationResult.model_validate(data)
+    except ValidationError as exc:
+        raise AIResponseValidationError(
+            f"Generated narrative failed schema validation: {exc}",
+            details={"errors": exc.errors(), "raw_response": raw_text},
+        ) from exc
+
+
 class NarrativeGenerator:
     """AI Narrative Generator orchestrating prompt construction and LLM generation."""
 
@@ -99,6 +162,126 @@ class NarrativeGenerator:
         if self._translator is None:
             self._translator = TranslationService()
         return self._translator
+
+    @staticmethod
+    def _provider_generate(
+        provider: BaseLLMProvider,
+        prompt: str,
+        system_instruction: str,
+        max_tokens: int,
+    ) -> tuple[str, Optional[int]]:
+        try:
+            return provider.generate(
+                prompt=prompt,
+                system_instruction=system_instruction,
+                max_tokens=max_tokens,
+            )
+        except TypeError:
+            return provider.generate(
+                prompt=prompt,
+                system_instruction=system_instruction,
+            )
+
+    def _review_opening_personalization(
+        self,
+        context: StoryAIContext,
+        narrative: NarrativeGenerationResult,
+        provider: BaseLLMProvider,
+        system_instruction: str,
+        max_tokens: int,
+    ) -> NarrativeGenerationResult:
+        """Semantically review a new story opening and allow one corrective generation."""
+        brief = context.story_generation_brief
+        if brief is None:
+            return narrative
+
+        requirements = ["genre", "setting", "atmosphere", "language"]
+        if brief.premise:
+            requirements.append("premise")
+        if brief.image_description:
+            requirements.append("image_description")
+
+        review_system = (
+            "You are a strict narrative personalization reviewer. Judge causal story content, "
+            "not keyword mentions. Return only JSON with keys adequate, missing_dimensions, feedback."
+        )
+
+        def review(candidate: NarrativeGenerationResult) -> NarrativePersonalizationReview:
+            review_prompt = (
+                "Assess whether this opening actually turns the selected requirements into its "
+                "conflict, events, and atmosphere. A title or place-name mention alone does not count. "
+                "A requirement is satisfied only when it materially shapes what happens. "
+                f"Required dimensions: {json.dumps(requirements)}\n"
+                f"Selected story brief: {brief.model_dump_json(exclude_none=True)}\n"
+                f"Genre: {context.story_genre}\nTone: {context.story_tone}\n"
+                f"Language: {context.story_language}\n"
+                f"Opening: {candidate.narrative_text}\n"
+                "Set adequate=false and list each unmet required dimension. "
+                "Keep feedback concise and actionable."
+            )
+            raw_review, _ = self._provider_generate(
+                provider,
+                review_prompt,
+                review_system,
+                192,
+            )
+            try:
+                parsed_review = _parse_narrative_json_robust(raw_review)
+                result = NarrativePersonalizationReview.model_validate(parsed_review)
+            except (json.JSONDecodeError, ValidationError) as exc:
+                raise AIResponseValidationError(
+                    f"Personalization review returned an invalid response: {exc}",
+                    details={"raw_response": raw_review},
+                ) from exc
+            return result
+
+        first_review = review(narrative)
+        if first_review.adequate and not first_review.missing_dimensions:
+            return narrative
+
+        correction_prompt = (
+            f"{build_narrative_user_prompt(context)}\n\n"
+            "CORRECTION REQUIRED: Your previous opening did not satisfy the semantic "
+            "personalization review. Rewrite it so the unmet requirements shape the events, "
+            "conflict, and atmosphere rather than merely being named.\n"
+            f"Unmet requirements: {', '.join(first_review.missing_dimensions) or 'overall story direction'}\n"
+            f"Reviewer guidance: {first_review.feedback}\n"
+            "Preserve the selected story language and return only the required narrative JSON."
+        )
+        retry_raw, retry_tokens = self._provider_generate(
+            provider,
+            correction_prompt,
+            system_instruction,
+            max_tokens,
+        )
+        corrected = _parse_narrative_result(
+            retry_raw,
+            retry_tokens,
+            provider.model_name,
+        )
+        language_valid, language_error = validate_output_language(
+            corrected.narrative_text,
+            context.story_language,
+        )
+        if not language_valid:
+            raise AIResponseValidationError(
+                "Corrected opening did not respect the selected story language.",
+                details={
+                    "requested_language": context.story_language,
+                    "language_error": language_error,
+                },
+            )
+
+        final_review = review(corrected)
+        if not final_review.adequate or final_review.missing_dimensions:
+            raise AIResponseValidationError(
+                "Corrected opening still did not satisfy the selected story brief.",
+                details={
+                    "missing_dimensions": final_review.missing_dimensions,
+                    "reviewer_feedback": final_review.feedback,
+                },
+            )
+        return corrected
 
     def generate_narrative(
         self,
@@ -148,92 +331,16 @@ class NarrativeGenerator:
         is_local = isinstance(provider, OllamaProvider)
         narrative_max_tokens = 256 if is_local else 320
         with pipeline_timer("Narrative Generation") as timer_info:
-            try:
-                raw_text, tokens = provider.generate(
-                    prompt=user_prompt,
-                    system_instruction=system_inst,
-                    max_tokens=narrative_max_tokens,
-                )
-            except TypeError:
-                raw_text, tokens = provider.generate(
-                    prompt=user_prompt,
-                    system_instruction=system_inst,
-                )
+            raw_text, tokens = self._provider_generate(
+                provider,
+                user_prompt,
+                system_inst,
+                narrative_max_tokens,
+            )
             timer_info["model"] = provider.model_name
             timer_info["tokens"] = tokens
 
-        # 3. Clean and parse JSON
-        if not raw_text or not raw_text.strip():
-            raise AIEmptyResponseError("Provider returned an empty narrative response.")
-
-        try:
-            data = _parse_narrative_json_robust(raw_text)
-        except json.JSONDecodeError as exc:
-            raise AIResponseValidationError(
-                f"Failed to parse LLM response as JSON: {exc}. Response snippet: {raw_text[:200]!r}",
-                details={"raw_response": raw_text},
-            ) from exc
-
-        if not isinstance(data, dict):
-            raise AIResponseValidationError(
-                f"Expected LLM response to be a JSON object, got {type(data).__name__}",
-                details={"raw_response": raw_text},
-            )
-
-        # 4. Normalize fields for model compatibility (e.g. Phi-3 output variations)
-        # Explicit alias: Phi-3 sometimes uses "title" instead of "scene_title"
-        if "title" in data and not data.get("scene_title"):
-            data["scene_title"] = data.pop("title")
-        elif "title" in data:
-            # title was present but scene_title already set → drop the alias only
-            data.pop("title")
-
-        # Sanitize dialogue array
-        raw_dialogue = data.get("dialogue", [])
-        clean_dialogue = []
-        if isinstance(raw_dialogue, list):
-            for d in raw_dialogue:
-                if isinstance(d, dict) and "character_name" in d and "dialogue" in d:
-                    clean_dialogue.append({
-                        "character_name": str(d["character_name"]).strip(),
-                        "dialogue": str(d["dialogue"]).strip(),
-                    })
-                elif isinstance(d, str) and ":" in d:
-                    cname, ctext = d.split(":", 1)
-                    clean_dialogue.append({
-                        "character_name": cname.strip(),
-                        "dialogue": ctext.strip(),
-                    })
-        data["dialogue"] = clean_dialogue
-
-        # Inject telemetry if not present
-        if not data.get("model_name"):
-            data["model_name"] = provider.model_name
-        if data.get("tokens_used") is None and tokens is not None:
-            data["tokens_used"] = tokens
-
-        # Security: reject any fields not in the declared schema.
-        # This enforces the same guarantee as extra='forbid' — LLM-hallucinated
-        # game-state mutations (turn_number, ending_triggered, inventory_add, etc.)
-        # cannot silently flow through.
-        valid_keys = set(NarrativeGenerationResult.model_fields.keys())
-        unknown_keys = set(data.keys()) - valid_keys
-        if unknown_keys:
-            raise AIResponseValidationError(
-                f"LLM response contained unexpected fields that could indicate "
-                f"game-state injection: {sorted(unknown_keys)!r}. "
-                f"Response snippet: {raw_text[:200]!r}",
-                details={"unknown_keys": sorted(unknown_keys), "raw_response": raw_text},
-            )
-
-        # 5. Validate schema & language fidelity
-        try:
-            result = NarrativeGenerationResult.model_validate(data)
-        except ValidationError as exc:
-            raise AIResponseValidationError(
-                f"Generated narrative failed schema validation: {exc}",
-                details={"errors": exc.errors(), "raw_response": raw_text},
-            ) from exc
+        result = _parse_narrative_result(raw_text, tokens, provider.model_name)
 
         is_lang_valid, lang_err = validate_output_language(
             result.narrative_text,
@@ -245,65 +352,63 @@ class NarrativeGenerator:
                 f"{user_prompt}\n\nCORRECTION: Your previous response failed language validation: "
                 f"{lang_err} {language_script_directive(context.story_language)}"
             )
-            try:
-                retry_raw, retry_tokens = provider.generate(
-                    prompt=retry_prompt,
-                    system_instruction=system_inst,
-                    max_tokens=narrative_max_tokens,
-                )
-            except TypeError:
-                retry_raw, retry_tokens = provider.generate(
-                    prompt=retry_prompt,
-                    system_instruction=system_inst,
-                )
+            retry_raw, retry_tokens = self._provider_generate(
+                provider,
+                retry_prompt,
+                system_inst,
+                narrative_max_tokens,
+            )
+            retry_result = None
             if retry_raw and retry_raw.strip():
                 try:
-                    retry_data = _parse_narrative_json_robust(retry_raw)
-                    if "title" in retry_data and not retry_data.get("scene_title"):
-                        retry_data["scene_title"] = retry_data.pop("title")
-                    elif "title" in retry_data:
-                        retry_data.pop("title")
-                    retry_data["dialogue"] = [
-                        {
-                            "character_name": str(d.get("character_name", "")).strip(),
-                            "dialogue": str(d.get("dialogue", "")).strip(),
-                        }
-                        for d in (retry_data.get("dialogue") or [])
-                        if isinstance(d, dict) and "character_name" in d and "dialogue" in d
-                    ]
-                    if not retry_data.get("model_name"):
-                        retry_data["model_name"] = provider.model_name
-                    if retry_data.get("tokens_used") is None and retry_tokens is not None:
-                        retry_data["tokens_used"] = retry_tokens
-                    if not (set(retry_data.keys()) - valid_keys):
-                        retry_result = NarrativeGenerationResult.model_validate(retry_data)
-                        retry_valid, _ = validate_output_language(
-                            retry_result.narrative_text,
-                            context.story_language,
-                        )
-                        if retry_valid:
-                            return retry_result
-                except Exception:
-                    pass
+                    retry_result = _parse_narrative_result(
+                        retry_raw,
+                        retry_tokens,
+                        provider.model_name,
+                    )
+                except (AIEmptyResponseError, AIResponseValidationError):
+                    retry_result = None
 
-            # Controlled fallback: translate the validated narrative into story_language
-            # via Ollama (translategemma:4b). Never silently return English on failure.
-            preserve_terms = [c.name for c in context.characters if c.name]
-            try:
-                return self.translator.translate_narrative_result(
-                    result,
-                    target_language=context.story_language,
-                    preserve_terms=preserve_terms,
+            if retry_result is not None:
+                retry_valid, _ = validate_output_language(
+                    retry_result.narrative_text,
+                    context.story_language,
                 )
-            except AITranslationError as exc:
-                raise AIResponseValidationError(
-                    f"Generated narrative did not match requested language '{context.story_language}' "
-                    f"and translation fallback failed: {exc}",
-                    details={
-                        "requested_language": context.story_language,
-                        "raw_response": raw_text,
-                        "translation_error": str(exc),
-                    },
-                ) from exc
+                if retry_valid:
+                    result = retry_result
+                    is_lang_valid = True
+
+            if not is_lang_valid:
+                # Translate only after the controlled language retry fails.
+                preserve_terms = [c.name for c in context.characters if c.name]
+                try:
+                    result = self.translator.translate_narrative_result(
+                        result,
+                        target_language=context.story_language,
+                        preserve_terms=preserve_terms,
+                    )
+                except AITranslationError as exc:
+                    raise AIResponseValidationError(
+                        f"Generated narrative did not match requested language '{context.story_language}' "
+                        f"and translation fallback failed: {exc}",
+                        details={
+                            "requested_language": context.story_language,
+                            "raw_response": raw_text,
+                            "translation_error": str(exc),
+                        },
+                    ) from exc
+
+        if (
+            context.story_generation_brief is not None
+            and context.runtime.turn_number == 0
+            and not context.generated_scene_ids
+        ):
+            result = self._review_opening_personalization(
+                context,
+                result,
+                provider,
+                system_inst,
+                narrative_max_tokens,
+            )
 
         return result
