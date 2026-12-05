@@ -16,6 +16,7 @@ from backend.app.services.scene_service import (
     update_scene,
 )
 from backend.app.services.story_service import get_story
+from backend.app.services.world_state_engine import STORY_GENERATION_BRIEF_KEY, get_world_var
 
 router = APIRouter(
     prefix="/stories/{story_id}/scenes",
@@ -126,6 +127,9 @@ def generate_image_for_scene(
     if scene.scene_image_url:
         return scene
 
+    brief = get_world_var(db, story.id, STORY_GENERATION_BRIEF_KEY)
+    brief_dict = brief if isinstance(brief, dict) else {}
+
     result = generate_scene_image(
         location=scene.location,
         content=scene.content,
@@ -133,6 +137,12 @@ def generate_image_for_scene(
         season=getattr(story, "season", None),
         tone=getattr(story, "tone", None),
         genre=getattr(story, "genre", None),
+        theme=getattr(story, "theme", None),
+        title=getattr(story, "title", None),
+        setting_name=brief_dict.get("setting_name"),
+        setting_description=brief_dict.get("setting_description"),
+        atmosphere=brief_dict.get("atmosphere"),
+        visual_style=brief_dict.get("visual_style"),
     )
 
     if result.success and result.image_url:

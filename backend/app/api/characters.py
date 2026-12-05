@@ -28,6 +28,7 @@ from backend.app.services.character_service import (
     upsert_traits,
 )
 from backend.app.services.story_service import get_story
+from backend.app.services.world_state_engine import STORY_GENERATION_BRIEF_KEY, get_world_var
 
 def _translate_character_content(data: CharacterCreate, target_language: str) -> CharacterCreate:
     """Translate player-facing text while preserving identity and visual prompts."""
@@ -241,6 +242,9 @@ def generate_portrait_for_character(
     if char.portrait_image_url:
         return char
 
+    brief = get_world_var(db, story.id, STORY_GENERATION_BRIEF_KEY)
+    brief_dict = brief if isinstance(brief, dict) else {}
+
     result = generate_character_portrait(
         name=char.name,
         role=char.role,
@@ -249,6 +253,11 @@ def generate_portrait_for_character(
         background=char.background,
         tone=getattr(story, "tone", None),
         genre=getattr(story, "genre", None),
+        theme=getattr(story, "theme", None),
+        title=getattr(story, "title", None),
+        setting_name=brief_dict.get("setting_name"),
+        atmosphere=brief_dict.get("atmosphere"),
+        visual_style=brief_dict.get("visual_style"),
     )
 
     if result.success and result.image_url:

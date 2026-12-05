@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { useLanguage } from '../context/LanguageContext'
 import { storiesApi } from '../api/client'
+import ArtworkGalleryModal from '../components/story/ArtworkGalleryModal'
 import './dashboard.css'
 
 /**
@@ -277,6 +278,7 @@ export default function DashboardPage() {
   const [sortBy, setSortBy] = useState('newest')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [settingsModalOpen, setSettingsModalOpen] = useState(false)
+  const [galleryStory, setGalleryStory] = useState(null)
   const mobileMenuButtonRef = useRef(null)
   const mobileDrawerRef = useRef(null)
 
@@ -687,7 +689,7 @@ export default function DashboardPage() {
 
           {/* Filter Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-2 text-xs">
-            {['all', 'in-progress', 'completed', 'Mystery', 'Psychological Thriller', 'Dark Fantasy'].map((f) => (
+            {['all', 'in-progress', 'completed', 'Mystery', 'Psychological Thriller', 'Dark Fantasy', 'Sci-Fi', 'Gothic Horror', 'Adventure'].map((f) => (
               <button
                 key={f}
                 onClick={() => setSelectedFilter(f)}
@@ -708,11 +710,25 @@ export default function DashboardPage() {
             ))}
           </div>
 
-          {/* Loading State */}
+          {/* Loading State (Catalog Skeletons) */}
           {loading && (
-            <div className="py-24 text-center">
-              <div className="inline-block h-4 w-4 rounded-full bg-[#A33B42] animate-ping" />
-              <p className="mt-4 font-cinematic text-xl text-[#858A8D]">{t.dashboard.loading}</p>
+            <div className="space-y-6" data-testid="catalog-loading">
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {[1, 2, 3].map((idx) => (
+                  <div
+                    key={idx}
+                    className="overflow-hidden rounded-2xl border border-white/[0.06] bg-[#171C21]/70"
+                  >
+                    <div className="aspect-video w-full animate-pulse bg-white/[0.05]" />
+                    <div className="space-y-3 p-6">
+                      <div className="h-3 w-24 animate-pulse rounded bg-white/[0.06]" />
+                      <div className="h-6 w-3/4 animate-pulse rounded bg-white/[0.08]" />
+                      <div className="h-3 w-full animate-pulse rounded bg-white/[0.05]" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-center font-cinematic text-base text-[#858A8D]">{t.dashboard.loading}</p>
             </div>
           )}
 
@@ -765,11 +781,12 @@ export default function DashboardPage() {
                   key={story.id}
                   className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.08] bg-[#171C21] transition hover:border-[#C4AD88]/40 hover:shadow-[0_15px_30px_rgba(0,0,0,0.6)]"
                 >
-                  {/* Environmental Image Header */}
-                  <div className="relative h-48 w-full overflow-hidden bg-[#101317]">
+                  {/* Environmental Image Header (Aspect-Preserved 16:9) */}
+                  <div className="relative aspect-video w-full overflow-hidden bg-[#101317]">
                     <img
                       src={getStoryCover(story)}
                       alt={story.title}
+                      loading="lazy"
                       onError={(e) => {
                         e.currentTarget.onerror = null
                         e.currentTarget.src = getStoryDefaultCover(story)
@@ -821,7 +838,7 @@ export default function DashboardPage() {
                     </div>
 
                     {/* Footer Actions */}
-                    <div className="mt-6 pt-4 border-t border-white/[0.08] flex items-center justify-between gap-3">
+                    <div className="mt-6 pt-4 border-t border-white/[0.08] flex items-center justify-between gap-2">
                       <Link
                         to={`/stories/${story.id}`}
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F1EEE8] group-hover:text-[#C4AD88] transition"
@@ -830,16 +847,28 @@ export default function DashboardPage() {
                         <span>→</span>
                       </Link>
 
-                      <button
-                        type="button"
-                        onClick={() => setDeletingStory(story)}
-                        className="rounded-lg border border-white/5 p-2 text-xs text-[#858A8D] hover:border-[#A33B42]/50 hover:bg-[#A33B42]/10 hover:text-[#A33B42] transition"
-                        title={t.ui.deleteStory}
-                      >
-                        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setGalleryStory(story)}
+                          aria-label={`View artwork gallery for ${story.title}`}
+                          title="Artwork Gallery"
+                          className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#C4AD88] hover:border-[#C4AD88]/40 hover:bg-[#C4AD88]/10 transition"
+                        >
+                          Gallery
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setDeletingStory(story)}
+                          className="rounded-lg border border-white/5 p-2 text-xs text-[#858A8D] hover:border-[#A33B42]/50 hover:bg-[#A33B42]/10 hover:text-[#A33B42] transition"
+                          title={t.ui.deleteStory}
+                        >
+                          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -943,6 +972,13 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      <ArtworkGalleryModal
+        isOpen={Boolean(galleryStory)}
+        onClose={() => setGalleryStory(null)}
+        storyId={galleryStory?.id}
+        storyTitle={galleryStory?.title}
+      />
     </div>
   )
 }

@@ -17,8 +17,9 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 45000
 async function request(endpoint, options = {}) {
   const token = getToken()
   const { timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS, signal: externalSignal, ...fetchOptions } = options
+  const isFormData = typeof FormData !== 'undefined' && fetchOptions.body instanceof FormData
   const headers = {
-    ...(fetchOptions.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(fetchOptions.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...fetchOptions.headers,
   }
@@ -122,6 +123,19 @@ export const storiesApi = {
   delete: (storyId) => request(`/stories/${storyId}`, {
     method: 'DELETE',
   }),
+  generateCover: (storyId, force = false) =>
+    request(`/stories/${storyId}/generate-cover${force ? '?force=true' : ''}`, {
+      method: 'POST',
+    }),
+  uploadCover: (storyId, file) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return request(`/stories/${storyId}/cover-upload`, {
+      method: 'POST',
+      body: formData,
+    })
+  },
+  getArtworkGallery: (storyId) => request(`/stories/${storyId}/artwork-gallery`),
 }
 
 export const scenesApi = {

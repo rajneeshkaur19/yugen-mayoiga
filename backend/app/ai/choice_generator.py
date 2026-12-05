@@ -172,7 +172,7 @@ class DynamicChoiceGenerator:
                     raw_output, tokens_used = provider.generate(
                         prompt=prompt,
                         system_instruction=CHOICE_SYSTEM_INSTRUCTION,
-                        max_tokens=384,
+                        max_tokens=160,
                     )
                 except TypeError:
                     raw_output, tokens_used = provider.generate(
