@@ -105,6 +105,7 @@ def _build_character_context(
     db: Session,
     story_id: int,
     character: Character,
+    raw_traits: Optional[CharacterTraits] = None,
 ) -> CharacterContext:
     """Build a full CharacterContext from a Character row + live emotion data."""
     emotions_dict = get_character_emotions_dict(db, story_id, character.id)
@@ -117,7 +118,6 @@ def _build_character_context(
         trust=emotions_dict["trust"],
     )
 
-    raw_traits = db.get(CharacterTraits, character.id)
     traits = _build_traits_context(raw_traits) if raw_traits is not None else None
 
     return CharacterContext(
@@ -418,8 +418,17 @@ class StoryContextBuilder:
                 .order_by(Character.id)
             ).all()
         )
+        traits_map: dict[int, CharacterTraits] = {}
+        if raw_characters:
+            char_ids = [c.id for c in raw_characters]
+            traits_rows = list(
+                db.scalars(
+                    select(CharacterTraits).where(CharacterTraits.character_id.in_(char_ids))
+                ).all()
+            )
+            traits_map = {t.character_id: t for t in traits_rows}
         character_contexts: list[CharacterContext] = [
-            _build_character_context(db, story_id, char)
+            _build_character_context(db, story_id, char, raw_traits=traits_map.get(char.id))
             for char in raw_characters
         ]
         # Build a name lookup for relationships and memories

@@ -8,7 +8,9 @@ exception mapping.
 from __future__ import annotations
 
 import os
+import queue
 import re
+import threading
 import time
 from abc import ABC, abstractmethod
 from typing import Any, Optional, Tuple
@@ -33,6 +35,29 @@ def _sanitize_provider_error(text: Any) -> str:
     s = re.sub(r"AIza[0-9A-Za-z-_]{20,}", "[REDACTED_GEMINI_KEY]", s)
     s = re.sub(r"sk-[A-Za-z0-9\-_]{16,}", "[REDACTED_OPENAI_KEY]", s)
     return s
+
+
+def _parse_retry_after(response: Any) -> Optional[float]:
+    """Parse numeric Retry-After header (bounded 1s..600s) when supplied by provider."""
+    headers = getattr(response, "headers", None)
+    if not headers:
+        return None
+    raw = headers.get("retry-after") or headers.get("Retry-After")
+    if raw is None:
+        return None
+    try:
+        val = float(str(raw).strip())
+        return max(1.0, min(600.0, val))
+    except (TypeError, ValueError):
+        return None
+
+
+_TASK_BUDGETS: dict[str, dict[str, Any]] = {
+    "choices": {"timeout": 4.0, "max_retries": 0, "total_deadline": 8.0, "fast": True},
+    "action_interpret": {"timeout": 6.0, "max_retries": 0, "total_deadline": 12.0, "fast": True},
+    "consistency": {"timeout": 6.0, "max_retries": 0, "total_deadline": 10.0, "fast": True},
+    "narrative": {"timeout": 12.0, "max_retries": 1, "total_deadline": 35.0, "fast": False},
+}
 
 # ---------------------------------------------------------------------------
 # Base Provider
@@ -137,11 +162,16 @@ class GeminiProvider(BaseLLMProvider):
                 "parts": [{"text": system_instruction}],
             }
 
+        effective_timeout = (
+            float(kwargs["timeout"])
+            if isinstance(kwargs.get("timeout"), (int, float))
+            else self.timeout
+        )
         last_exception: Optional[Exception] = None
 
         for attempt in range(self.max_retries + 1):
             try:
-                with httpx.Client(timeout=self.timeout) as client:
+                with httpx.Client(timeout=effective_timeout) as client:
                     response = client.post(
                         endpoint,
                         json=payload,
@@ -180,6 +210,7 @@ class GeminiProvider(BaseLLMProvider):
                     raise AIRateLimitError(
                         f"Gemini API rate limit exceeded (HTTP 429): {err_msg}",
                         status_code=429,
+                        retry_after=_parse_retry_after(response),
                     )
 
                 # Retry on 5xx server errors
@@ -290,11 +321,16 @@ class OpenAIProvider(BaseLLMProvider):
             "Content-Type": "application/json",
         }
 
+        effective_timeout = (
+            float(kwargs["timeout"])
+            if isinstance(kwargs.get("timeout"), (int, float))
+            else self.timeout
+        )
         last_exception: Optional[Exception] = None
 
         for attempt in range(self.max_retries + 1):
             try:
-                with httpx.Client(timeout=self.timeout) as client:
+                with httpx.Client(timeout=effective_timeout) as client:
                     response = client.post(endpoint, json=payload, headers=headers)
 
                 status = response.status_code
@@ -328,6 +364,7 @@ class OpenAIProvider(BaseLLMProvider):
                     raise AIRateLimitError(
                         f"OpenAI API rate limit exceeded (HTTP 429): {err_msg}",
                         status_code=429,
+                        retry_after=_parse_retry_after(response),
                     )
 
                 if 500 <= status < 600:
@@ -458,11 +495,16 @@ class OllamaProvider(BaseLLMProvider):
         if system_instruction:
             payload["system"] = system_instruction
 
+        effective_timeout = (
+            float(kwargs["timeout"])
+            if isinstance(kwargs.get("timeout"), (int, float))
+            else self.timeout
+        )
         last_exception: Optional[Exception] = None
 
         for attempt in range(self.max_retries + 1):
             try:
-                with httpx.Client(timeout=self.timeout) as client:
+                with httpx.Client(timeout=effective_timeout) as client:
                     response = client.post(endpoint, json=payload)
 
                 status = response.status_code
@@ -508,34 +550,42 @@ class OllamaProvider(BaseLLMProvider):
 
 
 class ProviderHealthTracker:
-    """Tracks temporary provider outages (429, 503, timeouts) without permanent lockouts."""
+    """Thread-safe tracker for temporary provider outages (429, 503, timeouts, auth)."""
 
     def __init__(self, cooldown_seconds: float = 300.0) -> None:
         self.cooldown_seconds = cooldown_seconds
+        self._lock = threading.Lock()
         # provider_name -> timestamp of when cooldown expires
         self._cooldowns: dict[str, float] = {}
 
     def is_healthy(self, provider_name: str) -> bool:
         """Check if provider is currently in cooldown."""
-        expire_time = self._cooldowns.get(provider_name, 0.0)
+        with self._lock:
+            expire_time = self._cooldowns.get(provider_name, 0.0)
         return time.time() >= expire_time
 
     def mark_unhealthy(self, provider_name: str, duration: Optional[float] = None) -> None:
         """Mark provider unhealthy for a duration (defaulting to cooldown_seconds)."""
         cooldown = duration if duration is not None else self.cooldown_seconds
-        self._cooldowns[provider_name] = time.time() + cooldown
+        with self._lock:
+            self._cooldowns[provider_name] = time.time() + cooldown
 
     def mark_healthy(self, provider_name: str) -> None:
         """Clear unhealthy cooldown status."""
-        self._cooldowns.pop(provider_name, None)
+        with self._lock:
+            self._cooldowns.pop(provider_name, None)
 
     def reset(self) -> None:
         """Reset all tracking."""
-        self._cooldowns.clear()
+        with self._lock:
+            self._cooldowns.clear()
 
 
 # Global tracker instance
 HEALTH_TRACKER = ProviderHealthTracker(cooldown_seconds=300.0)
+
+
+_DEADLINE_SEMAPHORE = threading.BoundedSemaphore(32)
 
 
 class FallbackRouter(BaseLLMProvider):
@@ -550,9 +600,11 @@ class FallbackRouter(BaseLLMProvider):
         self,
         providers: Optional[list[BaseLLMProvider]] = None,
         health_tracker: Optional[ProviderHealthTracker] = None,
+        total_deadline_seconds: Optional[float] = None,
     ) -> None:
         self.providers = providers or []
         self.tracker = health_tracker or HEALTH_TRACKER
+        self.total_deadline_seconds = total_deadline_seconds
         model_name = self.providers[0].model_name if self.providers else "fallback-router"
         super().__init__(model_name=model_name)
 
@@ -572,13 +624,18 @@ class FallbackRouter(BaseLLMProvider):
         max_tokens: Optional[int] = None,
         **kwargs: Any,
     ) -> Tuple[str, Optional[int]]:
-        """Attempt generation through the fallback chain with latency tracking."""
+        """Attempt generation through the fallback chain with latency tracking and hard deadline.
+
+        Note: On deadline expiry, the waiting caller unblocks immediately; an underlying
+        synchronous HTTP socket completes asynchronously up to its per-call timeout.
+        """
         if not self.providers:
             raise AIConfigurationError(
                 "No AI providers configured in fallback chain. Set GEMINI_API_KEY, OPENAI_API_KEY, or OLLAMA_MODEL."
             )
 
         errors: list[str] = []
+        deadline_start = time.perf_counter()
 
         # Try healthy providers first
         healthy_providers = [
@@ -588,22 +645,74 @@ class FallbackRouter(BaseLLMProvider):
         # If all providers are in cooldown, fall back to all configured providers
         candidates = healthy_providers if healthy_providers else self.providers
 
-        for provider in candidates:
+        for idx, provider in enumerate(candidates):
+            remaining: Optional[float] = None
+            if self.total_deadline_seconds is not None:
+                elapsed = time.perf_counter() - deadline_start
+                remaining = self.total_deadline_seconds - elapsed
+                if remaining <= 0:
+                    errors.append(
+                        f"[FallbackRouter] Total deadline ({self.total_deadline_seconds:.1f}s) exceeded before trying {getattr(provider, 'provider_name', type(provider).__name__)}"
+                    )
+                    break
+
             provider_name = getattr(provider, "provider_name", None) or type(provider).__name__
             t_start = time.perf_counter()
-            try:
+            orig_timeout = getattr(provider, "timeout", None)
+            call_kwargs = dict(kwargs)
+            if remaining is not None:
+                per_call_timeout = (
+                    min(float(orig_timeout), max(0.05, remaining))
+                    if isinstance(orig_timeout, (int, float))
+                    else max(0.05, remaining)
+                )
+                call_kwargs["timeout"] = per_call_timeout
+
+            def _invoke() -> Tuple[str, Optional[int]]:
                 try:
-                    result, tokens = provider.generate(
+                    return provider.generate(
                         prompt,
                         system_instruction=system_instruction,
                         max_tokens=max_tokens,
-                        **kwargs,
+                        **call_kwargs,
                     )
                 except TypeError:
-                    result, tokens = provider.generate(
+                    return provider.generate(
                         prompt,
                         system_instruction=system_instruction,
                     )
+
+            try:
+                if remaining is not None:
+                    if not _DEADLINE_SEMAPHORE.acquire(blocking=False):
+                        raise AIProviderError(
+                            "Too many timed-out AI provider requests currently in flight.",
+                            status_code=503,
+                        )
+                    result_q: queue.Queue[tuple[str, Any]] = queue.Queue(maxsize=1)
+
+                    def _worker() -> None:
+                        try:
+                            res = _invoke()
+                            result_q.put(("ok", res))
+                        except BaseException as exc:  # noqa: BLE001
+                            result_q.put(("err", exc))
+                        finally:
+                            _DEADLINE_SEMAPHORE.release()
+
+                    worker = threading.Thread(target=_worker, daemon=True)
+                    worker.start()
+                    try:
+                        status_tag, payload = result_q.get(timeout=max(0.05, remaining))
+                    except queue.Empty as exc:
+                        raise AITimeoutError(
+                            f"{provider_name} exceeded remaining task deadline ({remaining:.2f}s)"
+                        ) from exc
+                    if status_tag == "err":
+                        raise payload
+                    result, tokens = payload
+                else:
+                    result, tokens = _invoke()
 
                 dur = time.perf_counter() - t_start
                 logger.info(f"[TIMING] LLM Provider Success: {dur:.3f}s | provider={provider_name} | model={provider.model_name} | tokens={tokens}")
@@ -615,8 +724,8 @@ class FallbackRouter(BaseLLMProvider):
                 dur = time.perf_counter() - t_start
                 clean_exc = _sanitize_provider_error(exc)
                 logger.warning(f"[TIMING] LLM Provider Recoverable Failure: {dur:.3f}s | provider={provider_name} | error={clean_exc}")
-                # Recoverable error: mark provider unhealthy for cooldown and try next
-                self.tracker.mark_unhealthy(provider_name)
+                retry_after = getattr(exc, "retry_after", None)
+                self.tracker.mark_unhealthy(provider_name, duration=retry_after)
                 sanitized_err = f"[{provider_name}] {exc.__class__.__name__}: {clean_exc}"
                 errors.append(sanitized_err)
                 continue
@@ -624,14 +733,16 @@ class FallbackRouter(BaseLLMProvider):
                 dur = time.perf_counter() - t_start
                 clean_exc = _sanitize_provider_error(exc)
                 logger.warning(f"[TIMING] LLM Provider Error: {dur:.3f}s | provider={provider_name} | error={clean_exc}")
-                # Recoverable if 5xx server error, or connection error, or 429
                 status = getattr(exc, "status_code", None)
+                if status in (401, 402, 403):
+                    self.tracker.mark_unhealthy(provider_name, duration=600.0)
+                    errors.append(f"[{provider_name}] Auth/Billing error ({status}): {clean_exc}")
+                    continue
                 if status == 429 or (status and 500 <= status < 600) or status is None:
                     self.tracker.mark_unhealthy(provider_name)
                     sanitized_err = f"[{provider_name}] Server/Connection error ({status}): {clean_exc}"
                     errors.append(sanitized_err)
                     continue
-                # Non-recoverable client error (e.g. 400 Bad Request) - try next provider in case of schema/model incompatibility
                 sanitized_err = f"[{provider_name}] Client error ({status}): {clean_exc}"
                 errors.append(sanitized_err)
                 continue
@@ -655,42 +766,102 @@ class FallbackRouter(BaseLLMProvider):
 # Provider Factory
 # ---------------------------------------------------------------------------
 
+_OLLAMA_PROBE_LOCK = threading.Lock()
+_OLLAMA_PROBE_CACHE: dict[str, tuple[float, bool]] = {}
+_OLLAMA_PROBE_TTL_SECONDS = 20.0
 
-def build_fallback_chain() -> list[BaseLLMProvider]:
+
+def _is_ollama_reachable(base_url: str) -> bool:
+    """Check if local Ollama is reachable, caching the probe result briefly."""
+    now = time.monotonic()
+    with _OLLAMA_PROBE_LOCK:
+        cached = _OLLAMA_PROBE_CACHE.get(base_url)
+        if cached is not None and (now - cached[0]) < _OLLAMA_PROBE_TTL_SECONDS:
+            return cached[1]
+
+    reachable = False
+    try:
+        with httpx.Client(timeout=0.5) as client:
+            resp = client.get(f"{base_url}/api/tags")
+            reachable = resp.status_code == 200
+    except Exception:
+        reachable = False
+
+    with _OLLAMA_PROBE_LOCK:
+        _OLLAMA_PROBE_CACHE[base_url] = (now, reachable)
+    return reachable
+
+
+def _resolve_task_models(task_type: Optional[str]) -> tuple[Optional[str], Optional[str], Optional[str], Optional[float], Optional[int]]:
+    """Return (gemini_model, openai_model, ollama_model, timeout_override, retries_override)."""
+    budget = _TASK_BUDGETS.get((task_type or "").strip().lower())
+    if not budget:
+        return None, None, None, None, None
+    if budget.get("fast"):
+        g_model = os.getenv("GEMINI_FAST_MODEL") or os.getenv("GEMINI_MODEL") or None
+        o_model = os.getenv("OPENAI_FAST_MODEL") or os.getenv("OPENAI_MODEL") or None
+        l_model = os.getenv("OLLAMA_FAST_MODEL") or os.getenv("OLLAMA_MODEL") or None
+    else:
+        g_model = os.getenv("GEMINI_MODEL") or None
+        o_model = os.getenv("OPENAI_MODEL") or None
+        l_model = os.getenv("OLLAMA_MODEL") or None
+    return g_model, o_model, l_model, budget["timeout"], budget["max_retries"]
+
+
+def build_fallback_chain(task_type: Optional[str] = None) -> list[BaseLLMProvider]:
     """Assemble configured providers in default priority order: Gemini -> OpenAI -> Ollama."""
     providers: list[BaseLLMProvider] = []
+    g_model, o_model, l_model, timeout_ovr, retries_ovr = _resolve_task_models(task_type)
 
     # Priority 1: Gemini
     if os.getenv("GEMINI_API_KEY"):
         try:
-            providers.append(GeminiProvider())
+            providers.append(
+                GeminiProvider(
+                    model_name=g_model,
+                    timeout=timeout_ovr,
+                    max_retries=retries_ovr,
+                )
+            )
         except Exception:
             pass
 
     # Priority 2: OpenAI
     if os.getenv("OPENAI_API_KEY"):
         try:
-            providers.append(OpenAIProvider())
+            providers.append(
+                OpenAIProvider(
+                    model_name=o_model,
+                    timeout=timeout_ovr,
+                    max_retries=retries_ovr,
+                )
+            )
         except Exception:
             pass
 
     # Priority 3: Ollama (if explicitly configured via OLLAMA_MODEL or AI_FALLBACK_PROVIDERS has ollama AND OLLAMA_MODEL is set)
     fallback_cfg = [p.strip().lower() for p in os.getenv("AI_FALLBACK_PROVIDERS", "gemini,openai,ollama").split(",") if p.strip()]
     if "ollama" in fallback_cfg and os.getenv("OLLAMA_MODEL"):
-        try:
-            ollama_base = os.getenv("OLLAMA_API_BASE", OllamaProvider.DEFAULT_BASE_URL).rstrip("/")
-            # Fast ping (0.5s timeout) to see if local server is reachable
-            with httpx.Client(timeout=0.5) as client:
-                resp = client.get(f"{ollama_base}/api/tags")
-                if resp.status_code == 200:
-                    providers.append(OllamaProvider())
-        except Exception:
-            pass
+        ollama_base = os.getenv("OLLAMA_API_BASE", OllamaProvider.DEFAULT_BASE_URL).rstrip("/")
+        if _is_ollama_reachable(ollama_base):
+            try:
+                providers.append(
+                    OllamaProvider(
+                        model_name=l_model,
+                        timeout=timeout_ovr,
+                        max_retries=retries_ovr if retries_ovr is not None else 1,
+                    )
+                )
+            except Exception:
+                pass
 
     return providers
 
 
-def get_default_provider(provider_type: Optional[str] = None) -> BaseLLMProvider:
+def get_default_provider(
+    provider_type: Optional[str] = None,
+    task_type: Optional[str] = None,
+) -> BaseLLMProvider:
     """Resolve and instantiate the configured LLM provider or FallbackRouter.
 
     Resolution:
@@ -699,20 +870,27 @@ def get_default_provider(provider_type: Optional[str] = None) -> BaseLLMProvider
     3. Multi-provider fallback router (default behavior)
     """
     selected = (provider_type or os.getenv("AI_PROVIDER") or "").strip().lower()
+    g_model, o_model, l_model, timeout_ovr, retries_ovr = _resolve_task_models(task_type)
+    budget = _TASK_BUDGETS.get((task_type or "").strip().lower())
+    total_deadline = budget["total_deadline"] if budget else None
 
     if selected == "gemini" and not os.getenv("AI_FALLBACK_PROVIDERS"):
-        return GeminiProvider()
+        return GeminiProvider(model_name=g_model, timeout=timeout_ovr, max_retries=retries_ovr)
     if selected == "openai" and not os.getenv("AI_FALLBACK_PROVIDERS"):
-        return OpenAIProvider()
+        return OpenAIProvider(model_name=o_model, timeout=timeout_ovr, max_retries=retries_ovr)
     if selected == "ollama" and not os.getenv("AI_FALLBACK_PROVIDERS"):
-        return OllamaProvider()
+        return OllamaProvider(
+            model_name=l_model,
+            timeout=timeout_ovr,
+            max_retries=retries_ovr if retries_ovr is not None else 1,
+        )
 
-    chain = build_fallback_chain()
+    chain = build_fallback_chain(task_type=task_type)
     if chain:
         # If user explicitly pinned single AI_PROVIDER, sort that to the front
         if selected in ("gemini", "openai", "ollama"):
             chain.sort(key=lambda p: 0 if selected in type(p).__name__.lower() else 1)
-        return FallbackRouter(providers=chain)
+        return FallbackRouter(providers=chain, total_deadline_seconds=total_deadline)
 
     raise AIConfigurationError(
         "No AI provider configured. Please set GEMINI_API_KEY or OPENAI_API_KEY in the environment."

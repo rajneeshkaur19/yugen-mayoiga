@@ -46,7 +46,7 @@ vi.mock('../api/client', () => ({
   },
 }))
 
-import { choicesApi, scenesApi, stateApi, storiesApi } from '../api/client'
+import { aiApi, choicesApi, scenesApi, stateApi, storiesApi } from '../api/client'
 
 function renderReader() {
   return render(
@@ -118,6 +118,47 @@ describe('StoryReaderPage', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Unable to open this story.')).toBeInTheDocument()
+    })
+  })
+
+  it('shows recoverable narrative error when generateNarrative returns unavailable', async () => {
+    aiApi.generateNarrative.mockResolvedValueOnce({
+      status: 'unavailable',
+      narrative: null,
+      error_message: 'Provider in cooldown',
+    })
+    storiesApi.get.mockResolvedValue({
+      id: 1,
+      title: 'The Seventh Chime',
+      status: 'active',
+      story_language: 'English',
+    })
+    stateApi.get.mockResolvedValue({
+      current_scene_id: 10,
+      turn_number: 0,
+      yugen_meter: 80,
+      narrative_generated_scene_ids: [],
+    })
+    scenesApi.list.mockResolvedValue([
+      {
+        id: 10,
+        scene_number: 1,
+        location: 'Clocktower',
+        mood: 'Tense',
+        content: 'Initial scaffold.',
+        scene_image_url: '/assets/backgrounds/rain-soaked-shrine.png',
+        is_ending: false,
+      },
+    ])
+    choicesApi.list.mockResolvedValue([])
+
+    renderReader()
+
+    await waitFor(() => {
+      expect(aiApi.generateNarrative).toHaveBeenCalledTimes(1)
+    })
+    await waitFor(() => {
+      expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(1)
     })
   })
 })

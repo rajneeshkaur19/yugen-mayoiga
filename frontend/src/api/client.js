@@ -215,8 +215,9 @@ export const aiApi = {
     }),
   getDynamicChoices: (storyId, options = {}) =>
     request(`/stories/${storyId}/dynamic-choices`, options),
-  generateNarrative: (storyId, data = {}) =>
+  generateNarrative: (storyId, data = {}, options = {}) =>
     request(`/stories/${storyId}/generate-narrative`, {
+      ...options,
       method: 'POST',
       body: JSON.stringify(data),
     }),

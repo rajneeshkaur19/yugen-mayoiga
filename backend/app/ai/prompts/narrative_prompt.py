@@ -10,6 +10,7 @@ import json
 from typing import Optional
 
 from backend.app.ai.language_guard import language_script_directive
+from backend.app.ai.narrative_director import format_adaptive_direction_block
 from backend.app.ai.schemas import StoryAIContext
 
 # ---------------------------------------------------------------------------
@@ -250,15 +251,19 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
     else:
         player_action_str = "The player stands still, taking in the scene and listening closely."
 
+    sections.append(format_adaptive_direction_block(context))
+
     sections.append(
-        "=== IMMEDIATE PLAYER ACTION ===\n"
+        "=== IMMEDIATE PLAYER ACTION (MANDATORY FIDELITY CONTRACT) ===\n"
         f"{player_action_str}\n\n"
-        f"DIRECTIVE: Continue the story from this exact player action while honoring Genre={context.story_genre}, "
-        f"Tone={context.story_tone}, and Theme={context.story_theme}. Narrate the immediate consequences, "
-        "atmospheric sensory shifts, and the responses of any characters present. Maintain psychological "
-        "and physical continuity with all context above. "
-        "Adapt the concrete details of a predefined choice to the selected setting when needed, without changing "
-        "the player's intent. Never restart the premise or return to an unrelated default sanctuary plot. "
+        f"DIRECTIVE: Directly depict the player attempting this exact action and its plausible, "
+        f"world-consistent consequences while honoring Genre={context.story_genre}, "
+        f"Tone={context.story_tone}, and Theme={context.story_theme}. Never ignore, replace, or "
+        "contradict the player's action, and never force guaranteed success when world constraints "
+        "or character distrust resist it. Maintain psychological and physical continuity with all "
+        "context above. Adapt the concrete details of a predefined choice to the selected setting "
+        "when needed, without changing the player's intent. Never restart the premise or return to "
+        "an unrelated default sanctuary plot. "
         f"{language_script_directive(context.story_language)} "
         "Keep JSON keys and character names unchanged. Return ONLY the requested JSON object."
     )

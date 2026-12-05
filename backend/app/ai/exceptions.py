@@ -38,6 +38,16 @@ class AIProviderError(AINarrativeError):
 class AIRateLimitError(AIProviderError):
     """Raised when an AI provider rate limit (HTTP 429) is exceeded."""
 
+    def __init__(
+        self,
+        message: str,
+        status_code: Optional[int] = 429,
+        details: Optional[dict] = None,
+        retry_after: Optional[float] = None,
+    ) -> None:
+        super().__init__(message, status_code=status_code, details=details)
+        self.retry_after = retry_after
+
 
 class AITimeoutError(AIProviderError):
     """Raised when a request to an AI provider times out."""

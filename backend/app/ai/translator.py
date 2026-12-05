@@ -13,9 +13,13 @@ Guarantees:
 
 from __future__ import annotations
 
+from collections import OrderedDict
+import hashlib
 import json
 import os
 import re
+import threading
+import time
 from typing import Any, Optional
 
 import httpx
@@ -24,6 +28,11 @@ from backend.app.ai.exceptions import AITranslationError
 from backend.app.ai.language_guard import validate_output_language
 from backend.app.ai.schemas import DynamicChoice, NarrativeGenerationResult
 from backend.app.core.timing import logger, pipeline_timer
+
+_TRANSLATION_CACHE_LOCK = threading.Lock()
+_TRANSLATION_CACHE: OrderedDict[tuple, tuple[float, str]] = OrderedDict()
+_TRANSLATION_CACHE_MAX = 512
+_TRANSLATION_CACHE_TTL = 3600.0
 
 SUPPORTED_LANGUAGES = frozenset({"English", "Hindi", "Japanese", "French"})
 
@@ -198,6 +207,26 @@ class TranslationService:
                 if t and t not in terms_to_keep:
                     terms_to_keep.append(t)
 
+        text_hash = hashlib.sha256(clean.encode("utf-8")).hexdigest()
+        cache_key = (
+            self.model_name,
+            source_language,
+            lang,
+            text_hash,
+            bool(is_haiku),
+            tuple(sorted(terms_to_keep)),
+        )
+        if validate_script:
+            now = time.monotonic()
+            with _TRANSLATION_CACHE_LOCK:
+                cached_entry = _TRANSLATION_CACHE.get(cache_key)
+                if cached_entry is not None:
+                    ts, cached_val = cached_entry
+                    if (now - ts) < _TRANSLATION_CACHE_TTL:
+                        _TRANSLATION_CACHE.move_to_end(cache_key)
+                        return cached_val
+                    _TRANSLATION_CACHE.pop(cache_key, None)
+
         haiku_note = (
             " This text is a 3-line poetic haiku; preserve the 3-line verse structure."
             if is_haiku
@@ -227,6 +256,11 @@ class TranslationService:
                     f"Translated text failed '{lang}' language validation: {reason}",
                     details={"target_language": lang, "translated_snippet": translated[:120]},
                 )
+            with _TRANSLATION_CACHE_LOCK:
+                _TRANSLATION_CACHE[cache_key] = (time.monotonic(), translated)
+                _TRANSLATION_CACHE.move_to_end(cache_key)
+                while len(_TRANSLATION_CACHE) > _TRANSLATION_CACHE_MAX:
+                    _TRANSLATION_CACHE.popitem(last=False)
 
         return translated
 
@@ -389,19 +423,35 @@ class TranslationService:
             elif key == "passage_summary":
                 translated_summary = single_translated
 
-        # 3. Translate dialogue entries individually (preserve character_name & order)
-        translated_dialogue = []
-        for entry in result.dialogue:
+        # 3. Batch-translate dialogue entries (preserve character_name & order)
+        dialogue_to_translate: dict[str, str] = {}
+        for idx, entry in enumerate(result.dialogue):
             d_ok, _ = validate_output_language(entry.dialogue, lang)
-            d_text = entry.dialogue if d_ok else self.translate_text(
-                entry.dialogue,
+            if not d_ok and entry.dialogue.strip():
+                dialogue_to_translate[f"d_{idx}"] = entry.dialogue
+
+        translated_dialogue_map: dict[str, str] = {}
+        if len(dialogue_to_translate) >= 2:
+            translated_dialogue_map = self.translate_batch(
+                dialogue_to_translate,
+                target_language=lang,
+                preserve_terms=terms,
+            )
+        elif len(dialogue_to_translate) == 1:
+            k, v = next(iter(dialogue_to_translate.items()))
+            translated_dialogue_map[k] = self.translate_text(
+                v,
                 target_language=lang,
                 preserve_terms=terms,
                 validate_script=True,
             )
-            translated_dialogue.append(
-                entry.model_copy(update={"dialogue": d_text})
+
+        translated_dialogue = [
+            entry.model_copy(
+                update={"dialogue": translated_dialogue_map.get(f"d_{idx}", entry.dialogue)}
             )
+            for idx, entry in enumerate(result.dialogue)
+        ]
 
         return result.model_copy(
             update={
