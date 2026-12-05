@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { storiesApi, scenesApi, choicesApi, stateApi, endingsApi, aiApi, charactersApi } from '../api/client'
 import { useToast } from '../context/ToastContext'
