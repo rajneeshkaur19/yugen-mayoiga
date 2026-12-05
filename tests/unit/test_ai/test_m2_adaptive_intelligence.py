@@ -554,3 +554,29 @@ def test_concurrent_dynamic_choices_single_flight_deduplication(monkeypatch: pyt
 
     assert gen_calls["count"] == 1
     assert all(len(r.choices) == 1 and r.choices[0].choice_id == "sf_1" for r in results)
+
+
+def test_shared_provider_timeout_is_not_mutated_under_deadline() -> None:
+    seen_timeouts: list[float] = []
+
+    class SharedProvider(BaseLLMProvider):
+        provider_name = "Shared"
+
+        def __init__(self) -> None:
+            super().__init__(model_name="shared-model", timeout=10.0)
+
+        def generate(self, prompt: str, **kwargs) -> Tuple[str, Optional[int]]:
+            seen_timeouts.append(kwargs.get("timeout"))
+            return '{"ok": true}', 5
+
+    shared = SharedProvider()
+    router = FallbackRouter(
+        providers=[shared],
+        health_tracker=ProviderHealthTracker(),
+        total_deadline_seconds=0.5,
+    )
+    text, _ = router.generate("Check timeout immutability")
+    assert text == '{"ok": true}'
+    assert shared.timeout == 10.0
+    assert len(seen_timeouts) == 1
+    assert seen_timeouts[0] <= 0.5

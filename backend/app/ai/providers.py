@@ -7,8 +7,8 @@ exception mapping.
 
 from __future__ import annotations
 
-import concurrent.futures
 import os
+import queue
 import re
 import threading
 import time
@@ -162,11 +162,16 @@ class GeminiProvider(BaseLLMProvider):
                 "parts": [{"text": system_instruction}],
             }
 
+        effective_timeout = (
+            float(kwargs["timeout"])
+            if isinstance(kwargs.get("timeout"), (int, float))
+            else self.timeout
+        )
         last_exception: Optional[Exception] = None
 
         for attempt in range(self.max_retries + 1):
             try:
-                with httpx.Client(timeout=self.timeout) as client:
+                with httpx.Client(timeout=effective_timeout) as client:
                     response = client.post(
                         endpoint,
                         json=payload,
@@ -316,11 +321,16 @@ class OpenAIProvider(BaseLLMProvider):
             "Content-Type": "application/json",
         }
 
+        effective_timeout = (
+            float(kwargs["timeout"])
+            if isinstance(kwargs.get("timeout"), (int, float))
+            else self.timeout
+        )
         last_exception: Optional[Exception] = None
 
         for attempt in range(self.max_retries + 1):
             try:
-                with httpx.Client(timeout=self.timeout) as client:
+                with httpx.Client(timeout=effective_timeout) as client:
                     response = client.post(endpoint, json=payload, headers=headers)
 
                 status = response.status_code
@@ -485,11 +495,16 @@ class OllamaProvider(BaseLLMProvider):
         if system_instruction:
             payload["system"] = system_instruction
 
+        effective_timeout = (
+            float(kwargs["timeout"])
+            if isinstance(kwargs.get("timeout"), (int, float))
+            else self.timeout
+        )
         last_exception: Optional[Exception] = None
 
         for attempt in range(self.max_retries + 1):
             try:
-                with httpx.Client(timeout=self.timeout) as client:
+                with httpx.Client(timeout=effective_timeout) as client:
                     response = client.post(endpoint, json=payload)
 
                 status = response.status_code
@@ -570,6 +585,9 @@ class ProviderHealthTracker:
 HEALTH_TRACKER = ProviderHealthTracker(cooldown_seconds=300.0)
 
 
+_DEADLINE_SEMAPHORE = threading.BoundedSemaphore(32)
+
+
 class FallbackRouter(BaseLLMProvider):
     """Centralized multi-provider router that cascades through a priority fallback chain.
 
@@ -606,7 +624,11 @@ class FallbackRouter(BaseLLMProvider):
         max_tokens: Optional[int] = None,
         **kwargs: Any,
     ) -> Tuple[str, Optional[int]]:
-        """Attempt generation through the fallback chain with latency tracking and deadline."""
+        """Attempt generation through the fallback chain with latency tracking and hard deadline.
+
+        Note: On deadline expiry, the waiting caller unblocks immediately; an underlying
+        synchronous HTTP socket completes asynchronously up to its per-call timeout.
+        """
         if not self.providers:
             raise AIConfigurationError(
                 "No AI providers configured in fallback chain. Set GEMINI_API_KEY, OPENAI_API_KEY, or OLLAMA_MODEL."
@@ -637,37 +659,58 @@ class FallbackRouter(BaseLLMProvider):
             provider_name = getattr(provider, "provider_name", None) or type(provider).__name__
             t_start = time.perf_counter()
             orig_timeout = getattr(provider, "timeout", None)
+            call_kwargs = dict(kwargs)
+            if remaining is not None:
+                per_call_timeout = (
+                    min(float(orig_timeout), max(0.05, remaining))
+                    if isinstance(orig_timeout, (int, float))
+                    else max(0.05, remaining)
+                )
+                call_kwargs["timeout"] = per_call_timeout
+
+            def _invoke() -> Tuple[str, Optional[int]]:
+                try:
+                    return provider.generate(
+                        prompt,
+                        system_instruction=system_instruction,
+                        max_tokens=max_tokens,
+                        **call_kwargs,
+                    )
+                except TypeError:
+                    return provider.generate(
+                        prompt,
+                        system_instruction=system_instruction,
+                    )
+
             try:
-                if remaining is not None and isinstance(orig_timeout, (int, float)):
-                    provider.timeout = min(float(orig_timeout), max(0.05, remaining))
-
-                def _invoke() -> Tuple[str, Optional[int]]:
-                    try:
-                        return provider.generate(
-                            prompt,
-                            system_instruction=system_instruction,
-                            max_tokens=max_tokens,
-                            **kwargs,
-                        )
-                    except TypeError:
-                        return provider.generate(
-                            prompt,
-                            system_instruction=system_instruction,
-                        )
-
                 if remaining is not None:
-                    executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
-                    future = executor.submit(_invoke)
+                    if not _DEADLINE_SEMAPHORE.acquire(blocking=False):
+                        raise AIProviderError(
+                            "Too many timed-out AI provider requests currently in flight.",
+                            status_code=503,
+                        )
+                    result_q: queue.Queue[tuple[str, Any]] = queue.Queue(maxsize=1)
+
+                    def _worker() -> None:
+                        try:
+                            res = _invoke()
+                            result_q.put(("ok", res))
+                        except BaseException as exc:  # noqa: BLE001
+                            result_q.put(("err", exc))
+                        finally:
+                            _DEADLINE_SEMAPHORE.release()
+
+                    worker = threading.Thread(target=_worker, daemon=True)
+                    worker.start()
                     try:
-                        result, tokens = future.result(timeout=max(0.05, remaining))
-                    except concurrent.futures.TimeoutError as exc:
-                        future.cancel()
-                        executor.shutdown(wait=False, cancel_futures=True)
+                        status_tag, payload = result_q.get(timeout=max(0.05, remaining))
+                    except queue.Empty as exc:
                         raise AITimeoutError(
                             f"{provider_name} exceeded remaining task deadline ({remaining:.2f}s)"
                         ) from exc
-                    else:
-                        executor.shutdown(wait=False)
+                    if status_tag == "err":
+                        raise payload
+                    result, tokens = payload
                 else:
                     result, tokens = _invoke()
 
@@ -692,7 +735,6 @@ class FallbackRouter(BaseLLMProvider):
                 logger.warning(f"[TIMING] LLM Provider Error: {dur:.3f}s | provider={provider_name} | error={clean_exc}")
                 status = getattr(exc, "status_code", None)
                 if status in (401, 402, 403):
-                    # Auth/billing error: cool down longer so next calls skip straight to fallback
                     self.tracker.mark_unhealthy(provider_name, duration=600.0)
                     errors.append(f"[{provider_name}] Auth/Billing error ({status}): {clean_exc}")
                     continue
@@ -711,9 +753,6 @@ class FallbackRouter(BaseLLMProvider):
                 sanitized_err = f"[{provider_name}] Unexpected failure: {clean_exc}"
                 errors.append(sanitized_err)
                 continue
-            finally:
-                if orig_timeout is not None and hasattr(provider, "timeout"):
-                    provider.timeout = orig_timeout
 
         # All providers failed
         error_summary = " | ".join(errors)
