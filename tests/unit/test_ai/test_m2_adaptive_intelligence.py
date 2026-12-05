@@ -403,3 +403,154 @@ def test_choice_generator_filters_generic_filler_choices() -> None:
     assert res.generation_status == "success"
     assert len(res.choices) == 1
     assert "rusted bolt" in res.choices[0].choice_text.lower()
+
+
+# ---------------------------------------------------------------------------
+# 5. Hard Deadlines, Ollama Timeout Override & Concurrency Tests
+# ---------------------------------------------------------------------------
+
+
+def test_ollama_receives_task_specific_timeout_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AI_FALLBACK_PROVIDERS", raising=False)
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
+    monkeypatch.setenv("OLLAMA_MODEL", "phi3:latest")
+
+    choices_provider = get_default_provider(provider_type="ollama", task_type="choices")
+    narrative_provider = get_default_provider(provider_type="ollama", task_type="narrative")
+
+    assert choices_provider.timeout == 4.0
+    assert choices_provider.max_retries == 0
+    assert narrative_provider.timeout == 12.0
+
+
+def test_fallback_router_hard_deadline_aborts_slow_first_provider() -> None:
+    import time
+
+    class HangingProvider(BaseLLMProvider):
+        def __init__(self, name: str) -> None:
+            super().__init__(model_name="hang", timeout=10.0)
+            self.provider_name = name
+            self.calls = 0
+
+        def generate(self, prompt: str, **kwargs) -> Tuple[str, Optional[int]]:
+            self.calls += 1
+            time.sleep(1.5)
+            return '{"ok": true}', 1
+
+    slow = HangingProvider("SlowFirst")
+    backup = HangingProvider("BackupSecond")
+    tracker = ProviderHealthTracker(cooldown_seconds=60.0)
+    router = FallbackRouter(
+        providers=[slow, backup],
+        health_tracker=tracker,
+        total_deadline_seconds=0.15,
+    )
+
+    t0 = time.perf_counter()
+    with pytest.raises(AIProviderError) as exc:
+        router.generate("Test hard deadline")
+    elapsed = time.perf_counter() - t0
+
+    assert elapsed < 0.6
+    assert slow.calls == 1
+    assert backup.calls == 0
+    assert not tracker.is_healthy("SlowFirst")
+    assert exc.value.status_code == 503
+
+
+@pytest.mark.parametrize(
+    "lang,player_input,faithful_prose,disconnected_prose",
+    [
+        (
+            "English",
+            PlayerInputContext(free_text="I unlock the rusted iron gate with the brass key."),
+            "You insert the brass key into the rusted iron gate and turn it until the latch yields.",
+            "You sit down on a velvet sofa and admire the oil paintings in silence.",
+        ),
+        (
+            "English",
+            PlayerInputContext(choice_text="Confront Sora about the forged clocktower ledger."),
+            "You confront Sora with the forged ledger; her eyes narrow beside the clocktower gears.",
+            "The clocktower bell rings once over the quiet harbor.",  # Only 1 accidental keyword ('clocktower')
+        ),
+        (
+            "French",
+            PlayerInputContext(free_text="J'ouvre la porte en chêne avec la clé en laiton."),
+            "Vous glissez la clé en laiton dans la serrure de la porte en chêne qui cède lentement.",
+            "Le vent souffle doucement sur les toits de la ville endormie.",
+        ),
+        (
+            "Hindi",
+            PlayerInputContext(choice_text="पुराने पीतल के ताले की ध्यानपूर्वक जाँच करें।"),
+            "आप पुराने पीतल के ताले के पास झुककर उसकी खरोंचों की जाँच करते हैं।",
+            "खिड़की के बाहर समुद्र की लहरें शांत चाँदनी में चमक रही हैं।",
+        ),
+        (
+            "Japanese",
+            PlayerInputContext(free_text="古びた木製の扉の鍵をそっと開ける。"),
+            "古びた木製の扉に手をかけ、錆びた鍵を静かに回して中を覗き込む。",
+            "窓の外では港の灯りが穏やかに揺れている。",
+        ),
+    ],
+)
+def test_multilingual_action_fidelity_all_four_languages(
+    lang: str,
+    player_input: PlayerInputContext,
+    faithful_prose: str,
+    disconnected_prose: str,
+) -> None:
+    ctx = _make_context(language=lang, player_input=player_input)
+    ok, err = check_action_fidelity(ctx, faithful_prose)
+    assert ok, f"Expected faithful prose to pass for {lang}, got: {err}"
+
+    bad_ok, bad_err = check_action_fidelity(ctx, disconnected_prose)
+    assert not bad_ok, f"Expected disconnected prose to fail for {lang}"
+    assert bad_err
+
+
+def test_concurrent_dynamic_choices_single_flight_deduplication(monkeypatch: pytest.MonkeyPatch) -> None:
+    import concurrent.futures
+    import time
+    from types import SimpleNamespace
+    from backend.app.api.state import _SCENE_CHOICE_CACHE, _SCENE_CHOICE_CACHE_TS, get_dynamic_choices
+    from backend.app.ai.schemas import ChoiceGenerationStatus, DynamicChoiceSet
+
+    _SCENE_CHOICE_CACHE.clear()
+    _SCENE_CHOICE_CACHE_TS.clear()
+
+    gen_calls = {"count": 0}
+
+    def fake_generate_choices(self, context, existing_choices=None, max_choices=3):
+        gen_calls["count"] += 1
+        time.sleep(0.08)
+        return DynamicChoiceSet(
+            choices=[
+                DynamicChoice(
+                    choice_id="sf_1",
+                    choice_text="Inspect the frosted brass pendulum.",
+                    action_intent="inspect",
+                    scene_id=5,
+                )
+            ],
+            generation_status=ChoiceGenerationStatus.SUCCESS,
+            generation_metadata={"model_name": "mock"},
+        )
+
+    monkeypatch.setattr("backend.app.api.state._require_user_story", lambda *a, **kw: None)
+    monkeypatch.setattr(
+        "backend.app.api.state.get_or_create_story_state",
+        lambda *a, **kw: SimpleNamespace(turn_number=7, current_scene_id=5),
+    )
+    monkeypatch.setattr(
+        "backend.app.api.state.StoryContextBuilder",
+        lambda db: SimpleNamespace(build=lambda **kw: _make_context()),
+    )
+    monkeypatch.setattr("backend.app.api.state.list_choices", lambda *a, **kw: [])
+    monkeypatch.setattr(DynamicChoiceGenerator, "generate_choices", fake_generate_choices)
+
+    user = SimpleNamespace(id=1)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda _: get_dynamic_choices(101, db=None, current_user=user), range(4)))
+
+    assert gen_calls["count"] == 1
+    assert all(len(r.choices) == 1 and r.choices[0].choice_id == "sf_1" for r in results)

@@ -7,6 +7,7 @@ exception mapping.
 
 from __future__ import annotations
 
+import concurrent.futures
 import os
 import re
 import threading
@@ -623,31 +624,52 @@ class FallbackRouter(BaseLLMProvider):
         candidates = healthy_providers if healthy_providers else self.providers
 
         for idx, provider in enumerate(candidates):
-            if (
-                idx > 0
-                and self.total_deadline_seconds is not None
-                and (time.perf_counter() - deadline_start) >= self.total_deadline_seconds
-            ):
-                errors.append(
-                    f"[FallbackRouter] Total deadline ({self.total_deadline_seconds:.1f}s) exceeded before trying {getattr(provider, 'provider_name', type(provider).__name__)}"
-                )
-                break
+            remaining: Optional[float] = None
+            if self.total_deadline_seconds is not None:
+                elapsed = time.perf_counter() - deadline_start
+                remaining = self.total_deadline_seconds - elapsed
+                if remaining <= 0:
+                    errors.append(
+                        f"[FallbackRouter] Total deadline ({self.total_deadline_seconds:.1f}s) exceeded before trying {getattr(provider, 'provider_name', type(provider).__name__)}"
+                    )
+                    break
 
             provider_name = getattr(provider, "provider_name", None) or type(provider).__name__
             t_start = time.perf_counter()
+            orig_timeout = getattr(provider, "timeout", None)
             try:
-                try:
-                    result, tokens = provider.generate(
-                        prompt,
-                        system_instruction=system_instruction,
-                        max_tokens=max_tokens,
-                        **kwargs,
-                    )
-                except TypeError:
-                    result, tokens = provider.generate(
-                        prompt,
-                        system_instruction=system_instruction,
-                    )
+                if remaining is not None and isinstance(orig_timeout, (int, float)):
+                    provider.timeout = min(float(orig_timeout), max(0.05, remaining))
+
+                def _invoke() -> Tuple[str, Optional[int]]:
+                    try:
+                        return provider.generate(
+                            prompt,
+                            system_instruction=system_instruction,
+                            max_tokens=max_tokens,
+                            **kwargs,
+                        )
+                    except TypeError:
+                        return provider.generate(
+                            prompt,
+                            system_instruction=system_instruction,
+                        )
+
+                if remaining is not None:
+                    executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+                    future = executor.submit(_invoke)
+                    try:
+                        result, tokens = future.result(timeout=max(0.05, remaining))
+                    except concurrent.futures.TimeoutError as exc:
+                        future.cancel()
+                        executor.shutdown(wait=False, cancel_futures=True)
+                        raise AITimeoutError(
+                            f"{provider_name} exceeded remaining task deadline ({remaining:.2f}s)"
+                        ) from exc
+                    else:
+                        executor.shutdown(wait=False)
+                else:
+                    result, tokens = _invoke()
 
                 dur = time.perf_counter() - t_start
                 logger.info(f"[TIMING] LLM Provider Success: {dur:.3f}s | provider={provider_name} | model={provider.model_name} | tokens={tokens}")
@@ -689,6 +711,9 @@ class FallbackRouter(BaseLLMProvider):
                 sanitized_err = f"[{provider_name}] Unexpected failure: {clean_exc}"
                 errors.append(sanitized_err)
                 continue
+            finally:
+                if orig_timeout is not None and hasattr(provider, "timeout"):
+                    provider.timeout = orig_timeout
 
         # All providers failed
         error_summary = " | ".join(errors)
@@ -784,6 +809,7 @@ def build_fallback_chain(task_type: Optional[str] = None) -> list[BaseLLMProvide
                 providers.append(
                     OllamaProvider(
                         model_name=l_model,
+                        timeout=timeout_ovr,
                         max_retries=retries_ovr if retries_ovr is not None else 1,
                     )
                 )
@@ -814,7 +840,11 @@ def get_default_provider(
     if selected == "openai" and not os.getenv("AI_FALLBACK_PROVIDERS"):
         return OpenAIProvider(model_name=o_model, timeout=timeout_ovr, max_retries=retries_ovr)
     if selected == "ollama" and not os.getenv("AI_FALLBACK_PROVIDERS"):
-        return OllamaProvider(model_name=l_model, max_retries=retries_ovr if retries_ovr is not None else 1)
+        return OllamaProvider(
+            model_name=l_model,
+            timeout=timeout_ovr,
+            max_retries=retries_ovr if retries_ovr is not None else 1,
+        )
 
     chain = build_fallback_chain(task_type=task_type)
     if chain:

@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+from backend.app.ai.language_guard import validate_output_language
 from backend.app.ai.schemas import StoryAIContext
 
 _STOPWORDS = frozenset({
@@ -25,13 +26,34 @@ _STOPWORDS = frozenset({
     "chez", "sans", "mais", "qui", "que", "est", "sont", "vous", "nous",
 })
 
+_HINDI_STOPWORDS = frozenset({
+    "करना", "करें", "करते", "करके", "लिया", "दिया", "होता", "नहीं",
+    "अपने", "अपनी", "उसने", "उसके", "उसकी", "साथ", "लिए", "कुछ",
+    "यहाँ", "वहाँ", "कहाँ", "धीरे", "ध्यान", "देखें",
+})
+
+_JAPANESE_STOPWORDS = frozenset({
+    "する", "した", "して", "から", "まで", "こと", "もの", "いる",
+    "ある", "なる", "れる", "られる", "ない", "たい", "よう", "それ", "これ",
+})
+
 _WORD_RE = re.compile(r"[a-zA-ZÀ-ÿ]{3,}")
+_DEVANAGARI_WORD_RE = re.compile(r"[\u0900-\u097f]{3,}")
+_JAPANESE_TOKEN_RE = re.compile(r"[\u4e00-\u9fff]+|[\u30a0-\u30ff]{2,}|[\u3040-\u309f]{2,}")
 
 
 def _extract_keywords(text: str) -> set[str]:
-    """Extract normalized content keywords (>=3 chars, excluding stopwords)."""
+    """Extract normalized Latin content keywords (>=3 chars, excluding stopwords)."""
     words = {w.lower() for w in _WORD_RE.findall(text or "")}
     return {w for w in words if w not in _STOPWORDS}
+
+
+def _extract_hindi_tokens(text: str) -> set[str]:
+    return {w for w in _DEVANAGARI_WORD_RE.findall(text or "") if w not in _HINDI_STOPWORDS}
+
+
+def _extract_japanese_tokens(text: str) -> set[str]:
+    return {t for t in _JAPANESE_TOKEN_RE.findall(text or "") if t not in _JAPANESE_STOPWORDS}
 
 
 def build_adaptive_direction(context: StoryAIContext) -> dict[str, Any]:
@@ -130,17 +152,18 @@ def check_action_fidelity(
     context: StoryAIContext,
     narrative_text: str,
 ) -> tuple[bool, Optional[str]]:
-    """Verify that generated prose honors the player's exact action and setting.
-
-    Conservative check: only flags clear action-ignoring disconnects or
-    unrequested generic template leaks.
-    """
+    """Verify that generated prose honors the player's exact action and setting across all 4 languages."""
     if not narrative_text or not narrative_text.strip():
         return False, "Generated narrative is empty."
 
+    lang = (context.story_language or "English").strip()
+    lang_ok, lang_err = validate_output_language(narrative_text, lang)
+    if not lang_ok:
+        return False, lang_err or f"Narrative did not match target language '{lang}'."
+
     prose_lower = narrative_text.lower()
 
-    # 1. Check against unrequested Mayoiga/shrine template leak when story has explicit unrelated setting
+    # 1. Check against unrequested Mayoiga template leak when story has explicit unrelated setting
     brief = context.story_generation_brief
     if brief and brief.setting_name:
         setting_lower = brief.setting_name.lower()
@@ -151,7 +174,6 @@ def check_action_fidelity(
                     f"Narrative leaked generic 'Mayoiga' template instead of honoring setting '{brief.setting_name}'.",
                 )
 
-    # 2. Action-to-narrative keyword fidelity for Latin-script actions
     pi = context.player_input
     if pi is None:
         return True, None
@@ -160,20 +182,54 @@ def check_action_fidelity(
     if not action_raw:
         return True, None
 
-    # Only run Latin keyword overlap when both action and narrative are Latin-script
-    if context.story_language not in ("English", "French"):
+    char_match = any(
+        c.name.strip().lower() in action_raw.lower() and c.name.strip().lower() in prose_lower
+        for c in context.characters
+        if c.name and c.name.strip()
+    )
+
+    # 2. Hindi & Japanese action relevance check
+    if lang == "Hindi":
+        action_hi = _extract_hindi_tokens(action_raw)
+        if action_hi:
+            prose_hi = _extract_hindi_tokens(narrative_text)
+            prose_stems = {w[:3] for w in prose_hi}
+            action_stems = {w[:3] for w in action_hi}
+            if not (action_hi & prose_hi) and not (action_stems & prose_stems) and not char_match:
+                return (
+                    False,
+                    f"Generated Hindi narrative appears disconnected from player action '{action_raw[:80]}'.",
+                )
         return True, None
 
+    if lang == "Japanese":
+        action_ja = _extract_japanese_tokens(action_raw)
+        if action_ja:
+            prose_ja = _extract_japanese_tokens(narrative_text)
+            action_kanji = set(re.findall(r"[\u4e00-\u9fff]", action_raw))
+            prose_kanji = set(re.findall(r"[\u4e00-\u9fff]", narrative_text))
+            has_token = bool(action_ja & prose_ja)
+            has_kanji = len(action_kanji & prose_kanji) >= 1 and len(action_kanji) >= 1
+            if not has_token and not has_kanji and not char_match:
+                return (
+                    False,
+                    f"Generated Japanese narrative appears disconnected from player action '{action_raw[:80]}'.",
+                )
+        return True, None
+
+    # 3. English & French action relevance check (require >= 2 signals for multi-word actions)
     action_kw = _extract_keywords(action_raw)
+    if pi.parsed_action:
+        action_kw |= _extract_keywords(pi.parsed_action)
     if len(action_kw) < 2:
         return True, None
 
     prose_kw = _extract_keywords(narrative_text)
-    # Check exact keyword or 4-char stem prefix overlap (e.g. apologize/apology, locked/lock)
     prose_stems = {w[:4] for w in prose_kw}
-    action_stems = {w[:4] for w in action_kw}
+    matched_count = sum(1 for w in action_kw if w in prose_kw or w[:4] in prose_stems)
 
-    if not (action_kw & prose_kw) and not (action_stems & prose_stems):
+    required_matches = 2 if len(action_kw) >= 3 and not char_match else 1
+    if matched_count < required_matches:
         return (
             False,
             f"Generated narrative appears disconnected from player action '{action_raw[:80]}'.",
