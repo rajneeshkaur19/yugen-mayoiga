@@ -413,6 +413,24 @@ class OpenAIProvider(BaseLLMProvider):
 # ---------------------------------------------------------------------------
 
 
+_OLLAMA_CLIENT_LOCK = threading.Lock()
+_OLLAMA_SHARED_CLIENT: Optional[httpx.Client] = None
+_REAL_HTTPX_CLIENT = httpx.Client
+
+
+def _get_shared_ollama_client() -> Optional[httpx.Client]:
+    """Return a pooled httpx.Client for Ollama unless httpx.Client has been monkeypatched in tests."""
+    if httpx.Client is not _REAL_HTTPX_CLIENT:
+        return None
+    global _OLLAMA_SHARED_CLIENT
+    with _OLLAMA_CLIENT_LOCK:
+        if _OLLAMA_SHARED_CLIENT is None or _OLLAMA_SHARED_CLIENT.is_closed:
+            _OLLAMA_SHARED_CLIENT = _REAL_HTTPX_CLIENT(
+                limits=httpx.Limits(max_keepalive_connections=4, max_connections=8),
+            )
+        return _OLLAMA_SHARED_CLIENT
+
+
 class OllamaProvider(BaseLLMProvider):
     """Provider adapter communicating with a local Ollama server, optimized for Qwen3."""
 
@@ -421,9 +439,9 @@ class OllamaProvider(BaseLLMProvider):
     DEFAULT_BASE_URL = "http://127.0.0.1:11434"
     DEFAULT_TIMEOUT = 60.0
     DEFAULT_NUM_PREDICT = 256
-    DEFAULT_NUM_CTX = 2048
+    DEFAULT_NUM_CTX = 1536
     DEFAULT_KEEP_ALIVE = "30m"
-    DEFAULT_NUM_THREAD = min(8, os.cpu_count() or 4)
+    DEFAULT_NUM_THREAD = min(6, max(1, (os.cpu_count() or 4) // 2))
 
     def __init__(
         self,
@@ -456,12 +474,14 @@ class OllamaProvider(BaseLLMProvider):
     def warmup(self) -> bool:
         """Preload the local model into memory with extended keep_alive to eliminate cold-start latency."""
         endpoint = f"{self.base_url}/api/generate"
+        payload = {"model": self.model_name, "keep_alive": self.keep_alive}
         try:
+            shared = _get_shared_ollama_client()
+            if shared is not None:
+                resp = shared.post(endpoint, json=payload, timeout=10.0)
+                return resp.status_code == 200
             with httpx.Client(timeout=10.0) as client:
-                resp = client.post(
-                    endpoint,
-                    json={"model": self.model_name, "keep_alive": self.keep_alive},
-                )
+                resp = client.post(endpoint, json=payload)
                 return resp.status_code == 200
         except Exception:
             return False
@@ -506,8 +526,12 @@ class OllamaProvider(BaseLLMProvider):
 
         for attempt in range(self.max_retries + 1):
             try:
-                with httpx.Client(timeout=effective_timeout) as client:
-                    response = client.post(endpoint, json=payload)
+                shared = _get_shared_ollama_client()
+                if shared is not None:
+                    response = shared.post(endpoint, json=payload, timeout=effective_timeout)
+                else:
+                    with httpx.Client(timeout=effective_timeout) as client:
+                        response = client.post(endpoint, json=payload)
 
                 status = response.status_code
                 if status == 200:

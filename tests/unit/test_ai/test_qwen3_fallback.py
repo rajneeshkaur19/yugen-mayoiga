@@ -100,3 +100,15 @@ def test_image_generation_never_routes_to_ollama(monkeypatch):
 
     mock_ollama.assert_not_called()
     assert resp.image_status == "fallback"
+
+
+def test_ollama_latency_defaults_and_client_pooling():
+    from backend.app.ai.providers import _get_shared_ollama_client
+
+    assert OllamaProvider.DEFAULT_NUM_CTX == 1536
+    assert OllamaProvider.DEFAULT_NUM_PREDICT == 256
+    assert 1 <= OllamaProvider.DEFAULT_NUM_THREAD <= 6
+    c1 = _get_shared_ollama_client()
+    c2 = _get_shared_ollama_client()
+    assert c1 is not None
+    assert c1 is c2

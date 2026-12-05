@@ -259,7 +259,7 @@ class ActionInterpreter:
 
         try:
             is_local = isinstance(provider, OllamaProvider)
-            interp_max_tokens = 256 if is_local else 96
+            interp_max_tokens = 128 if is_local else 96
             with pipeline_timer("AI Action Interpretation", {"player_text": clean_text[:40]}) as timer_info:
                 try:
                     raw_output, tokens = provider.generate(

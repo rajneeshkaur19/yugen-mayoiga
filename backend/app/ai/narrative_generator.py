@@ -333,7 +333,7 @@ class NarrativeGenerator:
         # 2. Invoke provider with bounded token limit and latency telemetry
         provider = self.provider
         is_local = isinstance(provider, OllamaProvider)
-        narrative_max_tokens = 256 if is_local else 320
+        narrative_max_tokens = 256 if is_local else 280
         with pipeline_timer("Narrative Generation") as timer_info:
             raw_text, tokens = self._provider_generate(
                 provider,
