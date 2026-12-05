@@ -247,13 +247,36 @@ export default function StoryReaderPage() {
     setValidationError(null)
   }, [currentSceneId])
 
+  const narrativeAbortRef = React.useRef(null)
+  const narrativeRequestIdRef = React.useRef(0)
+
+  // Abort any in-flight narrative request on unmount or scene change
+  useEffect(() => {
+    return () => {
+      if (narrativeAbortRef.current) {
+        narrativeAbortRef.current.abort()
+        narrativeAbortRef.current = null
+      }
+    }
+  }, [currentSceneId])
+
   const triggerNarrativeContinuation = useCallback(async (inputContext = {}) => {
+    if (narrativeAbortRef.current) {
+      narrativeAbortRef.current.abort()
+    }
+    const controller = new AbortController()
+    narrativeAbortRef.current = controller
+    const requestId = ++narrativeRequestIdRef.current
+
     setNarrativeLoading(true)
     setAiNarrative(null)
     setNarrativeError('')
     lastNarrativeInputRef.current = inputContext
     try {
-      const res = await aiApi.generateNarrative(storyId, inputContext)
+      const res = await aiApi.generateNarrative(storyId, inputContext, {
+        signal: controller.signal,
+      })
+      if (requestId !== narrativeRequestIdRef.current) return
       if (res && res.status === 'success' && res.narrative) {
         if (res.scene) {
           setScenes((previous) => previous.map((scene) =>
@@ -267,10 +290,13 @@ export default function StoryReaderPage() {
         showToast(t.ui.aiUnavailable, 'error')
       }
     } catch (error) {
+      if (error?.name === 'AbortError' || requestId !== narrativeRequestIdRef.current) return
       setNarrativeError(error?.message || t.ui.aiUnavailable)
       showToast(t.ui.aiUnavailable, 'error')
     } finally {
-      setNarrativeLoading(false)
+      if (requestId === narrativeRequestIdRef.current) {
+        setNarrativeLoading(false)
+      }
     }
   }, [storyId, showToast, t])
 

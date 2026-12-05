@@ -30,6 +30,7 @@ from backend.app.ai.exceptions import (
     AITranslationError,
 )
 from backend.app.ai.language_guard import language_script_directive, validate_output_language
+from backend.app.ai.narrative_director import check_action_fidelity
 from backend.app.ai.prompts.narrative_prompt import (
     SYSTEM_INSTRUCTION,
     build_narrative_user_prompt,
@@ -153,7 +154,10 @@ class NarrativeGenerator:
     def provider(self) -> BaseLLMProvider:
         """Lazily resolve the provider if not injected at initialization."""
         if self._provider is None:
-            self._provider = get_default_provider()
+            try:
+                self._provider = get_default_provider(task_type="narrative")
+            except TypeError:
+                self._provider = get_default_provider()
         return self._provider
 
     @property
@@ -397,6 +401,34 @@ class NarrativeGenerator:
                             "translation_error": str(exc),
                         },
                     ) from exc
+
+        is_opening_brief = (
+            context.story_generation_brief is not None
+            and context.runtime.turn_number == 0
+            and not context.generated_scene_ids
+        )
+        if not is_opening_brief and context.player_input is not None:
+            is_faithful, fidelity_err = check_action_fidelity(context, result.narrative_text)
+            if not is_faithful:
+                fidelity_prompt = (
+                    f"{user_prompt}\n\nCORRECTION REQUIRED: {fidelity_err} "
+                    "Rewrite the continuation so it directly depicts the player's exact action, "
+                    "respects the selected setting, and shows plausible consequences. "
+                    f"{language_script_directive(context.story_language)}"
+                )
+                try:
+                    f_raw, f_tokens = self._provider_generate(
+                        provider,
+                        fidelity_prompt,
+                        system_inst,
+                        narrative_max_tokens,
+                    )
+                    f_result = _parse_narrative_result(f_raw, f_tokens, provider.model_name)
+                    f_lang_ok, _ = validate_output_language(f_result.narrative_text, context.story_language)
+                    if f_lang_ok:
+                        result = f_result
+                except (AIEmptyResponseError, AIResponseValidationError, AINarrativeError):
+                    pass
 
         if (
             context.story_generation_brief is not None

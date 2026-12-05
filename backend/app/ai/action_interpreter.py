@@ -121,7 +121,10 @@ class ActionInterpreter:
         if self._provider is not None:
             return self._provider
         try:
-            return get_default_provider()
+            try:
+                return get_default_provider(task_type="action_interpret")
+            except TypeError:
+                return get_default_provider()
         except AIConfigurationError:
             return None
 

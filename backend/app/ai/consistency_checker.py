@@ -38,6 +38,7 @@ from backend.app.ai.exceptions import (
     AIProviderError,
     AIResponseValidationError,
 )
+from backend.app.ai.narrative_director import check_action_fidelity
 from backend.app.ai.prompts.consistency_prompt import (
     CONSISTENCY_SYSTEM_INSTRUCTION,
     build_consistency_user_prompt,
@@ -249,6 +250,19 @@ def run_deterministic_checks(
         all_issues.extend(char_issues)
         checked.add(IssueCategory.CHARACTER_BEHAVIOR_CONTRADICTION)
 
+    if context.player_input is not None:
+        faithful, reason = check_action_fidelity(context, narrative.narrative_text)
+        if not faithful and reason:
+            all_issues.append(
+                ConsistencyIssue(
+                    issue_type=IssueCategory.SCENE_CONTINUITY,
+                    severity=IssueSeverity.MEDIUM,
+                    description=reason,
+                    evidence="Player action fidelity check detected disconnect between action and prose.",
+                    confidence=75,
+                )
+            )
+
     return all_issues, list(checked)
 
 
@@ -365,7 +379,10 @@ class ConsistencyChecker:
         if self._provider is not None:
             return self._provider
         try:
-            self._provider = get_default_provider()
+            try:
+                self._provider = get_default_provider(task_type="consistency")
+            except TypeError:
+                self._provider = get_default_provider()
             return self._provider
         except AIConfigurationError:
             return None

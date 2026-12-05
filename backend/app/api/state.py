@@ -1,5 +1,7 @@
 """State and story action API endpoints."""
 
+import threading
+import time
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -88,7 +90,7 @@ def submit_story_choice(
     """Execute a story button choice or action through the integrated deterministic pipeline."""
     _require_user_story(story_id, current_user, db)
     try:
-        return process_story_action(
+        res = process_story_action(
             db=db,
             user_id=current_user.id,
             story_id=story_id,
@@ -96,6 +98,8 @@ def submit_story_choice(
             free_text=action_data.free_text,
             active_character_id=action_data.character_id,
         )
+        _invalidate_story_choice_cache(story_id)
+        return res
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -140,8 +144,60 @@ def get_story_yugen_meter(
 
 
 # In-memory scene choice cache to prevent unnecessary duplicate AI calls when scene has not changed
-# Keys supported: (story_id, scene_id) or (story_id, scene_id, turn_number)
+# Keys supported: (story_id, scene_id, turn_number)
 _SCENE_CHOICE_CACHE: dict[tuple, DynamicChoiceSet] = {}
+_SCENE_CHOICE_CACHE_TS: dict[tuple, float] = {}
+_SCENE_CHOICE_CACHE_LOCK = threading.Lock()
+_SCENE_CHOICE_CACHE_TTL = 300.0
+_SCENE_CHOICE_CACHE_MAX = 256
+_INFLIGHT_CHOICE_LOCKS: dict[tuple, threading.Lock] = {}
+_INFLIGHT_GUARD = threading.Lock()
+
+
+def _invalidate_story_choice_cache(story_id: int) -> None:
+    with _SCENE_CHOICE_CACHE_LOCK:
+        for k in [k for k in _SCENE_CHOICE_CACHE if k[0] == story_id]:
+            _SCENE_CHOICE_CACHE.pop(k, None)
+            _SCENE_CHOICE_CACHE_TS.pop(k, None)
+
+
+def _get_cached_choices(key: tuple) -> Optional[DynamicChoiceSet]:
+    now = time.monotonic()
+    with _SCENE_CHOICE_CACHE_LOCK:
+        cached = _SCENE_CHOICE_CACHE.get(key)
+        ts = _SCENE_CHOICE_CACHE_TS.get(key, 0.0)
+        if cached is not None and (now - ts) < _SCENE_CHOICE_CACHE_TTL:
+            return cached
+        if cached is not None:
+            _SCENE_CHOICE_CACHE.pop(key, None)
+            _SCENE_CHOICE_CACHE_TS.pop(key, None)
+        return None
+
+
+def _store_cached_choices(story_id: int, turn_num: int, key: tuple, value: DynamicChoiceSet) -> None:
+    with _SCENE_CHOICE_CACHE_LOCK:
+        _SCENE_CHOICE_CACHE[key] = value
+        _SCENE_CHOICE_CACHE_TS[key] = time.monotonic()
+        stale_keys = [
+            k for k in list(_SCENE_CHOICE_CACHE.keys())
+            if k[0] == story_id and len(k) > 2 and k[2] < turn_num
+        ]
+        for sk in stale_keys:
+            _SCENE_CHOICE_CACHE.pop(sk, None)
+            _SCENE_CHOICE_CACHE_TS.pop(sk, None)
+        while len(_SCENE_CHOICE_CACHE) > _SCENE_CHOICE_CACHE_MAX:
+            oldest = next(iter(_SCENE_CHOICE_CACHE))
+            _SCENE_CHOICE_CACHE.pop(oldest, None)
+            _SCENE_CHOICE_CACHE_TS.pop(oldest, None)
+
+
+def _get_inflight_choice_lock(key: tuple) -> threading.Lock:
+    with _INFLIGHT_GUARD:
+        if key not in _INFLIGHT_CHOICE_LOCKS:
+            if len(_INFLIGHT_CHOICE_LOCKS) > 512:
+                _INFLIGHT_CHOICE_LOCKS.clear()
+            _INFLIGHT_CHOICE_LOCKS[key] = threading.Lock()
+        return _INFLIGHT_CHOICE_LOCKS[key]
 
 
 @router.get("/dynamic-choices", response_model=DynamicChoiceSet)
@@ -159,117 +215,120 @@ def get_dynamic_choices(
         endpoint_timer["scene_id"] = current_scene_id
         endpoint_timer["turn"] = turn_num
 
-        # Check turn-level cache first (reusing choices within same scene and turn)
         turn_cache_key = (story_id, current_scene_id, turn_num)
-        cached = _SCENE_CHOICE_CACHE.get(turn_cache_key)
+        cached = _get_cached_choices(turn_cache_key)
         if cached is not None and cached.generation_status == "success" and cached.choices:
             endpoint_timer["cached"] = True
             endpoint_timer["choices_count"] = len(cached.choices)
             return cached
 
-        # Check if current scene is an ending scene (no choices required)
-        context_builder = StoryContextBuilder(db)
-        context = context_builder.build(story_id=story_id, memory_limit=2, history_limit=2)
+        with _get_inflight_choice_lock(turn_cache_key):
+            # Re-check cache after acquiring single-flight lock
+            cached = _get_cached_choices(turn_cache_key)
+            if cached is not None and cached.generation_status == "success" and cached.choices:
+                endpoint_timer["cached"] = True
+                endpoint_timer["choices_count"] = len(cached.choices)
+                return cached
 
-        if context.current_scene and context.current_scene.is_ending:
-            empty_set = DynamicChoiceSet(
-                choices=[],
-                generation_status="success",
-                generation_metadata={"reason": "Ending scene reached; no emergent paths."},
-            )
-            _SCENE_CHOICE_CACHE[turn_cache_key] = empty_set
-            endpoint_timer["ending_scene"] = True
-            return empty_set
+            # Check if current scene is an ending scene (no choices required)
+            context_builder = StoryContextBuilder(db)
+            context = context_builder.build(story_id=story_id, memory_limit=2, history_limit=2)
 
-        # Fetch existing deterministic choices to prevent duplicate suggestions
-        active_scene_id = context.current_scene.id if context.current_scene else current_scene_id
-        existing_choices = list_choices(db, story_id=story_id, scene_id=active_scene_id)
-        existing_texts = [c.choice_text for c in existing_choices]
-
-        generator = DynamicChoiceGenerator()
-        result = generator.generate_choices(
-            context=context,
-            existing_choices=existing_texts,
-            max_choices=3,
-        )
-        if result.generation_status != ChoiceGenerationStatus.SUCCESS or not result.choices:
-            loc = context.current_scene.location if context.current_scene else "surroundings"
-            lang = (context.story_language or "English").strip()
-            localized_endpoint_fallbacks = {
-                "English": (
-                    f"Examine the {loc} closely for obscured markings or subtle clues.",
-                    "Pause in the stillness and listen for distant echoes in the mist.",
-                ),
-                "Japanese": (
-                    f"{loc}の周囲を注意深く調べ、隠された印や手がかりを探す。",
-                    "静寂の中で立ち止まり、霧の向こうから響く音に耳を澄ます。",
-                ),
-                "Hindi": (
-                    f"{loc} के आसपास छिपे निशानों या सूक्ष्म संकेतों के लिए ध्यानपूर्वक जाँच करें।",
-                    "शांति में रुकें और कोहरे में दूर से आती गूँज को सुनें।",
-                ),
-                "French": (
-                    f"Examiner attentivement {loc} à la recherche d'indices ou de marques dissimulées.",
-                    "S'arrêter dans le silence et écouter les échos lointains dans la brume.",
-                ),
-            }
-            if lang not in localized_endpoint_fallbacks:
-                return DynamicChoiceSet(
+            if context.current_scene and context.current_scene.is_ending:
+                empty_set = DynamicChoiceSet(
                     choices=[],
-                    generation_status=ChoiceGenerationStatus.FAILED,
+                    generation_status="success",
+                    generation_metadata={"reason": "Ending scene reached; no emergent paths."},
+                )
+                _store_cached_choices(story_id, turn_num, turn_cache_key, empty_set)
+                endpoint_timer["ending_scene"] = True
+                return empty_set
+
+            # Fetch existing deterministic choices to prevent duplicate suggestions
+            active_scene_id = context.current_scene.id if context.current_scene else current_scene_id
+            existing_choices = list_choices(db, story_id=story_id, scene_id=active_scene_id)
+            existing_texts = [c.choice_text for c in existing_choices]
+
+            generator = DynamicChoiceGenerator()
+            result = generator.generate_choices(
+                context=context,
+                existing_choices=existing_texts,
+                max_choices=3,
+            )
+            if result.generation_status != ChoiceGenerationStatus.SUCCESS or not result.choices:
+                loc = context.current_scene.location if context.current_scene else "surroundings"
+                lang = (context.story_language or "English").strip()
+                localized_endpoint_fallbacks = {
+                    "English": (
+                        f"Examine the {loc} closely for obscured markings or subtle clues.",
+                        "Pause in the stillness and listen for distant echoes in the mist.",
+                    ),
+                    "Japanese": (
+                        f"{loc}の周囲を注意深く調べ、隠された印や手がかりを探す。",
+                        "静寂の中で立ち止まり、霧の向こうから響く音に耳を澄ます。",
+                    ),
+                    "Hindi": (
+                        f"{loc} के आसपास छिपे निशानों या सूक्ष्म संकेतों के लिए ध्यानपूर्वक जाँच करें।",
+                        "शांति में रुकें और कोहरे में दूर से आती गूँज को सुनें।",
+                    ),
+                    "French": (
+                        f"Examiner attentivement {loc} à la recherche d'indices ou de marques dissimulées.",
+                        "S'arrêter dans le silence et écouter les échos lointains dans la brume.",
+                    ),
+                }
+                if lang not in localized_endpoint_fallbacks:
+                    return DynamicChoiceSet(
+                        choices=[],
+                        generation_status=ChoiceGenerationStatus.FAILED,
+                        generation_metadata={
+                            "error": (
+                                f"Dynamic choice generation failed and no fallback is available "
+                                f"for unsupported language '{lang}'."
+                            ),
+                            "requested_language": lang,
+                        },
+                    )
+
+                fb_text_1, fb_text_2 = localized_endpoint_fallbacks[lang]
+                fallback_choices = [
+                    DynamicChoice(
+                        choice_id="emergent_fb_1",
+                        choice_text=fb_text_1[:200],
+                        action_intent="inspect",
+                        target=loc,
+                        approach="cautiously",
+                        risk_level=ChoiceRiskLevel.LOW,
+                        choice_type="emergent_fallback",
+                        requires_validation=True,
+                        scene_id=active_scene_id,
+                    ),
+                    DynamicChoice(
+                        choice_id="emergent_fb_2",
+                        choice_text=fb_text_2[:200],
+                        action_intent="listen",
+                        target="mist",
+                        approach="quietly",
+                        risk_level=ChoiceRiskLevel.LOW,
+                        choice_type="emergent_fallback",
+                        requires_validation=True,
+                        scene_id=active_scene_id,
+                    ),
+                ]
+                result = DynamicChoiceSet(
+                    choices=fallback_choices,
+                    generation_status=ChoiceGenerationStatus.SUCCESS,
                     generation_metadata={
-                        "error": (
-                            f"Dynamic choice generation failed and no fallback is available "
-                            f"for unsupported language '{lang}'."
-                        ),
-                        "requested_language": lang,
+                        "fallback": True,
+                        "reason": result.generation_metadata.get("error", "AI service fallback active"),
                     },
                 )
 
-            fb_text_1, fb_text_2 = localized_endpoint_fallbacks[lang]
-            fallback_choices = [
-                DynamicChoice(
-                    choice_id="emergent_fb_1",
-                    choice_text=fb_text_1[:200],
-                    action_intent="inspect",
-                    target=loc,
-                    approach="cautiously",
-                    risk_level=ChoiceRiskLevel.LOW,
-                    choice_type="emergent_fallback",
-                    requires_validation=True,
-                    scene_id=active_scene_id,
-                ),
-                DynamicChoice(
-                    choice_id="emergent_fb_2",
-                    choice_text=fb_text_2[:200],
-                    action_intent="listen",
-                    target="mist",
-                    approach="quietly",
-                    risk_level=ChoiceRiskLevel.LOW,
-                    choice_type="emergent_fallback",
-                    requires_validation=True,
-                    scene_id=active_scene_id,
-                ),
-            ]
-            result = DynamicChoiceSet(
-                choices=fallback_choices,
-                generation_status=ChoiceGenerationStatus.SUCCESS,
-                generation_metadata={
-                    "fallback": True,
-                    "reason": result.generation_metadata.get("error", "AI service fallback active"),
-                },
-            )
+            if result.generation_status == ChoiceGenerationStatus.SUCCESS and result.choices:
+                _store_cached_choices(story_id, turn_num, turn_cache_key, result)
 
-        if result.generation_status == ChoiceGenerationStatus.SUCCESS and result.choices:
-            _SCENE_CHOICE_CACHE[turn_cache_key] = result
-            # Evict older turn cache for this story
-            stale_keys = [k for k in list(_SCENE_CHOICE_CACHE.keys()) if k[0] == story_id and len(k) > 2 and k[2] < turn_num]
-            for sk in stale_keys:
-                _SCENE_CHOICE_CACHE.pop(sk, None)
-
-        endpoint_timer["cached"] = False
-        endpoint_timer["choices_count"] = len(result.choices)
-        return result
+            endpoint_timer["cached"] = False
+            endpoint_timer["choices_count"] = len(result.choices)
+            return result
 
 
 @router.post("/interpret-action", response_model=ActionInterpretationResult)
@@ -307,12 +366,15 @@ def submit_ai_story_action(
     """Execute a free-text action or dynamic choice with AI interpretation and deterministic validation."""
     _require_user_story(story_id, current_user, db)
     try:
-        return execute_ai_mediated_action(
+        res = execute_ai_mediated_action(
             db=db,
             user_id=current_user.id,
             story_id=story_id,
             action_request=action_data,
         )
+        if res.status == "executed":
+            _invalidate_story_choice_cache(story_id)
+        return res
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

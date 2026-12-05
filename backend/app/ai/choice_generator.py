@@ -102,7 +102,10 @@ class DynamicChoiceGenerator:
         if self._provider is not None:
             return self._provider
         try:
-            return get_default_provider()
+            try:
+                return get_default_provider(task_type="choices")
+            except TypeError:
+                return get_default_provider()
         except AIConfigurationError:
             return None
 
@@ -237,6 +240,20 @@ class DynamicChoiceGenerator:
                     approach = approach[:100]
 
                 norm_text = text.lower()
+                generic_fillers = {
+                    "look around",
+                    "look around.",
+                    "wait",
+                    "wait.",
+                    "wait and see",
+                    "wait and see.",
+                    "talk",
+                    "talk.",
+                    "do nothing",
+                    "do nothing.",
+                }
+                if norm_text in generic_fillers and len(raw_choices) > 1:
+                    continue
 
                 # Deduplication against existing choices and other generated choices
                 if norm_text in seen_texts or norm_text in existing_choice_texts:
