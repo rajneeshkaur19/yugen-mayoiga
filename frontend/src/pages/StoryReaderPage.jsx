@@ -161,6 +161,7 @@ export default function StoryReaderPage() {
   // Fetch dynamic AI choices for the current scene (Phase 5)
   useEffect(() => {
     let active = true
+    const controller = new AbortController()
 
     async function loadDynamicChoices() {
       if (!currentSceneId) {
@@ -169,7 +170,7 @@ export default function StoryReaderPage() {
       }
       setLoadingDynamic(true)
       try {
-        const data = await aiApi.getDynamicChoices(storyId)
+        const data = await aiApi.getDynamicChoices(storyId, { signal: controller.signal })
         if (active) {
           if (data && data.generation_status === 'success' && Array.isArray(data.choices)) {
             // Filter strictly to current scene choices
@@ -181,15 +182,18 @@ export default function StoryReaderPage() {
             setDynamicChoices([])
           }
         }
-      } catch {
-        if (active) setDynamicChoices([])
+      } catch (err) {
+        if (active && err?.name !== 'AbortError') setDynamicChoices([])
       } finally {
         if (active) setLoadingDynamic(false)
       }
     }
 
     loadDynamicChoices()
-    return () => { active = false }
+    return () => {
+      active = false
+      controller.abort()
+    }
   }, [storyId, currentSceneId, runtime?.turn_number])
 
   // Track scenes already attempted for image generation to prevent repeat calls

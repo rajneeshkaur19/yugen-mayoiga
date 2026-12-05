@@ -260,3 +260,74 @@ def test_no_api_keys_in_error_messages() -> None:
 
     err_str = str(exc_info.value)
     assert secret_key not in err_str
+
+
+# ---------------------------------------------------------------------------
+# 11. Milestone 1 Stability Regression Tests
+# ---------------------------------------------------------------------------
+
+
+def test_ollama_strips_markdown_json_fence(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    class FakeResp:
+        status_code = 200
+        text = ""
+
+        @staticmethod
+        def json() -> dict:
+            return {
+                "response": '```json\n{"narrative_text": "Mist drifts across the torii."}\n```',
+                "eval_count": 12,
+            }
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, *args, **kwargs):
+            return FakeResp()
+
+    monkeypatch.setattr(httpx, "Client", FakeClient)
+    provider = OllamaProvider(model_name="phi3:latest", max_retries=0)
+    text, tokens = provider.generate("Describe the shrine")
+    assert json.loads(text)["narrative_text"] == "Mist drifts across the torii."
+    assert tokens == 12
+
+
+def test_gemini_retries_timeout_and_scrubs_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    secret_key = "AIzaSyTestSecretKey987654321"
+    attempts = {"count": 0}
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, *args, **kwargs):
+            attempts["count"] += 1
+            raise httpx.ReadTimeout(f"Timed out calling {url}")
+
+    monkeypatch.setattr(httpx, "Client", FakeClient)
+    monkeypatch.setattr("backend.app.ai.providers.time.sleep", lambda *_: None)
+
+    provider = GeminiProvider(api_key=secret_key, timeout=1.0, max_retries=1)
+    with pytest.raises(AITimeoutError) as exc_info:
+        provider.generate("Prompt")
+
+    assert attempts["count"] == 2
+    assert secret_key not in str(exc_info.value)
+    assert "[REDACTED_API_KEY]" in str(exc_info.value)

@@ -8,6 +8,7 @@ exception mapping.
 from __future__ import annotations
 
 import os
+import re
 import time
 from abc import ABC, abstractmethod
 from typing import Any, Optional, Tuple
@@ -22,6 +23,16 @@ from backend.app.ai.exceptions import (
     AIRateLimitError,
     AITimeoutError,
 )
+
+
+def _sanitize_provider_error(text: Any) -> str:
+    """Scrub API keys and bearer tokens from provider exception strings."""
+    s = str(text)
+    s = re.sub(r"([?&]key=)[^&\s'\"]+", r"\1[REDACTED_API_KEY]", s)
+    s = re.sub(r"(Bearer\s+)[A-Za-z0-9_\-\.]+", r"\1[REDACTED_TOKEN]", s)
+    s = re.sub(r"AIza[0-9A-Za-z-_]{20,}", "[REDACTED_GEMINI_KEY]", s)
+    s = re.sub(r"sk-[A-Za-z0-9\-_]{16,}", "[REDACTED_OPENAI_KEY]", s)
+    return s
 
 # ---------------------------------------------------------------------------
 # Base Provider
@@ -185,8 +196,8 @@ class GeminiProvider(BaseLLMProvider):
                 )
 
             except (httpx.TimeoutException, AITimeoutError) as exc:
-                raise AITimeoutError(
-                    f"Gemini API request timed out after {self.timeout}s: {exc}"
+                last_exception = AITimeoutError(
+                    f"Gemini API request timed out after {self.timeout}s: {_sanitize_provider_error(exc)}"
                 )
             except (AIRateLimitError, AIProviderError) as exc:
                 last_exception = exc
@@ -195,11 +206,15 @@ class GeminiProvider(BaseLLMProvider):
                 if isinstance(exc, AIProviderError) and exc.status_code and exc.status_code < 500 and exc.status_code != 429:
                     raise
             except httpx.RequestError as exc:
-                last_exception = AIProviderError(f"Network error connecting to Gemini API: {exc}")
+                last_exception = AIProviderError(
+                    f"Network error connecting to Gemini API: {_sanitize_provider_error(exc)}"
+                )
             except Exception as exc:
                 if isinstance(exc, (AIEmptyResponseError, AIConfigurationError)):
                     raise
-                last_exception = AIProviderError(f"Unexpected error calling Gemini API: {exc}")
+                last_exception = AIProviderError(
+                    f"Unexpected error calling Gemini API: {_sanitize_provider_error(exc)}"
+                )
 
             # If retries remaining and error is retryable (timeout, 429, 5xx, or network)
             if attempt < self.max_retries:
@@ -328,7 +343,7 @@ class OpenAIProvider(BaseLLMProvider):
 
             except (httpx.TimeoutException, AITimeoutError) as exc:
                 last_exception = AITimeoutError(
-                    f"OpenAI API request timed out after {self.timeout}s: {exc}"
+                    f"OpenAI API request timed out after {self.timeout}s: {_sanitize_provider_error(exc)}"
                 )
             except (AIRateLimitError, AIProviderError) as exc:
                 last_exception = exc
@@ -337,11 +352,15 @@ class OpenAIProvider(BaseLLMProvider):
                 if isinstance(exc, AIProviderError) and exc.status_code and exc.status_code < 500 and exc.status_code != 429:
                     raise
             except httpx.RequestError as exc:
-                last_exception = AIProviderError(f"Network error connecting to OpenAI API: {exc}")
+                last_exception = AIProviderError(
+                    f"Network error connecting to OpenAI API: {_sanitize_provider_error(exc)}"
+                )
             except Exception as exc:
                 if isinstance(exc, (AIEmptyResponseError, AIConfigurationError)):
                     raise
-                last_exception = AIProviderError(f"Unexpected error calling OpenAI API: {exc}")
+                last_exception = AIProviderError(
+                    f"Unexpected error calling OpenAI API: {_sanitize_provider_error(exc)}"
+                )
 
             if attempt < self.max_retries:
                 backoff = 0.5 * (2**attempt)
@@ -566,7 +585,7 @@ class FallbackRouter(BaseLLMProvider):
             p for p in self.providers
             if self.tracker.is_healthy(getattr(p, "provider_name", None) or type(p).__name__)
         ]
-        # If all providers are in cooldown, don't give up: try all configured providers anyway
+        # If all providers are in cooldown, fall back to all configured providers
         candidates = healthy_providers if healthy_providers else self.providers
 
         for provider in candidates:
@@ -594,30 +613,33 @@ class FallbackRouter(BaseLLMProvider):
                 return result, tokens
             except (AIRateLimitError, AITimeoutError) as exc:
                 dur = time.perf_counter() - t_start
-                logger.warning(f"[TIMING] LLM Provider Recoverable Failure: {dur:.3f}s | provider={provider_name} | error={exc}")
+                clean_exc = _sanitize_provider_error(exc)
+                logger.warning(f"[TIMING] LLM Provider Recoverable Failure: {dur:.3f}s | provider={provider_name} | error={clean_exc}")
                 # Recoverable error: mark provider unhealthy for cooldown and try next
                 self.tracker.mark_unhealthy(provider_name)
-                sanitized_err = f"[{provider_name}] {exc.__class__.__name__}: {exc}"
+                sanitized_err = f"[{provider_name}] {exc.__class__.__name__}: {clean_exc}"
                 errors.append(sanitized_err)
                 continue
             except AIProviderError as exc:
                 dur = time.perf_counter() - t_start
-                logger.warning(f"[TIMING] LLM Provider Error: {dur:.3f}s | provider={provider_name} | error={exc}")
+                clean_exc = _sanitize_provider_error(exc)
+                logger.warning(f"[TIMING] LLM Provider Error: {dur:.3f}s | provider={provider_name} | error={clean_exc}")
                 # Recoverable if 5xx server error, or connection error, or 429
                 status = getattr(exc, "status_code", None)
                 if status == 429 or (status and 500 <= status < 600) or status is None:
                     self.tracker.mark_unhealthy(provider_name)
-                    sanitized_err = f"[{provider_name}] Server/Connection error ({status}): {exc}"
+                    sanitized_err = f"[{provider_name}] Server/Connection error ({status}): {clean_exc}"
                     errors.append(sanitized_err)
                     continue
                 # Non-recoverable client error (e.g. 400 Bad Request) - try next provider in case of schema/model incompatibility
-                sanitized_err = f"[{provider_name}] Client error ({status}): {exc}"
+                sanitized_err = f"[{provider_name}] Client error ({status}): {clean_exc}"
                 errors.append(sanitized_err)
                 continue
             except Exception as exc:
                 dur = time.perf_counter() - t_start
-                logger.warning(f"[TIMING] LLM Provider Unexpected Failure: {dur:.3f}s | provider={provider_name} | error={exc}")
-                sanitized_err = f"[{provider_name}] Unexpected failure: {exc}"
+                clean_exc = _sanitize_provider_error(exc)
+                logger.warning(f"[TIMING] LLM Provider Unexpected Failure: {dur:.3f}s | provider={provider_name} | error={clean_exc}")
+                sanitized_err = f"[{provider_name}] Unexpected failure: {clean_exc}"
                 errors.append(sanitized_err)
                 continue
 

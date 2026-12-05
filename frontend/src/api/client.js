@@ -12,18 +12,51 @@ export function clearToken() {
   localStorage.removeItem('yugen_access_token')
 }
 
+const DEFAULT_REQUEST_TIMEOUT_MS = 45000
+
 async function request(endpoint, options = {}) {
   const token = getToken()
+  const { timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS, signal: externalSignal, ...fetchOptions } = options
   const headers = {
-    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(fetchOptions.body ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
+    ...fetchOptions.headers,
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  })
+  const controller = new AbortController()
+  let timedOut = false
+  let timeoutId = null
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort(externalSignal.reason)
+    } else {
+      externalSignal.addEventListener('abort', () => controller.abort(externalSignal.reason), { once: true })
+    }
+  }
+
+  if (timeoutMs > 0) {
+    timeoutId = setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, timeoutMs)
+  }
+
+  let response
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...fetchOptions,
+      headers,
+      signal: controller.signal,
+    })
+  } catch (err) {
+    if (timedOut) {
+      throw new Error('Request timed out. Please try again.')
+    }
+    throw err
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId)
+  }
 
   const data = await response.json().catch(() => null)
 
@@ -180,8 +213,8 @@ export const aiApi = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  getDynamicChoices: (storyId) =>
-    request(`/stories/${storyId}/dynamic-choices`),
+  getDynamicChoices: (storyId, options = {}) =>
+    request(`/stories/${storyId}/dynamic-choices`, options),
   generateNarrative: (storyId, data = {}) =>
     request(`/stories/${storyId}/generate-narrative`, {
       method: 'POST',
