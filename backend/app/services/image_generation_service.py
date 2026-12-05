@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import re
+import struct
 import threading
 import time
 import uuid
@@ -29,6 +30,10 @@ from typing import Any, Dict, List, Optional, Tuple
 import httpx
 from dotenv import load_dotenv
 
+from backend.app.ai.visual_director import (
+    build_cover_visual_prompt,
+    build_story_visual_identity,
+)
 from backend.app.schemas.ai import (
     LocationImageGenerateRequest,
     LocationImageGenerateResponse,
@@ -46,11 +51,18 @@ IMAGE_STORAGE_DIR = Path(
     os.getenv("IMAGE_STORAGE_DIR", str(DEFAULT_STORAGE_DIR))
 ).resolve()
 
-# Magic byte signatures for image validation
+# Magic byte signatures & upload validation limits
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 JPEG_MAGIC = b"\xff\xd8\xff"
 WEBP_MAGIC_RIFF = b"RIFF"
 WEBP_MAGIC_WEBP = b"WEBP"
+MAX_UPLOAD_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
+ALLOWED_UPLOAD_MIMES = {
+    "image/png": "png",
+    "image/jpeg": "jpeg",
+    "image/jpg": "jpeg",
+    "image/webp": "webp",
+}
 
 # Concurrency locks per cache key to prevent duplicate simultaneous generation
 _CACHE_LOCKS: Dict[str, threading.Lock] = {}
@@ -94,6 +106,95 @@ def decode_and_validate_base64(raw_b64: str) -> Tuple[Optional[bytes], Optional[
     if not is_valid:
         return None, None, ext_or_err
     return data, ext_or_err, None
+
+
+def _extract_image_dimensions(data: bytes, ext: str) -> Optional[Tuple[int, int]]:
+    """Extract (width, height) from PNG, JPEG, or WEBP headers without external deps."""
+    try:
+        if ext == "png" and len(data) >= 24 and data[12:16] == b"IHDR":
+            w, h = struct.unpack(">II", data[16:24])
+            return w, h
+        if ext == "jpeg":
+            idx = 2
+            while idx + 4 < len(data):
+                if data[idx] != 0xFF:
+                    break
+                marker = data[idx + 1]
+                if marker in (0xC0, 0xC1, 0xC2, 0xC3):
+                    if idx + 9 <= len(data):
+                        h, w = struct.unpack(">HH", data[idx + 5 : idx + 9])
+                        return w, h
+                    break
+                if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+                    idx += 2
+                else:
+                    seg_len = struct.unpack(">H", data[idx + 2 : idx + 4])[0]
+                    idx += 2 + seg_len
+        if ext == "webp" and len(data) >= 30:
+            chunk = data[12:16]
+            if chunk == b"VP8 " and len(data) >= 30:
+                w = struct.unpack("<H", data[26:28])[0] & 0x3FFF
+                h = struct.unpack("<H", data[28:30])[0] & 0x3FFF
+                return w, h
+            if chunk == b"VP8L" and len(data) >= 25:
+                b0, b1, b2, b3 = data[21:25]
+                w = 1 + (((b1 & 0x3F) << 8) | b0)
+                h = 1 + (((b3 & 0x0F) << 10) | (b2 << 2) | ((b1 & 0xC0) >> 6))
+                return w, h
+            if chunk == b"VP8X" and len(data) >= 30:
+                w = 1 + int.from_bytes(data[24:27], "little")
+                h = 1 + int.from_bytes(data[27:30], "little")
+                return w, h
+    except Exception:
+        return None
+    return None
+
+
+def validate_and_store_uploaded_image(
+    data: bytes,
+    content_type: Optional[str] = None,
+    storage_dir: Path = IMAGE_STORAGE_DIR,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Validate uploaded PNG/JPEG/WEBP bytes, MIME type, size, and store safely.
+
+    Returns (relative_url, error_message). Never exposes local filesystem paths.
+    """
+    if not data:
+        return None, "Uploaded image file is empty."
+    if len(data) > MAX_UPLOAD_IMAGE_BYTES:
+        return None, f"Uploaded image exceeds maximum size limit ({MAX_UPLOAD_IMAGE_BYTES // (1024 * 1024)} MB)."
+
+    if content_type:
+        mime = content_type.split(";", 1)[0].strip().lower()
+        if mime not in ALLOWED_UPLOAD_MIMES:
+            return None, f"Unsupported image MIME type '{mime}'. Allowed: PNG, JPEG, WEBP."
+
+    is_valid, ext_or_err = validate_image_bytes(data)
+    if not is_valid:
+        return None, ext_or_err
+
+    if content_type:
+        mime = content_type.split(";", 1)[0].strip().lower()
+        if ALLOWED_UPLOAD_MIMES[mime] != ext_or_err:
+            return None, "Image file signature does not match declared MIME type."
+
+    dims = _extract_image_dimensions(data, ext_or_err)
+    if dims is not None:
+        w, h = dims
+        if w < 32 or h < 32 or w > 8192 or h > 8192:
+            return None, f"Image dimensions ({w}x{h}) are outside permitted bounds (32..8192 px)."
+
+    digest = hashlib.sha256(data).hexdigest()[:16]
+    safe_name = f"upload_{digest}_{uuid.uuid4().hex[:8]}.{ext_or_err}"
+    storage_dir.mkdir(parents=True, exist_ok=True)
+    target_path = (storage_dir / safe_name).resolve()
+    if storage_dir.resolve() not in target_path.parents:
+        return None, "Invalid storage target path."
+
+    temp_path = storage_dir / f".tmp_{uuid.uuid4().hex[:8]}_{safe_name}"
+    temp_path.write_bytes(data)
+    temp_path.replace(target_path)
+    return f"/api/generated-images/{safe_name}", None
 
 
 def sanitize_error(text: Any) -> str:
@@ -230,16 +331,28 @@ def build_scene_prompt(
     season: Optional[str] = None,
     tone: Optional[str] = None,
     genre: Optional[str] = None,
+    theme: Optional[str] = None,
+    title: Optional[str] = None,
+    setting_name: Optional[str] = None,
+    setting_description: Optional[str] = None,
+    atmosphere: Optional[str] = None,
+    visual_style: Optional[str] = None,
 ) -> str:
     """Constructs a style-controlled environmental prompt for a story scene."""
     clean_desc = content.strip().replace("\n", " ")[:300]
     prompt_parts = [
         f"A cinematic environmental concept art film still of {location}.",
     ]
+    if setting_name:
+        prompt_parts.append(f"World setting: {setting_name}.")
     if clean_desc:
         prompt_parts.append(f"Scene setting: {clean_desc}.")
+    elif setting_description:
+        prompt_parts.append(f"Setting context: {setting_description.strip()[:220]}.")
     if mood:
         prompt_parts.append(f"Atmosphere and mood: {mood}.")
+    elif atmosphere:
+        prompt_parts.append(f"Atmosphere and mood: {atmosphere}.")
     if season:
         prompt_parts.append(f"Season and weather: {season}.")
     if tone:
@@ -247,12 +360,34 @@ def build_scene_prompt(
     if genre:
         prompt_parts.append(f"Story genre: {genre}.")
 
-    prompt_parts.append(
-        "Style: Japanese psychological mystery, dark atmospheric nocturnal setting, "
-        "dramatic directional lighting, warm amber lantern glow, deep rich blacks, "
-        "cold silver moonlight, subtle mist and texture, sharp environmental details, "
-        "widescreen 16:9 composition. NO people, NO characters, NO text, NO anime girls, NO faces."
+    has_story_identity = any(
+        val and str(val).strip()
+        for val in (genre, theme, title, setting_name, setting_description, atmosphere, visual_style)
     )
+    if has_story_identity:
+        identity = build_story_visual_identity(
+            title=title or "",
+            genre=genre,
+            tone=tone,
+            theme=theme,
+            season=season,
+            setting_name=setting_name,
+            atmosphere=atmosphere or mood,
+            premise=setting_description,
+        )
+        prompt_parts.append(
+            f"Style: {identity['style_direction']}. "
+            f"Palette: {identity['palette']}. "
+            f"Visual motifs: {identity['motifs']}. "
+            "widescreen 16:9 composition. NO people, NO characters, NO text, NO anime girls, NO faces."
+        )
+    else:
+        prompt_parts.append(
+            "Style: Japanese psychological mystery, dark atmospheric nocturnal setting, "
+            "dramatic directional lighting, warm amber lantern glow, deep rich blacks, "
+            "cold silver moonlight, subtle mist and texture, sharp environmental details, "
+            "widescreen 16:9 composition. NO people, NO characters, NO text, NO anime girls, NO faces."
+        )
     return " ".join(prompt_parts)
 
 
@@ -344,6 +479,7 @@ def _generate_with_openai(
     model: str,
     timeout: float,
     max_retries: int,
+    size: str = "1792x1024",
 ) -> Tuple[Optional[bytes], Optional[str], Optional[str]]:
     """Attempt image generation with OpenAI DALL-E.
 
@@ -358,7 +494,7 @@ def _generate_with_openai(
         "model": model,
         "prompt": prompt,
         "n": 1,
-        "size": "1792x1024",
+        "size": size,
         "response_format": "b64_json",
     }
 
@@ -415,6 +551,8 @@ def _orchestrate_generation(
     prompt: str,
     fallback_keywords: str,
     context_label: str = "Location",
+    aspect_ratio: str = "16:9",
+    openai_size: str = "1792x1024",
 ) -> LocationImageGenerateResponse:
     """Core orchestration pipeline: cache check -> lock -> Gemini -> OpenAI -> Curated Fallback."""
     gemini_key = os.getenv("GEMINI_API_KEY")
@@ -431,7 +569,7 @@ def _orchestrate_generation(
     settings = {
         "gemini_model": gemini_model,
         "openai_model": openai_model,
-        "aspect_ratio": "16:9",
+        "aspect_ratio": aspect_ratio,
     }
     cache_key = compute_image_cache_key(prompt, settings)
 
@@ -447,6 +585,7 @@ def _orchestrate_generation(
                 prompt_used=prompt,
                 provider="Cache",
                 source_type="cached",
+                image_status="cached",
                 is_fallback=False,
                 quota_exhausted=False,
                 missing_config=None,
@@ -472,6 +611,7 @@ def _orchestrate_generation(
                     prompt_used=prompt,
                     provider="Google Gemini Image",
                     source_type="ai_generated",
+                    image_status="generated",
                     is_fallback=False,
                     quota_exhausted=False,
                     missing_config=None,
@@ -490,6 +630,7 @@ def _orchestrate_generation(
                 model=openai_model,
                 timeout=openai_timeout,
                 max_retries=max_retries,
+                size=openai_size,
             )
             if img_bytes is not None and ext is not None:
                 _, rel_url = save_image_to_storage(img_bytes, ext, cache_key, IMAGE_STORAGE_DIR)
@@ -499,6 +640,7 @@ def _orchestrate_generation(
                     prompt_used=prompt,
                     provider="OpenAI DALL-E 3",
                     source_type="ai_generated",
+                    image_status="generated",
                     is_fallback=False,
                     quota_exhausted=False,
                     missing_config=None,
@@ -529,6 +671,7 @@ def _orchestrate_generation(
             prompt_used=prompt,
             provider="Curated Environmental Fallback",
             source_type="curated_fallback",
+            image_status="fallback",
             is_fallback=True,
             quota_exhausted=quota_exhausted,
             missing_config=None,
@@ -555,6 +698,12 @@ def generate_scene_image(
     season: Optional[str] = None,
     tone: Optional[str] = None,
     genre: Optional[str] = None,
+    theme: Optional[str] = None,
+    title: Optional[str] = None,
+    setting_name: Optional[str] = None,
+    setting_description: Optional[str] = None,
+    atmosphere: Optional[str] = None,
+    visual_style: Optional[str] = None,
 ) -> LocationImageGenerateResponse:
     """Generates a scene environmental artwork via Gemini/OpenAI/Curated fallback with caching."""
     prompt = build_scene_prompt(
@@ -564,9 +713,21 @@ def generate_scene_image(
         season=season,
         tone=tone,
         genre=genre,
+        theme=theme,
+        title=title,
+        setting_name=setting_name,
+        setting_description=setting_description,
+        atmosphere=atmosphere,
+        visual_style=visual_style,
     )
-    fallback_keywords = f"{location} {mood or ''} {season or ''} {content[:100]}"
-    return _orchestrate_generation(prompt, fallback_keywords, context_label="Scene")
+    fallback_keywords = f"{location} {mood or ''} {season or ''} {atmosphere or ''} {content[:100]}"
+    return _orchestrate_generation(
+        prompt,
+        fallback_keywords,
+        context_label="Scene",
+        aspect_ratio="16:9",
+        openai_size="1792x1024",
+    )
 
 
 def build_character_portrait_prompt(
@@ -577,8 +738,13 @@ def build_character_portrait_prompt(
     background: Optional[str] = None,
     tone: Optional[str] = None,
     genre: Optional[str] = None,
+    theme: Optional[str] = None,
+    title: Optional[str] = None,
+    setting_name: Optional[str] = None,
+    atmosphere: Optional[str] = None,
+    visual_style: Optional[str] = None,
 ) -> str:
-    """Constructs a style-controlled prompt for character portraits adhering to Japanese gothic / ukiyo-e aesthetics."""
+    """Constructs a style-controlled prompt for character portraits matching the story's visual identity."""
     prompt_parts = [
         f"A masterwork cinematic character portrait bust of {name}, the {role}.",
     ]
@@ -594,12 +760,32 @@ def build_character_portrait_prompt(
     if genre:
         prompt_parts.append(f"Story genre: {genre}.")
 
-    prompt_parts.append(
-        "Style: Atmospheric Japanese gothic mystery portrait, dark anime and ukiyo-e ink-wash influences, "
-        "refined woodblock linework, chiaroscuro rim lighting, warm amber lantern glow against deep indigo shadows, "
-        "textured washi paper finish, solo bust portrait, expressive eyes, hauntingly calm countenance, "
-        "8k resolution, cinematic framing, no text, no watermark, no duplicate faces, clean composition."
+    has_story_identity = any(
+        val and str(val).strip()
+        for val in (genre, theme, title, setting_name, atmosphere, visual_style)
     )
+    if has_story_identity:
+        identity = build_story_visual_identity(
+            title=title or "",
+            genre=genre,
+            tone=tone,
+            theme=theme,
+            setting_name=setting_name,
+            atmosphere=atmosphere,
+        )
+        prompt_parts.append(
+            f"Style: {identity['style_direction']} character bust portrait. "
+            f"Palette: {identity['palette']}. "
+            "Solo bust portrait, expressive eyes, 8k resolution, cinematic framing, "
+            "no text, no watermark, no duplicate faces, clean composition."
+        )
+    else:
+        prompt_parts.append(
+            "Style: Atmospheric Japanese gothic mystery portrait, dark anime and ukiyo-e ink-wash influences, "
+            "refined woodblock linework, chiaroscuro rim lighting, warm amber lantern glow against deep indigo shadows, "
+            "textured washi paper finish, solo bust portrait, expressive eyes, hauntingly calm countenance, "
+            "8k resolution, cinematic framing, no text, no watermark, no duplicate faces, clean composition."
+        )
     return " ".join(prompt_parts)
 
 
@@ -611,6 +797,11 @@ def generate_character_portrait(
     background: Optional[str] = None,
     tone: Optional[str] = None,
     genre: Optional[str] = None,
+    theme: Optional[str] = None,
+    title: Optional[str] = None,
+    setting_name: Optional[str] = None,
+    atmosphere: Optional[str] = None,
+    visual_style: Optional[str] = None,
 ) -> LocationImageGenerateResponse:
     """Generates a character portrait via Gemini Image/OpenAI DALL-E, with caching and curated fallback."""
     prompt = build_character_portrait_prompt(
@@ -621,6 +812,52 @@ def generate_character_portrait(
         background=background,
         tone=tone,
         genre=genre,
+        theme=theme,
+        title=title,
+        setting_name=setting_name,
+        atmosphere=atmosphere,
+        visual_style=visual_style,
     )
     fallback_keywords = f"character {name} {role}"
-    return _orchestrate_generation(prompt, fallback_keywords, context_label="Character Portrait")
+    return _orchestrate_generation(
+        prompt,
+        fallback_keywords,
+        context_label="Character Portrait",
+        aspect_ratio="1:1",
+        openai_size="1024x1024",
+    )
+
+
+def generate_story_cover_image(
+    title: str,
+    genre: Optional[str] = None,
+    tone: Optional[str] = None,
+    theme: Optional[str] = None,
+    season: Optional[str] = None,
+    setting_name: Optional[str] = None,
+    setting_description: Optional[str] = None,
+    atmosphere: Optional[str] = None,
+    visual_style: Optional[str] = None,
+    opening_premise: Optional[str] = None,
+) -> LocationImageGenerateResponse:
+    """Generates a cohesive story cover illustration using the story's visual identity."""
+    prompt = build_cover_visual_prompt(
+        title=title,
+        genre=genre,
+        tone=tone,
+        theme=theme,
+        season=season,
+        setting_name=setting_name,
+        setting_description=setting_description,
+        atmosphere=atmosphere,
+        premise=opening_premise,
+        visual_details=visual_style,
+    )
+    fallback_keywords = f"{title} {genre or ''} {theme or ''} {setting_name or ''} {atmosphere or ''} {season or ''}"
+    return _orchestrate_generation(
+        prompt,
+        fallback_keywords,
+        context_label="Story Cover",
+        aspect_ratio="16:9",
+        openai_size="1792x1024",
+    )

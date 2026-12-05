@@ -142,6 +142,88 @@ export default function CreateStoryPage() {
   const [generatingAi, setGeneratingAi] = useState(false)
   const [aiResponseInfo, setAiResponseInfo] = useState(null)
 
+  // Story Cover Studio State (Generate / Upload / Default Setting)
+  const [customCoverFile, setCustomCoverFile] = useState(null)
+  const [customCoverPreview, setCustomCoverPreview] = useState(null)
+  const [generatedCoverUrl, setGeneratedCoverUrl] = useState(null)
+  const [coverStatus, setCoverStatus] = useState('default') // default | generating | generated | cached | fallback | uploaded | error
+  const [coverError, setCoverError] = useState(null)
+
+  useEffect(() => {
+    return () => {
+      if (customCoverPreview && customCoverPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(customCoverPreview)
+      }
+    }
+  }, [customCoverPreview])
+
+  async function handleGenerateStoryCover() {
+    setCoverStatus('generating')
+    setCoverError(null)
+    try {
+      const locationName = (selectedSetting.id === 'custom-location' && customSettingCreated?.title)
+        ? customSettingCreated.title
+        : (customSetting.trim() || selectedSetting.locationName || selectedSetting.title)
+      const res = await aiApi.generateLocationImage({
+        name: `${title.trim() || locationName} (${genre})`,
+        atmosphere: `${tone}, ${season}`,
+        description: premise.trim() || selectedSetting.description || `A ${genre} story set in ${locationName}.`,
+        visual_details: `${genre} cover illustration, ${tone} mood, ${season} atmosphere, setting: ${locationName}`,
+      })
+      if (res?.success && res?.image_url) {
+        if (customCoverPreview && customCoverPreview.startsWith('blob:')) {
+          URL.revokeObjectURL(customCoverPreview)
+        }
+        setCustomCoverFile(null)
+        setCustomCoverPreview(null)
+        setGeneratedCoverUrl(res.image_url)
+        setCoverStatus(res.image_status || (res.is_fallback ? 'fallback' : 'generated'))
+      } else {
+        setCoverStatus('error')
+        setCoverError(res?.message || 'Cover generation failed. Using setting artwork.')
+      }
+    } catch (err) {
+      setCoverStatus('error')
+      setCoverError(err?.message || 'Cover generation unavailable right now.')
+    }
+  }
+
+  function handleCoverFileSelect(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/webp']
+    if (!allowedTypes.includes(file.type)) {
+      setCoverStatus('error')
+      setCoverError('Unsupported image format. Please choose a PNG, JPEG, or WEBP image.')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setCoverStatus('error')
+      setCoverError('Image exceeds the 5MB upload limit.')
+      return
+    }
+    if (customCoverPreview && customCoverPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(customCoverPreview)
+    }
+    const previewUrl = URL.createObjectURL(file)
+    setCustomCoverFile(file)
+    setCustomCoverPreview(previewUrl)
+    setGeneratedCoverUrl(null)
+    setCoverStatus('uploaded')
+    setCoverError(null)
+  }
+
+  function handleResetCoverToSetting() {
+    if (customCoverPreview && customCoverPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(customCoverPreview)
+    }
+    setCustomCoverFile(null)
+    setCustomCoverPreview(null)
+    setGeneratedCoverUrl(null)
+    setCoverStatus('default')
+    setCoverError(null)
+  }
+
   async function handleGenerateAiImage() {
     if (!customLocForm.name.trim()) {
       showToast(t.ui.realmNameRequired, 'error')
@@ -586,14 +668,16 @@ export default function CreateStoryPage() {
       // Determine cover image: use AI-generated URL for custom location if available
       // Always persist cover image: use AI-generated URL for custom locations,
       // or fall back to the selected curated setting image path.
-      const coverImageUrl = (
-        selectedSetting.id === 'custom-location' &&
-        aiResponseInfo?.success &&
-        aiResponseInfo?.image_url &&
-        !aiResponseInfo.image_url.startsWith('/assets/')
-      )
-        ? aiResponseInfo.image_url
-        : selectedSetting.image || null
+      const coverImageUrl = generatedCoverUrl
+        ? generatedCoverUrl
+        : (
+          selectedSetting.id === 'custom-location' &&
+          aiResponseInfo?.success &&
+          aiResponseInfo?.image_url &&
+          !aiResponseInfo.image_url.startsWith('/assets/')
+        )
+          ? aiResponseInfo.image_url
+          : selectedSetting.image || null
 
       createdStory = await storiesApi.create({
         title: title.trim(),
@@ -614,6 +698,14 @@ export default function CreateStoryPage() {
           suspense_level: suspenseLevel,
         },
       })
+
+      if (customCoverFile && createdStory?.id) {
+        try {
+          await storiesApi.uploadCover(createdStory.id, customCoverFile)
+        } catch (uploadErr) {
+          showToast(uploadErr?.message || 'Story created, but custom cover upload failed.', 'error')
+        }
+      }
 
       // Generate rich branching narrative graph customized for chosen parameters
       const loc = locationName || 'The Secluded Sanctuary'
@@ -1547,7 +1639,7 @@ export default function CreateStoryPage() {
             <div className="overflow-hidden rounded-2xl border border-[#C4AD88]/40 bg-[#171C21] shadow-2xl">
               <div className="relative h-64 w-full overflow-hidden bg-[#101317]">
                 <img
-                  src={selectedSetting.image}
+                  src={customCoverPreview || generatedCoverUrl || selectedSetting.image}
                   alt={selectedSettingTitle}
                   className="h-full w-full object-cover"
                 />
@@ -1560,6 +1652,9 @@ export default function CreateStoryPage() {
                   <span className="rounded-md border border-white/20 bg-black/60 px-2 py-0.5 font-cinematic text-xs text-[#C4AD88] backdrop-blur-sm">
                     {selectedSetting.kanji}
                   </span>
+                  <span className="rounded-full border border-white/15 bg-black/65 px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-[#D9C9A8] backdrop-blur-sm">
+                    Cover: {coverStatus}
+                  </span>
                 </div>
 
                 <div className="absolute bottom-4 left-6 right-6">
@@ -1570,6 +1665,65 @@ export default function CreateStoryPage() {
                     {title || t.create.untitledChronicle}
                   </h3>
                 </div>
+              </div>
+
+              {/* Cover Artwork Studio Controls */}
+              <div className="border-b border-white/[0.08] bg-[#12161C] px-6 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] uppercase font-mono tracking-widest text-[#C4AD88]">
+                      Cover Artwork
+                    </p>
+                    <p className="text-xs text-[#858A8D]">
+                      Use your realm artwork, generate a story-specific cover, or upload a PNG/JPEG/WEBP (max 5MB).
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleGenerateStoryCover}
+                      disabled={coverStatus === 'generating' || submitting}
+                      className="rounded-lg border border-[#C4AD88]/40 bg-[#C4AD88]/15 px-3.5 py-1.5 text-xs font-medium text-[#F1EEE8] hover:bg-[#C4AD88]/25 transition disabled:opacity-50"
+                    >
+                      {coverStatus === 'generating' ? 'Generating Cover...' : 'Generate AI Cover'}
+                    </button>
+
+                    <label className="cursor-pointer rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-[#D7DCE0] hover:border-[#C4AD88]/40 hover:text-white transition">
+                      <span>Upload Cover</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={handleCoverFileSelect}
+                        className="sr-only"
+                        aria-label="Upload custom story cover"
+                      />
+                    </label>
+
+                    {(customCoverPreview || generatedCoverUrl) && (
+                      <button
+                        type="button"
+                        onClick={handleResetCoverToSetting}
+                        className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-[#858A8D] hover:text-white transition"
+                      >
+                        Use Setting Art
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {coverError && (
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-400/30 bg-amber-950/30 px-3.5 py-2 text-xs text-amber-200">
+                    <span>{coverError}</span>
+                    <button
+                      type="button"
+                      onClick={handleGenerateStoryCover}
+                      className="shrink-0 rounded border border-amber-300/40 bg-amber-500/20 px-2.5 py-1 text-[11px] font-medium hover:bg-amber-500/30"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="p-6 sm:p-8 space-y-6">

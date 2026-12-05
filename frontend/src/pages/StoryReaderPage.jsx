@@ -10,6 +10,7 @@ const TimelineModal = lazy(() => import('../components/story/TimelineModal'))
 const WorldStateModal = lazy(() => import('../components/world/WorldStateModal'))
 const StoryGraphModal = lazy(() => import('../components/graph/StoryGraphModal'))
 const InGameMenuModal = lazy(() => import('../components/story/InGameMenuModal'))
+const ArtworkGalleryModal = lazy(() => import('../components/story/ArtworkGalleryModal'))
 const EndingScreen = lazy(() => import('../components/story/EndingScreen'))
 
 function getList(data) {
@@ -102,6 +103,7 @@ export default function StoryReaderPage() {
   const [worldModalOpen, setWorldModalOpen] = useState(false)
   const [graphModalOpen, setGraphModalOpen] = useState(false)
   const [menuModalOpen, setMenuModalOpen] = useState(false)
+  const [galleryModalOpen, setGalleryModalOpen] = useState(false)
 
   const currentScene = scenes.find(
     (scene) => String(scene.id) === String(currentSceneId)
@@ -218,6 +220,7 @@ export default function StoryReaderPage() {
     imageGeneratedRef.current.add(String(currentSceneId))
 
     // Non-blocking: generate in background, do not block story progression
+    let cancelled = false
     setSceneImageLoading(true)
     setSceneImageError(false)
     scenesApi.generateImage(storyId, currentSceneId)
@@ -234,8 +237,13 @@ export default function StoryReaderPage() {
         // Generation failure must NEVER block gameplay — silent degradation
       })
       .finally(() => {
-        setSceneImageLoading(false)
+        if (!cancelled) {
+          setSceneImageLoading(false)
+        }
       })
+    return () => {
+      cancelled = true
+    }
   }, [currentSceneId, storyId, story]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset scene image error state and transient AI state on scene transition
@@ -557,8 +565,18 @@ export default function StoryReaderPage() {
             </div>
           </div>
 
-          {/* Right: Quick Save & Menu */}
+          {/* Right: Artwork Gallery, Quick Save & Menu */}
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setGalleryModalOpen(true)}
+              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B2228]/80 px-3 py-1.5 text-xs text-[#C4AD88] hover:border-[#C4AD88]/50 hover:text-[#F1EEE8] transition"
+              title="Open Story Artwork Gallery"
+            >
+              <span className="hidden sm:inline">Gallery</span>
+              <span className="sm:hidden">Art</span>
+            </button>
+
             <button
               onClick={handleQuickSave}
               className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B2228]/80 px-3 py-1.5 text-xs text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:text-[#F1EEE8] transition"
@@ -618,19 +636,77 @@ export default function StoryReaderPage() {
                   </span>
                 </div>
 
-                {/* Speaker Tag & Dialogue (if separated) */}
-                {dialogue && (
-                  <div className="mb-6 rounded-xl border border-[#A33B42]/30 bg-[#1B2228]/80 p-5 shadow-inner">
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="rounded bg-[#A33B42] px-2 py-0.5 text-[10px] font-semibold text-white uppercase tracking-wider">
-                        {speaker || 'Aiko'}
-                      </span>
+                {/* Inline Scene Artwork Card (aspect-preserved, reduced-motion safe) */}
+                {(currentScene?.scene_image_url || story?.cover_image_url || sceneImageLoading) && (
+                  <div className="mb-6 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0B0E12]">
+                    <div className="relative aspect-video w-full overflow-hidden">
+                      {sceneImageLoading && !currentScene?.scene_image_url ? (
+                        <div className="h-full w-full animate-pulse bg-white/[0.05]" />
+                      ) : (
+                        <img
+                          src={(!sceneImageError && currentScene?.scene_image_url) || story?.cover_image_url}
+                          alt={currentScene?.location || story?.title || 'Scene Artwork'}
+                          onError={() => setSceneImageError(true)}
+                          className="h-full w-full object-cover motion-safe:transition-opacity motion-safe:duration-500"
+                        />
+                      )}
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#101317]/75 via-transparent to-transparent" />
+                      <div className="absolute bottom-2.5 right-3 flex items-center gap-2">
+                        {sceneImageError && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSceneImageError(false)
+                              imageGeneratedRef.current.delete(String(currentSceneId))
+                            }}
+                            className="rounded border border-amber-300/40 bg-black/70 px-2 py-0.5 text-[10px] text-amber-200 hover:bg-black/90"
+                          >
+                            Retry Artwork
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setGalleryModalOpen(true)}
+                          className="rounded border border-white/15 bg-black/60 px-2 py-0.5 text-[10px] text-[#D9C9A8] backdrop-blur-sm hover:border-[#C4AD88]/50"
+                        >
+                          View Gallery
+                        </button>
+                      </div>
                     </div>
-                    <p className="font-cinematic text-xl sm:text-2xl italic leading-relaxed text-[#F1EEE8]">
-                      “{dialogue}”
-                    </p>
                   </div>
                 )}
+
+                {/* Speaker Tag & Dialogue (if separated) */}
+                {dialogue && (() => {
+                  const matchedChar = (runtime?.characters || []).find(
+                    (c) => (c?.name || '').toLowerCase() === (speaker || '').toLowerCase()
+                  )
+                  return (
+                    <div className="mb-6 flex items-start gap-3.5 rounded-xl border border-[#A33B42]/30 bg-[#1B2228]/80 p-5 shadow-inner">
+                      {matchedChar?.portrait_image_url ? (
+                        <img
+                          src={matchedChar.portrait_image_url}
+                          alt={matchedChar.name}
+                          className="h-12 w-12 shrink-0 rounded-full border border-[#C4AD88]/40 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#C4AD88]/30 bg-[#101317] font-cinematic text-sm font-semibold text-[#C4AD88]">
+                          {(speaker || 'A').slice(0, 1).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <span className="rounded bg-[#A33B42] px-2 py-0.5 text-[10px] font-semibold text-white uppercase tracking-wider">
+                            {speaker || 'Aiko'}
+                          </span>
+                        </div>
+                        <p className="font-cinematic text-xl sm:text-2xl italic leading-relaxed text-[#F1EEE8]">
+                          “{dialogue}”
+                        </p>
+                      </div>
+                    </div>
+                  )
+                })()}
 
                 {/* Main Narration Body */}
                 <div className="font-cinematic text-lg sm:text-xl leading-relaxed text-[#D7DCE0] whitespace-pre-line space-y-4">
@@ -668,16 +744,34 @@ export default function StoryReaderPage() {
 
                     {aiNarrative.dialogue && aiNarrative.dialogue.length > 0 && (
                       <div className="space-y-2 my-3">
-                        {aiNarrative.dialogue.map((d, i) => (
-                          <div key={i} className="rounded-xl border border-[#C4AD88]/20 bg-[#1B2228]/60 p-4">
-                            <span className="rounded bg-[#C4AD88]/20 border border-[#C4AD88]/40 px-2 py-0.5 text-[9px] font-semibold text-[#C4AD88] uppercase tracking-wider block w-fit mb-1">
-                              {d.character_name}
-                            </span>
-                            <p className="font-cinematic text-lg italic text-[#F1EEE8]">
-                              “{d.dialogue}”
-                            </p>
-                          </div>
-                        ))}
+                        {aiNarrative.dialogue.map((d, i) => {
+                          const matchedChar = (runtime?.characters || []).find(
+                            (c) => (c?.name || '').toLowerCase() === (d?.character_name || '').toLowerCase()
+                          )
+                          return (
+                            <div key={i} className="flex items-start gap-3 rounded-xl border border-[#C4AD88]/20 bg-[#1B2228]/60 p-4">
+                              {matchedChar?.portrait_image_url ? (
+                                <img
+                                  src={matchedChar.portrait_image_url}
+                                  alt={matchedChar.name}
+                                  className="h-10 w-10 shrink-0 rounded-full border border-[#C4AD88]/40 object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#C4AD88]/25 bg-[#101317] font-cinematic text-xs font-semibold text-[#C4AD88]">
+                                  {(d?.character_name || '?').slice(0, 1).toUpperCase()}
+                                </div>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <span className="rounded bg-[#C4AD88]/20 border border-[#C4AD88]/40 px-2 py-0.5 text-[9px] font-semibold text-[#C4AD88] uppercase tracking-wider block w-fit mb-1">
+                                  {d.character_name}
+                                </span>
+                                <p className="font-cinematic text-lg italic text-[#F1EEE8]">
+                                  “{d.dialogue}”
+                                </p>
+                              </div>
+                            </div>
+                          )
+                        })}
                       </div>
                     )}
 
@@ -1062,6 +1156,14 @@ export default function StoryReaderPage() {
             onClose={() => setMenuModalOpen(false)}
             story={story}
             onSave={handleQuickSave}
+          />
+        )}
+        {galleryModalOpen && (
+          <ArtworkGalleryModal
+            isOpen={galleryModalOpen}
+            onClose={() => setGalleryModalOpen(false)}
+            storyId={storyId}
+            storyTitle={story?.title}
           />
         )}
       </Suspense>
