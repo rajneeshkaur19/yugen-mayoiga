@@ -414,10 +414,10 @@ class OpenAIProvider(BaseLLMProvider):
 
 
 class OllamaProvider(BaseLLMProvider):
-    """Provider adapter communicating with a local Ollama server, optimized for Phi-3."""
+    """Provider adapter communicating with a local Ollama server, optimized for Qwen3."""
 
     provider_name: str = "OllamaProvider"
-    DEFAULT_MODEL = "phi3:latest"
+    DEFAULT_MODEL = "qwen3:4b-q4_K_M"
     DEFAULT_BASE_URL = "http://127.0.0.1:11434"
     DEFAULT_TIMEOUT = 60.0
     DEFAULT_NUM_PREDICT = 256
@@ -492,6 +492,8 @@ class OllamaProvider(BaseLLMProvider):
                 "top_p": 0.9,
             },
         }
+        if "qwen3" in self.model_name.lower():
+            payload["think"] = False
         if system_instruction:
             payload["system"] = system_instruction
 

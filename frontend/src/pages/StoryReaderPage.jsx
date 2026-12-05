@@ -104,6 +104,7 @@ export default function StoryReaderPage() {
   const [graphModalOpen, setGraphModalOpen] = useState(false)
   const [menuModalOpen, setMenuModalOpen] = useState(false)
   const [galleryModalOpen, setGalleryModalOpen] = useState(false)
+  const [achievedEndings, setAchievedEndings] = useState([])
 
   const currentScene = scenes.find(
     (scene) => String(scene.id) === String(currentSceneId)
@@ -123,8 +124,13 @@ export default function StoryReaderPage() {
 
       const state = await stateApi.get(storyId)
       setRuntime(state)
+      const stateScene = sceneList.find((s) => String(s.id) === String(state?.current_scene_id))
+      const endingFallbackScene =
+        storyData?.status === 'completed' && !stateScene?.is_ending
+          ? sceneList.find((s) => s.is_ending)
+          : null
       setCurrentSceneId(
-        state.current_scene_id || sceneList[0]?.id || null
+        endingFallbackScene?.id || state?.current_scene_id || sceneList[0]?.id || null
       )
     } catch (err) {
       setError(t.reader.openFailed)
@@ -141,7 +147,7 @@ export default function StoryReaderPage() {
     let active = true
 
     async function loadChoices() {
-      if (!currentSceneId) {
+      if (!currentSceneId || currentScene?.is_ending || story?.status === 'completed') {
         setChoices([])
         return
       }
@@ -158,7 +164,7 @@ export default function StoryReaderPage() {
 
     loadChoices()
     return () => { active = false }
-  }, [storyId, currentSceneId, showToast, t])
+  }, [storyId, currentSceneId, currentScene?.is_ending, story?.status, showToast, t])
 
   // Fetch dynamic AI choices for the current scene (Phase 5)
   useEffect(() => {
@@ -166,7 +172,7 @@ export default function StoryReaderPage() {
     const controller = new AbortController()
 
     async function loadDynamicChoices() {
-      if (!currentSceneId) {
+      if (!currentSceneId || currentScene?.is_ending || story?.status === 'completed') {
         setDynamicChoices([])
         return
       }
@@ -341,15 +347,27 @@ export default function StoryReaderPage() {
         scenesApi.list(storyId),
       ])
 
+      const sceneList = getList(sceneData)
       setStory(storyData)
       setRuntime(state)
-      setScenes(getList(sceneData))
-      const nextSceneId = result.current_scene_id || state.current_scene_id
+      setScenes(sceneList)
+      const nextSceneId = result?.current_scene_id || state?.current_scene_id
       setCurrentSceneId(nextSceneId)
+      if (Array.isArray(result?.achieved_endings) && result.achieved_endings.length > 0) {
+        setAchievedEndings(result.achieved_endings)
+      }
       showToast(t.ui.choiceSaved, 'success')
 
-      // Post-action AI narrative continuation
-      triggerNarrativeContinuation({ choice_text: choice.choice_text })
+      const nextScene = sceneList.find((s) => String(s.id) === String(nextSceneId))
+      const reachedTerminal = Boolean(
+        result?.is_ending ||
+        nextScene?.is_ending ||
+        storyData?.status === 'completed' ||
+        (Array.isArray(result?.achieved_endings) && result.achieved_endings.length > 0)
+      )
+      if (!reachedTerminal) {
+        triggerNarrativeContinuation({ choice_text: choice.choice_text })
+      }
     } catch (err) {
       showToast(t.reader.applyChoiceFailed, 'error')
     } finally {
@@ -374,15 +392,28 @@ export default function StoryReaderPage() {
           scenesApi.list(storyId),
         ])
 
+        const sceneList = getList(sceneData)
         setStory(storyData)
         setRuntime(state)
-        setScenes(getList(sceneData))
-        const nextSceneId = res.story_action_result?.current_scene_id || state.current_scene_id
+        setScenes(sceneList)
+        const actionResult = res.story_action_result
+        const nextSceneId = actionResult?.current_scene_id || state?.current_scene_id
         setCurrentSceneId(nextSceneId)
+        if (Array.isArray(actionResult?.achieved_endings) && actionResult.achieved_endings.length > 0) {
+          setAchievedEndings(actionResult.achieved_endings)
+        }
         showToast(t.ui.actionResponse, 'success')
 
-        // Post-action AI narrative continuation
-        triggerNarrativeContinuation({ choice_text: dynamicChoice.choice_text })
+        const nextScene = sceneList.find((s) => String(s.id) === String(nextSceneId))
+        const reachedTerminal = Boolean(
+          actionResult?.is_ending ||
+          nextScene?.is_ending ||
+          storyData?.status === 'completed' ||
+          (Array.isArray(actionResult?.achieved_endings) && actionResult.achieved_endings.length > 0)
+        )
+        if (!reachedTerminal) {
+          triggerNarrativeContinuation({ choice_text: dynamicChoice.choice_text })
+        }
       } else if (res.status === 'rejected') {
         setValidationError(t.reader.actionRejected)
         showToast(t.reader.actionRejected, 'error')
@@ -421,15 +452,28 @@ export default function StoryReaderPage() {
           scenesApi.list(storyId),
         ])
 
+        const sceneList = getList(sceneData)
         setStory(storyData)
         setRuntime(state)
-        setScenes(getList(sceneData))
-        const nextSceneId = res.story_action_result?.current_scene_id || state.current_scene_id
+        setScenes(sceneList)
+        const actionResult = res.story_action_result
+        const nextSceneId = actionResult?.current_scene_id || state?.current_scene_id
         setCurrentSceneId(nextSceneId)
+        if (Array.isArray(actionResult?.achieved_endings) && actionResult.achieved_endings.length > 0) {
+          setAchievedEndings(actionResult.achieved_endings)
+        }
         showToast(t.ui.actionUnfolds, 'success')
 
-        // Post-action AI narrative continuation
-        triggerNarrativeContinuation({ free_text: trimmed })
+        const nextScene = sceneList.find((s) => String(s.id) === String(nextSceneId))
+        const reachedTerminal = Boolean(
+          actionResult?.is_ending ||
+          nextScene?.is_ending ||
+          storyData?.status === 'completed' ||
+          (Array.isArray(actionResult?.achieved_endings) && actionResult.achieved_endings.length > 0)
+        )
+        if (!reachedTerminal) {
+          triggerNarrativeContinuation({ free_text: trimmed })
+        }
       } else if (res.status === 'ambiguous') {
         setClarificationMessage(t.reader.clarifyAction)
       } else if (res.status === 'rejected') {
@@ -472,7 +516,7 @@ export default function StoryReaderPage() {
               onClick={loadStory}
               className="rounded-lg bg-[#A33B42] px-5 py-2 text-xs font-semibold text-white hover:bg-[#702B34] transition"
             >
-              {t.reader.tryAgain}
+              {t.reader.tryAgain || 'Retry'}
             </button>
             <Link
               to="/dashboard"
@@ -487,7 +531,35 @@ export default function StoryReaderPage() {
   }
 
   const { speaker, dialogue, narration } = parseSceneContent(currentScene?.content)
-  const isEnding = Boolean(currentScene?.is_ending)
+  const isEnding = Boolean(
+    currentScene?.is_ending ||
+    story?.status === 'completed' ||
+    achievedEndings.length > 0
+  )
+
+  if (!isEnding && !currentScene) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#101317] px-6 text-[#F1EEE8]">
+        <div className="max-w-md rounded-2xl border border-white/10 bg-[#171C21] p-8 text-center shadow-2xl">
+          <p className="text-sm text-[#A33B42] font-semibold">{t.reader.openFailed}</p>
+          <div className="mt-6 flex justify-center gap-4">
+            <button
+              onClick={loadStory}
+              className="rounded-lg bg-[#A33B42] px-5 py-2 text-xs font-semibold text-white hover:bg-[#702B34] transition"
+            >
+              {t.reader.tryAgain || 'Retry'}
+            </button>
+            <Link
+              to="/dashboard"
+              className="rounded-lg border border-white/10 px-5 py-2 text-xs text-[#858A8D] hover:text-white transition"
+            >
+              {t.reader.returnDashboard}
+            </Link>
+          </div>
+        </div>
+      </main>
+    )
+  }
 
   // Priority chain: scene dynamic image → story cover image → static resolver
   const resolvedBackground = (() => {
@@ -610,6 +682,7 @@ export default function StoryReaderPage() {
               currentScene={currentScene}
               runtime={runtime}
               scenes={scenes}
+              achievedEndings={achievedEndings}
               onOpenTimeline={() => setTimelineModalOpen(true)}
               onOpenGraph={() => setGraphModalOpen(true)}
               onOpenMemories={() => setMemoriesModalOpen(true)}

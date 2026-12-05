@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { endingsApi } from '../../api/client'
 import { useLanguage } from '../../context/LanguageContext'
@@ -8,15 +8,20 @@ export default function EndingScreen({
   currentScene,
   runtime,
   scenes = [],
+  achievedEndings = [],
   onOpenTimeline,
   onOpenGraph,
   onOpenMemories,
 }) {
   const { t } = useLanguage()
   const labels = t.ending
-  const [matchingEnding, setMatchingEnding] = useState(null)
+  const [matchingEnding, setMatchingEnding] = useState(() => achievedEndings[0] || null)
 
   useEffect(() => {
+    if (achievedEndings.length > 0) {
+      setMatchingEnding(achievedEndings[0])
+      return
+    }
     if (!story?.id) return
     let active = true
 
@@ -24,8 +29,16 @@ export default function EndingScreen({
       try {
         const list = await endingsApi.list(story.id)
         if (active && Array.isArray(list) && list.length > 0) {
-          // If any ending definition matches or exists for this story
-          setMatchingEnding(list[0])
+          const sceneLoc = (currentScene?.location || '').trim().toLowerCase()
+          const worldVars = runtime?.world_state || {}
+          const matched =
+            list.find((e) => sceneLoc && (e.name || '').trim().toLowerCase() === sceneLoc) ||
+            list.find((e) => {
+              const conds = e.conditions && typeof e.conditions === 'object' ? Object.entries(e.conditions) : []
+              return conds.length > 0 && conds.every(([k, v]) => worldVars[k] === v || worldVars[`hidden_${k}`] === v)
+            }) ||
+            list[0]
+          setMatchingEnding(matched)
         }
       } catch {
         // Fallback silently to scene-derived ending presentation
@@ -36,11 +49,13 @@ export default function EndingScreen({
     return () => {
       active = false
     }
-  }, [story?.id])
+  }, [story?.id, currentScene?.location, achievedEndings, runtime?.world_state])
 
   const turn = runtime?.turn_number ?? 1
   const yugen = runtime?.yugen_meter ?? 50
-  const charCount = Object.keys(runtime?.characters || {}).length
+  const charCount = Array.isArray(runtime?.characters)
+    ? runtime.characters.length
+    : Object.keys(runtime?.characters || {}).length
   const sceneCount = scenes.length || 1
 
   const endingTitle = matchingEnding?.name || currentScene?.location || labels.finalThreshold
@@ -226,7 +241,7 @@ export default function EndingScreen({
 
             {/* 5. Begin New Story */}
             <Link
-              to="/create"
+              to="/stories/new"
               className="w-full sm:w-auto rounded-xl border border-[#C4AD88]/40 bg-transparent px-6 py-3.5 text-xs font-medium uppercase tracking-wider text-[#C4AD88] hover:bg-[#C4AD88]/10 hover:border-[#C4AD88] transition text-center"
             >
               {labels.beginJourney} →
