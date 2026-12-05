@@ -19,6 +19,24 @@ function getList(data) {
   return []
 }
 
+function findCharacterByName(characters, speakerName) {
+  if (!characters || !speakerName) return null
+  const target = String(speakerName).trim().toLowerCase()
+  if (Array.isArray(characters)) {
+    return characters.find((c) => (c?.name || '').trim().toLowerCase() === target) || null
+  }
+  if (typeof characters === 'object') {
+    for (const [key, value] of Object.entries(characters)) {
+      if (!value || typeof value !== 'object') continue
+      const candidateName = (value.name || key || '').trim().toLowerCase()
+      if (candidateName === target) {
+        return { name: value.name || key, ...value }
+      }
+    }
+  }
+  return null
+}
+
 function getSceneBackground(location = '') {
   const loc = location.toLowerCase()
   if (loc.includes('station') || loc.includes('platform')) return '/assets/backgrounds/landing-hero.png'
@@ -751,9 +769,7 @@ export default function StoryReaderPage() {
 
                 {/* Speaker Tag & Dialogue (if separated) */}
                 {dialogue && (() => {
-                  const matchedChar = (runtime?.characters || []).find(
-                    (c) => (c?.name || '').toLowerCase() === (speaker || '').toLowerCase()
-                  )
+                  const matchedChar = findCharacterByName(runtime?.characters, speaker)
                   return (
                     <div className="mb-6 flex items-start gap-3.5 rounded-xl border border-[#A33B42]/30 bg-[#1B2228]/80 p-5 shadow-inner">
                       {matchedChar?.portrait_image_url ? (
@@ -818,9 +834,7 @@ export default function StoryReaderPage() {
                     {aiNarrative.dialogue && aiNarrative.dialogue.length > 0 && (
                       <div className="space-y-2 my-3">
                         {aiNarrative.dialogue.map((d, i) => {
-                          const matchedChar = (runtime?.characters || []).find(
-                            (c) => (c?.name || '').toLowerCase() === (d?.character_name || '').toLowerCase()
-                          )
+                          const matchedChar = findCharacterByName(runtime?.characters, d?.character_name)
                           return (
                             <div key={i} className="flex items-start gap-3 rounded-xl border border-[#C4AD88]/20 bg-[#1B2228]/60 p-4">
                               {matchedChar?.portrait_image_url ? (

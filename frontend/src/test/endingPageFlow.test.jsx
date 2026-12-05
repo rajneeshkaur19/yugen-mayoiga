@@ -140,11 +140,40 @@ describe('Ending Page Lifecycle & Regression Tests', () => {
   it('shows recoverable error screen when an active story has no valid current scene', async () => {
     storiesApi.get.mockResolvedValue({ id: 12, title: 'Broken Story', status: 'active' })
     scenesApi.list.mockResolvedValue([])
-    stateApi.get.mockResolvedValue({ current_scene_id: null, turn_number: 1, yugen_meter: 50, characters: [] })
+    stateApi.get.mockResolvedValue({ current_scene_id: null, turn_number: 1, yugen_meter: 50, characters: {} })
 
     renderReader('/stories/12')
 
     expect(await screen.findByRole('button', { name: /Try Again|Retry/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Return|Dashboard/i })).toHaveAttribute('href', '/dashboard')
+  })
+
+  it('renders active scene dialogue cleanly when runtime.characters is a backend dictionary object', async () => {
+    storiesApi.get.mockResolvedValue({ id: 4494, title: 'house', status: 'active', story_language: 'French' })
+    scenesApi.list.mockResolvedValue([
+      {
+        id: 13132,
+        scene_number: 6,
+        location: 'Le Sanctum Intérieur',
+        mood: 'Profond et résonnant',
+        content: 'Aoi: "Yūgen—La beauté subtile des mystères."\nLes lanternes s’illuminent.',
+        is_ending: false,
+      },
+    ])
+    stateApi.get.mockResolvedValue({
+      current_scene_id: 13132,
+      turn_number: 6,
+      yugen_meter: 50,
+      characters: {
+        Aoi: { name: 'Aoi', role: 'Archivist', portrait_image_url: '/api/generated-images/aoi_4494.png' },
+      },
+    })
+    choicesApi.list.mockResolvedValue([{ id: 1, choice_text: 'Allumer la flamme' }])
+
+    renderReader('/stories/4494')
+
+    expect(await screen.findByText(/Les lanternes s’illuminent/i)).toBeInTheDocument()
+    const portrait = screen.getByAltText('Aoi')
+    expect(portrait).toHaveAttribute('src', '/api/generated-images/aoi_4494.png')
   })
 })
