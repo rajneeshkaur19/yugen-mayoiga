@@ -148,6 +148,12 @@ class DynamicChoiceGenerator:
             )
 
         max_choices = max(1, min(5, max_choices))
+        if context.current_scene and context.current_scene.is_ending:
+            return DynamicChoiceSet(
+                choices=[],
+                generation_status=ChoiceGenerationStatus.SUCCESS,
+                generation_metadata={"is_ending": True, "generated_count": 0},
+            )
         existing_choice_texts = [ec.strip().lower() for ec in (existing_choices or []) if ec]
 
         provider = self._resolve_provider()
@@ -160,19 +166,25 @@ class DynamicChoiceGenerator:
         if self._provider is None:
             self._bound_default_provider(provider)
 
+        is_hindi = (context.story_language or "").strip().lower() == "hindi"
         prompt = build_choice_user_prompt(
             context=context,
             existing_choices=existing_choices,
             max_choices=max_choices,
         )
 
+        choice_max_tokens = (
+            280
+            if is_hindi
+            else (200 if context.story_language in ("Japanese", "French") else 160)
+        )
         try:
             with pipeline_timer("Dynamic Choice Generation", {"max_choices": max_choices}) as timer_info:
                 try:
                     raw_output, tokens_used = provider.generate(
                         prompt=prompt,
                         system_instruction=CHOICE_SYSTEM_INSTRUCTION,
-                        max_tokens=160,
+                        max_tokens=choice_max_tokens,
                     )
                 except TypeError:
                     raw_output, tokens_used = provider.generate(
@@ -192,16 +204,50 @@ class DynamicChoiceGenerator:
             try:
                 parsed_json = _parse_json_robust(raw_output)
             except json.JSONDecodeError as exc:
-                return DynamicChoiceSet(
-                    choices=[],
-                    generation_status=ChoiceGenerationStatus.FAILED,
-                    generation_metadata={"error": f"Invalid JSON from provider: {exc}"},
+                metadata = getattr(provider, "last_response_metadata", {})
+                compact_prompt = (
+                    f"{prompt}\n\nCOMPACT RETRY: Return only 1-2 distinct choices as single-line JSON. "
+                    "Use a short choice_text value under 40 characters. "
+                    "No extra fields, and close every string and bracket."
                 )
+                try:
+                    retry_raw, retry_tokens = provider.generate(
+                        prompt=compact_prompt,
+                        system_instruction=CHOICE_SYSTEM_INSTRUCTION,
+                        max_tokens=128 if is_hindi else 96,
+                    )
+                    if retry_raw and retry_raw.strip():
+                        parsed_json = _parse_json_robust(retry_raw)
+                        tokens_used = retry_tokens
+                    else:
+                        raise json.JSONDecodeError(
+                            "Compact retry returned empty response",
+                            "",
+                            0,
+                        )
+                except (TypeError, json.JSONDecodeError, AIProviderError, AITimeoutError) as retry_exc:
+                    return DynamicChoiceSet(
+                        choices=[],
+                        generation_status=ChoiceGenerationStatus.FAILED,
+                        generation_metadata={
+                            "error": f"Invalid JSON from provider: {exc}",
+                            "compact_retry_error": str(retry_exc),
+                            "ollama_done_reason": metadata.get("done_reason"),
+                            "ollama_eval_count": metadata.get("eval_count"),
+                            "fallback": False,
+                        },
+                    )
 
             # Extract list of choice dicts
             raw_choices: list[dict] = []
             if isinstance(parsed_json, dict) and "choices" in parsed_json:
                 raw_choices = parsed_json["choices"]
+                if not isinstance(raw_choices, list):
+                    return DynamicChoiceSet(
+                        choices=[],
+                        generation_status=ChoiceGenerationStatus.FAILED,
+                        generation_metadata={"error": "Unexpected 'choices' field type; expected list."},
+                    )
             elif isinstance(parsed_json, list):
                 raw_choices = parsed_json
             else:
@@ -209,6 +255,13 @@ class DynamicChoiceGenerator:
                     choices=[],
                     generation_status=ChoiceGenerationStatus.FAILED,
                     generation_metadata={"error": "Unexpected JSON structure; expected 'choices' list."},
+                )
+
+            if not raw_choices:
+                return DynamicChoiceSet(
+                    choices=[],
+                    generation_status=ChoiceGenerationStatus.FAILED,
+                    generation_metadata={"error": "Provider returned empty choices list for non-ending scene."},
                 )
 
             validated_choices: list[DynamicChoice] = []
@@ -219,14 +272,32 @@ class DynamicChoiceGenerator:
                     continue
 
                 # Ensure transient ID and scene binding
-                cid = str(item.get("choice_id") or f"dynamic_ai_{idx}")
-                text = str(item.get("choice_text") or "").strip()
-                intent = str(item.get("action_intent") or "inspect").strip().lower()
+                cid = str(item.get("choice_id") or f"dynamic_ai_{idx}").strip()
+                raw_text_val = item.get("choice_text")
+                text = raw_text_val.strip() if isinstance(raw_text_val, str) else ""
+                intent = str(item.get("action_intent") or "").strip().lower()
                 target = item.get("target")
                 approach = item.get("approach")
                 risk = item.get("risk_level")
 
-                if not text:
+                if not cid or not text:
+                    continue
+
+                if isinstance(target, str) and target.strip().lower() in ("", "null", "none", "nil", "n/a"):
+                    target = None
+                if isinstance(approach, str) and approach.strip().lower() in ("", "null", "none", "nil", "n/a"):
+                    approach = None
+
+                allowed_choice_intents = {
+                    "inspect", "examine", "check", "observe", "read", "scrutinize", "look",
+                    "speak", "talk", "ask", "tell", "whisper", "question", "comfort",
+                    "search", "investigate", "explore", "feel",
+                    "use", "open", "unlock", "light", "ignite", "ring", "drink", "apply",
+                    "move", "walk", "step", "approach", "enter", "retreat", "flee",
+                    "take", "grab", "pick up", "pocket", "retrieve",
+                    "wait", "listen", "pause", "hesitate", "hide", "touch", "wipe",
+                }
+                if intent not in allowed_choice_intents:
                     continue
 
                 # Ensure compatibility with strict schema bounds (Phi-3 descriptive outputs)

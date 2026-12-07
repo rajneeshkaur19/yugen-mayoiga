@@ -98,6 +98,9 @@ class CharacterContext(BaseModel):
     secrets: list[Any] = Field(default_factory=list)
     emotions: CharacterEmotionContext
     traits: Optional[CharacterTraitsContext] = None
+    scene_presence: Literal["required", "present", "absent", "may_be_present"] = (
+        "may_be_present"
+    )
 
 
 # ---------------------------------------------------------------------------

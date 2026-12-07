@@ -136,6 +136,202 @@ def _parse_narrative_result(
         ) from exc
 
 
+def _compute_narrative_max_tokens(provider: BaseLLMProvider, story_language: str) -> tuple[int, bool]:
+    """Return (max_tokens, is_local_like) tailored to provider and language script density."""
+    is_local = isinstance(provider, OllamaProvider)
+    if not is_local and hasattr(provider, "providers"):
+        is_local = any(isinstance(p, OllamaProvider) for p in getattr(provider, "providers", []))
+    is_hindi = (story_language or "").strip().lower() == "hindi"
+    if is_local:
+        # Bounded local budgets avoid 60-second timeouts and truncated JSON while
+        # 2-3 short paragraphs remain sufficient for scene continuity.
+        return (220 if is_hindi else 220), True
+    return (448 if is_hindi else 360), False
+
+
+_CHARACTER_NAME_ALIASES: dict[str, tuple[str, ...]] = {
+    "chiyo": ("chiyo", "चियो"),
+    "aiko": ("aiko", "ऐको", "आइको"),
+    "eleanor": ("eleanor", "एलेनोर"),
+    "lucie": ("lucie", "ल्यूसी"),
+}
+
+
+def _character_name_present(name: str, text: str) -> bool:
+    """Return True when character name (or its localized script form) appears in text."""
+    low = text.casefold()
+    key = name.strip().casefold()
+    if key in low:
+        return True
+    return any(alias in low for alias in _CHARACTER_NAME_ALIASES.get(key, ()))
+
+
+def _character_names_required_in_scene(context: StoryAIContext) -> list[str]:
+    """Return only characters marked required/present; absent and uncertain are excluded."""
+    required: list[str] = []
+    for character in context.characters:
+        name = (character.name or "").strip()
+        if not name:
+            continue
+        if getattr(character, "scene_presence", "may_be_present") in (
+            "required",
+            "present",
+        ):
+            required.append(name)
+    return required
+
+
+def _build_compact_hindi_prompt(context: StoryAIContext) -> str:
+    """Build a bounded Hindi continuation prompt while preserving continuity canon."""
+    runtime = context.runtime
+    scene = context.current_scene
+    brief = context.story_generation_brief
+
+    parts = [
+        "हिंदी कथा निरंतरता:",
+        f"शीर्षक: {context.story_title}",
+        f"शैली: {context.story_genre}",
+        f"माहौल: {context.story_tone}",
+        f"सीज़न: {context.story_season}",
+    ]
+    if brief and brief.premise:
+        parts.append(f"मूल कथानक: {brief.premise}")
+    if brief and brief.setting_name:
+        parts.append(f"स्थान: {brief.setting_name}")
+    if scene:
+        parts.append(f"वर्तमान दृश्य: {scene.location} | भाव: {scene.mood}")
+        if scene.id in context.generated_scene_ids and scene.content:
+            parts.append(f"पिछली स्थापित दृश्य सामग्री: {scene.content[-700:]}")
+    if context.previous_scene and context.previous_scene.id in context.generated_scene_ids:
+        parts.append(
+            f"पूर्व दृश्य: {context.previous_scene.location} | "
+            f"{context.previous_scene.content[-700:]}"
+        )
+    for beat in context.established_narrative[-4:]:
+        parts.append(
+            f"बना हुआ तथ्य: Turn {beat.turn_number}, "
+            f"{beat.location}: {beat.summary}"
+        )
+    for character in context.characters[:3]:
+        presence = getattr(character, "scene_presence", "may_be_present")
+        if presence in ("absent", "may_be_present"):
+            continue
+        parts.append(
+            f"पात्र: {character.name} | भूमिका: {character.role} "
+            f"| पृष्ठभूमि: {character.background or 'अज्ञात'} "
+            f"| विश्वास: {character.emotions.trust}/100"
+        )
+    if context.relevant_memories:
+        parts.append(
+            "स्थापित स्मृतियां: "
+            + " | ".join(memory.event for memory in context.relevant_memories[:3])
+        )
+    if runtime.world_state:
+        parts.append(
+            "विश्व स्थिति: "
+            + json.dumps(runtime.world_state, ensure_ascii=False)
+        )
+    if context.player_input:
+        player_action = (
+            context.player_input.choice_text
+            or context.player_input.free_text
+            or context.player_input.parsed_action
+        )
+        if player_action:
+            parts.append(f"खिलाड़ी की क्रिया: {player_action}")
+
+    required_names = _character_names_required_in_scene(context)
+    if required_names:
+        parts.append(
+            "अनिवार्य उपस्थित पात्र (कथा में नाम अवश्य लिखें): "
+            + " | ".join(required_names)
+        )
+
+    parts.append(
+        "कार्य: केवल देवनागरी हिंदी में 1-2 छोटे, भावपूर्ण वाक्य लिखें। "
+        "स्थापित तथ्य न बदलें और नई विरोधाभासी घटना न जोड़ें। "
+        "सिर्फ JSON लौटाएं: "
+        '{"narrative_text":"...","scene_title":"...","scene_mood":"..."}'
+    )
+    return "\n".join(parts)
+
+
+def _build_compact_localized_prompt(context: StoryAIContext) -> str:
+    """Build a short continuity-preserving prompt for local EN/JA/FR generation."""
+    scene = context.current_scene
+    brief = context.story_generation_brief
+    language = context.story_language
+    parts = [
+        f"Story: {context.story_title}",
+        f"Genre: {context.story_genre}",
+        f"Tone: {context.story_tone}",
+        f"Season: {context.story_season}",
+        f"Language: {language}",
+    ]
+    if brief and brief.premise:
+        parts.append(f"Premise: {brief.premise}")
+    if brief and brief.setting_name:
+        parts.append(f"Setting: {brief.setting_name}")
+    if scene:
+        parts.append(f"Current scene: {scene.location} | Mood: {scene.mood}")
+        if scene.id in context.generated_scene_ids and scene.content:
+            parts.append(f"Established scene: {scene.content[-700:]}")
+    if context.previous_scene and context.previous_scene.id in context.generated_scene_ids:
+        parts.append(
+            f"Previous scene: {context.previous_scene.location} | "
+            f"{context.previous_scene.content[-700:]}"
+        )
+    for beat in context.established_narrative[-4:]:
+        parts.append(
+            f"Established fact: Turn {beat.turn_number}, "
+            f"{beat.location}: {beat.summary}"
+        )
+    for character in context.characters[:3]:
+        presence = getattr(character, "scene_presence", "may_be_present")
+        if presence in ("absent", "may_be_present"):
+            continue
+        parts.append(
+            f"Character: {character.name} | Role: {character.role} "
+            f"| Background: {character.background or 'Unknown'} "
+            f"| Trust: {character.emotions.trust}/100"
+        )
+    if context.relevant_memories:
+        parts.append(
+            "Established memories: "
+            + " | ".join(memory.event for memory in context.relevant_memories[:3])
+        )
+    if context.runtime.world_state:
+        parts.append(
+            "World state: "
+            + json.dumps(context.runtime.world_state, ensure_ascii=False)
+        )
+    if context.player_input:
+        player_action = (
+            context.player_input.choice_text
+            or context.player_input.free_text
+            or context.player_input.parsed_action
+        )
+        if player_action:
+            parts.append(f"Player action: {player_action}")
+    required_names = _character_names_required_in_scene(context)
+    if required_names:
+        parts.append(
+            "Established characters present in this scene: "
+            + " | ".join(required_names)
+        )
+        parts.append(
+            "You MUST include each required present character naturally in the passage and preserve their exact name. "
+            "Do not introduce characters marked absent or invent knowledge they do not have."
+        )
+    parts.append(language_script_directive(language))
+    parts.append(
+        "Write 1-2 short atmospheric sentences in the requested language. "
+        "Preserve established facts and do not invent contradictions. "
+        'Return only: {"narrative_text":"...","scene_title":"...","scene_mood":"..."}'
+    )
+    return "\n".join(parts)
+
+
 class NarrativeGenerator:
     """AI Narrative Generator orchestrating prompt construction and LLM generation."""
 
@@ -327,13 +523,39 @@ class NarrativeGenerator:
             )
 
         # 1. Assemble prompt
+        provider = self.provider
+        narrative_max_tokens, is_local = _compute_narrative_max_tokens(
+            provider,
+            context.story_language,
+        )
         system_inst = system_instruction_override or SYSTEM_INSTRUCTION
-        user_prompt = build_narrative_user_prompt(context)
+        if is_local and not system_instruction_override:
+            if (context.story_language or "").strip().lower() == "hindi":
+                system_inst = (
+                    "आप हिंदी कथा के लिए संक्षिप्त संरचित लेखक हैं। "
+                    "देवनागरी हिंदी में 1-2 छोटे वाक्य लिखें; यदि कोई आवश्यक पात्र नाम दिया हो, तो उसे कथा में अवश्य सम्मिलित करें। "
+                    "सिर्फ यह JSON लौटाएं: "
+                    '{"narrative_text":"...","scene_title":"...","scene_mood":"..."} '
+                    "कोई Markdown, अतिरिक्त पाठ, या अधूरा JSON नहीं।"
+                )
+            else:
+                system_inst = (
+                    f"{system_inst}\n\n"
+                    "CONCISE STRUCTURED OUTPUT: Keep narrative_text to 1-2 short sentences, "
+                    "keep scene_title/scene_location/scene_mood brief, and close the JSON completely."
+                )
+        story_language = (context.story_language or "").strip().lower()
+        is_hindi_local = is_local and story_language == "hindi"
+        if is_local and story_language == "hindi":
+            user_prompt = _build_compact_hindi_prompt(context)
+        elif is_local:
+            user_prompt = _build_compact_localized_prompt(context)
+        else:
+            user_prompt = build_narrative_user_prompt(context)
+        if is_local and not is_hindi_local:
+            user_prompt = f"{user_prompt}\n\n{language_script_directive(context.story_language)}"
 
         # 2. Invoke provider with bounded token limit and latency telemetry
-        provider = self.provider
-        is_local = isinstance(provider, OllamaProvider)
-        narrative_max_tokens = 256 if is_local else 280
         with pipeline_timer("Narrative Generation") as timer_info:
             raw_text, tokens = self._provider_generate(
                 provider,
@@ -344,7 +566,129 @@ class NarrativeGenerator:
             timer_info["model"] = provider.model_name
             timer_info["tokens"] = tokens
 
-        result = _parse_narrative_result(raw_text, tokens, provider.model_name)
+        try:
+            result = _parse_narrative_result(raw_text, tokens, provider.model_name)
+        except AIResponseValidationError as parse_error:
+            if not is_local:
+                raise
+
+            metadata = getattr(provider, "last_response_metadata", {})
+            done_reason = metadata.get("done_reason")
+            eval_count = metadata.get("eval_count")
+            was_output_limited = (
+                done_reason == "length"
+                or (isinstance(eval_count, int) and eval_count >= narrative_max_tokens)
+            )
+            if not was_output_limited:
+                raise
+
+            if is_hindi_local:
+                recovery_prompt = (
+                    _build_compact_hindi_prompt(context)
+                    + "\n\nअत्यंत संक्षिप्त सुधार: केवल एक पूर्ण हिंदी वाक्य और "
+                    "छोटे title/mood के साथ पूरा वैध JSON लौटाएं।"
+                )
+            else:
+                recovery_prompt = (
+                    _build_compact_localized_prompt(context)
+                    + f"\n\nCOMPACT RECOVERY: Return 1 complete sentence in {context.story_language} "
+                    "with brief scene_title/scene_mood as a complete valid JSON object."
+                )
+            recovery_raw, recovery_tokens = self._provider_generate(
+                provider,
+                recovery_prompt,
+                system_inst,
+                160,
+            )
+            try:
+                result = _parse_narrative_result(
+                    recovery_raw,
+                    recovery_tokens,
+                    provider.model_name,
+                )
+            except AIResponseValidationError as recovery_error:
+                lang_label = "Hindi" if is_hindi_local else context.story_language
+                raise AIResponseValidationError(
+                    f"{lang_label} narrative JSON remained truncated after one bounded compact recovery attempt.",
+                    details={
+                        "initial_done_reason": done_reason,
+                        "initial_eval_count": eval_count,
+                        "initial_response": raw_text[:500],
+                        "recovery_error": str(recovery_error),
+                        "raw_recovery_response": recovery_raw[:500],
+                    },
+                ) from recovery_error
+
+        if is_local:
+            present_names = _character_names_required_in_scene(context)
+            missing_name = next(
+                (
+                    name for name in present_names
+                    if not _character_name_present(
+                        name,
+                        result.narrative_text
+                        + " "
+                        + " ".join(item.character_name for item in result.dialogue),
+                    )
+                ),
+                None,
+            )
+            if missing_name:
+                if is_hindi_local:
+                    continuity_prompt = (
+                        user_prompt
+                        + f"\nअनिवार्य सुधार: कथा में पात्र '{missing_name}' का नाम "
+                        f"अवश्य लिखें और स्थापित विश्व-स्थिति तथा तथ्य बनाए रखें।"
+                    )
+                else:
+                    continuity_prompt = (
+                        user_prompt
+                        + f"\nCONTINUITY CORRECTION: Name the established character "
+                        f"'{missing_name}' naturally in the passage. Preserve their role, "
+                        "current knowledge, and all established world-state facts."
+                    )
+                try:
+                    corrected_raw, corrected_tokens = self._provider_generate(
+                        provider,
+                        continuity_prompt,
+                        system_inst,
+                        220 if is_hindi_local else 160,
+                    )
+                    corrected_result = _parse_narrative_result(
+                        corrected_raw,
+                        corrected_tokens,
+                        provider.model_name,
+                    )
+                    corrected_text = corrected_result.narrative_text
+                    corrected_dialogue = " ".join(
+                        item.character_name for item in corrected_result.dialogue
+                    )
+                    if _character_name_present(
+                        missing_name,
+                        corrected_text + " " + corrected_dialogue,
+                    ):
+                        result = corrected_result
+                    else:
+                        raise AIResponseValidationError(
+                            "Narrative continuity correction did not preserve the established character.",
+                            details={
+                                "missing_character": missing_name,
+                                "raw_response": corrected_raw[:500],
+                            },
+                        )
+                except (
+                    AIEmptyResponseError,
+                    AIResponseValidationError,
+                    AIProviderError,
+                    AITimeoutError,
+                ) as continuity_error:
+                    raise AIResponseValidationError(
+                        "Narrative continuity correction failed to preserve established character.",
+                        details={
+                            "missing_character": missing_name,
+                            "continuity_error": str(continuity_error),
+                        },
+                    ) from continuity_error
 
         is_lang_valid, lang_err = validate_output_language(
             result.narrative_text,

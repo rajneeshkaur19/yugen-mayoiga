@@ -12,12 +12,16 @@ from typing import Optional
 from backend.app.ai.language_guard import language_script_directive
 from backend.app.ai.schemas import StoryAIContext
 
-CHOICE_SYSTEM_INSTRUCTION = """You are the choice designer for Yūgen Mayoiga. Generate 2-4 vivid, context-specific choices grounded in the current scene, previous decisions, and the story's selected Genre, Tone, Theme, and Language. No generic filler ("Look around", "Wait"). Each choice must be sensory, evocative, and unique. Never duplicate existing choices.
+CHOICE_SYSTEM_INSTRUCTION = """You are the choice designer for Yūgen Mayoiga. Generate 2-3 vivid, context-specific choices grounded in the current scene and the story's Genre, Tone, Theme, and Language. No generic filler ("Look around", "Wait"). Never duplicate existing choices.
 
-Output ONLY valid JSON with this exact structure — no markdown, no explanation:
-{"choices":[{"choice_id":"dynamic_ai_1","choice_text":"<under 120 chars>","action_intent":"inspect","target":"<string or null>","approach":"<string or null>","risk_level":"low"}]}
+Output ONLY a single-line compact JSON object (no markdown, no newlines, no explanation):
+{"choices":[{"choice_id":"dynamic_ai_1","choice_text":"<concise text under 70 chars>","action_intent":"inspect","target":"<string or null>","approach":"<string or null>","risk_level":"low"}]}
 
-Fields: choice_id (string), choice_text (<120 chars), action_intent (inspect/speak/search/use/move/take/wait), target (string|null), approach (string|null), risk_level (low|medium|high).
+Rules:
+- Keep choice_text under 70 characters in the requested Story Language.
+- action_intent MUST be one of: inspect, speak, search, use, move, take, wait.
+- risk_level MUST be one of: low, medium, high.
+- Use JSON null (never "null") when target or approach is absent.
 """
 
 

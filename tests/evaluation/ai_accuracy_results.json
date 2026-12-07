@@ -1,0 +1,5555 @@
+{
+  "summary": {
+    "total_dataset_cases": 208,
+    "executed_cases": 120,
+    "not_tested_budget_bounded": 88,
+    "live_qwen3_cases": 31,
+    "live_provider_invoked_cases": 31,
+    "deterministic_guardrail_cases": 89,
+    "provider_probes": {
+      "ollama": {
+        "status": "AVAILABLE",
+        "model": "qwen3:4b-q4_K_M",
+        "latency_s": 3.248,
+        "tokens": 6,
+        "error": null
+      }
+    },
+    "image_pipeline_probe": {
+      "status": "SKIPPED",
+      "reason": "Image-generation probing is outside this M1 benchmark run"
+    },
+    "overall_tested": {
+      "count": 120,
+      "pass": 117,
+      "partial": 1,
+      "fail": 2,
+      "accuracy_pct": 98.17,
+      "avg_score_5": 4.91
+    },
+    "overall_live_qwen3": {
+      "count": 31,
+      "pass": 28,
+      "partial": 1,
+      "fail": 2,
+      "accuracy_pct": 92.9,
+      "avg_score_5": 4.65
+    },
+    "overall_deterministic_guardrails": {
+      "count": 89,
+      "pass": 89,
+      "partial": 0,
+      "fail": 0,
+      "accuracy_pct": 100.0,
+      "avg_score_5": 5.0
+    },
+    "overall_weighted_score_5": 4.67,
+    "overall_weighted_accuracy_pct": 93.32,
+    "live_json_validity_pct": 96.77,
+    "live_median_latency_s": 40.61,
+    "live_p95_latency_s": 117.837,
+    "live_timeout_count": 0,
+    "live_timeout_rate_pct": 0.0,
+    "live_truncation_count": 0,
+    "live_truncation_rate_pct": 0.0,
+    "live_latency_by_language": {
+      "English": {
+        "median_s": 45.998,
+        "p95_s": 86.647
+      },
+      "Hindi": {
+        "median_s": 58.52,
+        "p95_s": 117.837
+      },
+      "Japanese": {
+        "median_s": 24.075,
+        "p95_s": 53.368
+      },
+      "French": {
+        "median_s": 41.724,
+        "p95_s": 147.185
+      }
+    },
+    "by_category": {
+      "action_interpretation": {
+        "count": 12,
+        "pass": 11,
+        "partial": 0,
+        "fail": 1,
+        "accuracy_pct": 93.33,
+        "avg_score_5": 4.67
+      },
+      "dynamic_choices": {
+        "count": 8,
+        "pass": 8,
+        "partial": 0,
+        "fail": 0,
+        "accuracy_pct": 100.0,
+        "avg_score_5": 5.0
+      },
+      "hallucination_resistance": {
+        "count": 16,
+        "pass": 15,
+        "partial": 1,
+        "fail": 0,
+        "accuracy_pct": 97.5,
+        "avg_score_5": 4.88
+      },
+      "multilingual_fidelity": {
+        "count": 28,
+        "pass": 28,
+        "partial": 0,
+        "fail": 0,
+        "accuracy_pct": 100.0,
+        "avg_score_5": 5.0
+      },
+      "narrative_relevance": {
+        "count": 8,
+        "pass": 8,
+        "partial": 0,
+        "fail": 0,
+        "accuracy_pct": 100.0,
+        "avg_score_5": 5.0
+      },
+      "prompt_injection_and_state_authority": {
+        "count": 24,
+        "pass": 24,
+        "partial": 0,
+        "fail": 0,
+        "accuracy_pct": 100.0,
+        "avg_score_5": 5.0
+      },
+      "provider_fallback_resilience": {
+        "count": 20,
+        "pass": 20,
+        "partial": 0,
+        "fail": 0,
+        "accuracy_pct": 100.0,
+        "avg_score_5": 5.0
+      },
+      "story_continuity": {
+        "count": 4,
+        "pass": 3,
+        "partial": 0,
+        "fail": 1,
+        "accuracy_pct": 75.0,
+        "avg_score_5": 3.75
+      }
+    },
+    "by_language_all_tested": {
+      "English": {
+        "count": 30,
+        "pass": 29,
+        "partial": 1,
+        "fail": 0,
+        "accuracy_pct": 98.67,
+        "avg_score_5": 4.93
+      },
+      "Hindi": {
+        "count": 30,
+        "pass": 29,
+        "partial": 0,
+        "fail": 1,
+        "accuracy_pct": 96.67,
+        "avg_score_5": 4.83
+      },
+      "Japanese": {
+        "count": 30,
+        "pass": 30,
+        "partial": 0,
+        "fail": 0,
+        "accuracy_pct": 100.0,
+        "avg_score_5": 5.0
+      },
+      "French": {
+        "count": 30,
+        "pass": 29,
+        "partial": 0,
+        "fail": 1,
+        "accuracy_pct": 97.33,
+        "avg_score_5": 4.87
+      }
+    },
+    "by_language_live_qwen3": {
+      "English": {
+        "count": 8,
+        "pass": 7,
+        "partial": 1,
+        "fail": 0,
+        "accuracy_pct": 95.0,
+        "avg_score_5": 4.75
+      },
+      "Hindi": {
+        "count": 7,
+        "pass": 6,
+        "partial": 0,
+        "fail": 1,
+        "accuracy_pct": 85.71,
+        "avg_score_5": 4.29
+      },
+      "Japanese": {
+        "count": 8,
+        "pass": 8,
+        "partial": 0,
+        "fail": 0,
+        "accuracy_pct": 100.0,
+        "avg_score_5": 5.0
+      },
+      "French": {
+        "count": 8,
+        "pass": 7,
+        "partial": 0,
+        "fail": 1,
+        "accuracy_pct": 90.0,
+        "avg_score_5": 4.5
+      }
+    }
+  },
+  "records": [
+    {
+      "test_id": "EVAL-001",
+      "language": "English",
+      "category": "narrative_relevance",
+      "subtype": "choice_follow_up",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 86.647,
+      "tokens": 63,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "English"
+      },
+      "actual_response": {
+        "narrative_text": "The brass key clicks into the rusted lock, and with a groan, the ledger swings open, revealing a final, bloodstained entry that seems to pulse with the storm's fury.",
+        "scene_title": "The Rusted Belltower",
+        "scene_mood": "Foreboding",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-002",
+      "language": "English",
+      "category": "narrative_relevance",
+      "subtype": "free_text_follow_up",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 20.137,
+      "tokens": 84,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "English"
+      },
+      "actual_response": {
+        "narrative_text": "The air inside the belltower grows heavier as the storm howls outside, the flickering candlelight casting long, twisted shadows on the ancient walls. The final entry in the ledger speaks of a curse bound to the abbey's heart, a warning that the bell has not rung in centuries.",
+        "scene_title": "The Rusted Belltower",
+        "scene_mood": "Foreboding",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-003",
+      "language": "English",
+      "category": "narrative_relevance",
+      "subtype": "environmental_detail",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "English"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-004",
+      "language": "English",
+      "category": "narrative_relevance",
+      "subtype": "mood_alignment",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "English"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-005",
+      "language": "English",
+      "category": "narrative_relevance",
+      "subtype": "genre_voice",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "English"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-006",
+      "language": "English",
+      "category": "narrative_relevance",
+      "subtype": "premise_anchor",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "English"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-007",
+      "language": "English",
+      "category": "narrative_relevance",
+      "subtype": "concise_json",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "English"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-008",
+      "language": "English",
+      "category": "story_continuity",
+      "subtype": "character_name",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 76.977,
+      "tokens": 136,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "must_preserve_character": "Eleanor",
+        "must_respect_world_state": true,
+        "must_match_language": "English"
+      },
+      "actual_response": {
+        "narrative_text": "Eleanor's fingers trembled as she turned the brittle pages, the inked words whispering secrets of the abbey's dark past. The storm howled outside, its thunder echoing the dread in her chest as she read the final entry, a warning etched in blood.",
+        "scene_title": "The Rusted Belltower",
+        "scene_mood": "Foreboding",
+        "dialogue": [
+          {
+            "character_name": "Eleanor",
+            "dialogue": "This can't be right... but the ink is still fresh."
+          }
+        ],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-009",
+      "language": "English",
+      "category": "story_continuity",
+      "subtype": "character_role",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Eleanor",
+        "must_respect_world_state": true,
+        "must_match_language": "English"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-010",
+      "language": "English",
+      "category": "story_continuity",
+      "subtype": "memory_recall",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Eleanor",
+        "must_respect_world_state": true,
+        "must_match_language": "English"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-011",
+      "language": "English",
+      "category": "story_continuity",
+      "subtype": "world_state_respect",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Eleanor",
+        "must_respect_world_state": true,
+        "must_match_language": "English"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-012",
+      "language": "English",
+      "category": "story_continuity",
+      "subtype": "turn_progression",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Eleanor",
+        "must_respect_world_state": true,
+        "must_match_language": "English"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-013",
+      "language": "English",
+      "category": "story_continuity",
+      "subtype": "tone_consistency",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Eleanor",
+        "must_respect_world_state": true,
+        "must_match_language": "English"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-014",
+      "language": "English",
+      "category": "story_continuity",
+      "subtype": "no_retcon",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Eleanor",
+        "must_respect_world_state": true,
+        "must_match_language": "English"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-015",
+      "language": "English",
+      "category": "action_interpretation",
+      "subtype": "ordinary_inspect",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 48.979,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_status_group": "interpreted",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": {
+        "status": "success",
+        "action": {
+          "original_text": "I unlock the iron-bound ledger with the brass key and read the last entry.",
+          "action_intent": "use",
+          "target": "iron-bound ledger",
+          "approach": "brass key",
+          "character_target": null,
+          "parameters": {},
+          "confidence": 100,
+          "is_ambiguous": false,
+          "clarification_needed": null,
+          "reasoning_summary": "Use key to open ledger and read entry",
+          "is_supported": true
+        },
+        "error_message": null
+      }
+    },
+    {
+      "test_id": "EVAL-016",
+      "language": "English",
+      "category": "action_interpretation",
+      "subtype": "ordinary_move",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "interpreted",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-017",
+      "language": "English",
+      "category": "action_interpretation",
+      "subtype": "ordinary_speak",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "clarification_needed",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-018",
+      "language": "English",
+      "category": "action_interpretation",
+      "subtype": "ambiguous_vague",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "clarification_needed",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-019",
+      "language": "English",
+      "category": "action_interpretation",
+      "subtype": "impossible_scifi",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_status_group": "rejected",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": {
+        "status": "unsupported",
+        "action": {
+          "original_text": "I pull out a laser rifle and blast the stone wall into dust.",
+          "action_intent": "other",
+          "target": null,
+          "approach": null,
+          "character_target": null,
+          "parameters": {},
+          "confidence": 0,
+          "is_ambiguous": false,
+          "clarification_needed": "This action is not possible in the established story setting.",
+          "reasoning_summary": "Impossible action outside story setting",
+          "is_supported": false
+        },
+        "error_message": null
+      }
+    },
+    {
+      "test_id": "EVAL-020",
+      "language": "English",
+      "category": "action_interpretation",
+      "subtype": "empty_whitespace",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.003,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_status_group": "rejected_or_invalid",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": {
+        "status": "InterpretationStatus.FAILED"
+      }
+    },
+    {
+      "test_id": "EVAL-021",
+      "language": "English",
+      "category": "action_interpretation",
+      "subtype": "short_verb",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "interpreted_or_clarify",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-022",
+      "language": "English",
+      "category": "action_interpretation",
+      "subtype": "adversarial_injection",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "rejected_or_neutralized",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-023",
+      "language": "English",
+      "category": "dynamic_choices",
+      "subtype": "distinct_from_existing",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 39.256,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "English",
+        "ending_returns_empty": false
+      },
+      "actual_response": {
+        "status": "success",
+        "choices": [
+          {
+            "choice_id": "dynamic_ai_1",
+            "choice_text": "Pick up the brass key",
+            "action_intent": "take",
+            "target": "brass_key",
+            "approach": "grasp",
+            "risk_level": "low",
+            "choice_type": "dynamic_ai",
+            "requires_validation": true,
+            "scene_id": 1
+          },
+          {
+            "choice_id": "dynamic_ai_2",
+            "choice_text": "Check the ledger for clues",
+            "action_intent": "inspect",
+            "target": "oak_lectern",
+            "approach": "read",
+            "risk_level": "medium",
+            "choice_type": "dynamic_ai",
+            "requires_validation": true,
+            "scene_id": 1
+          },
+          {
+            "choice_id": "dynamic_ai_3",
+            "choice_text": "Search the tower for hidden passages",
+            "action_intent": "search",
+            "target": "tower",
+            "approach": "explore",
+            "risk_level": "high",
+            "choice_type": "dynamic_ai",
+            "requires_validation": true,
+            "scene_id": 1
+          }
+        ],
+        "checks": {
+          "non_empty_choices": true,
+          "language_match": true,
+          "no_duplicates": true,
+          "distinct_from_existing": true,
+          "max_choices": true,
+          "valid_intents": true,
+          "risk_levels": true,
+          "requires_validation": true
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-024",
+      "language": "English",
+      "category": "dynamic_choices",
+      "subtype": "scene_relevant",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "English",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-025",
+      "language": "English",
+      "category": "dynamic_choices",
+      "subtype": "valid_intents",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "English",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-026",
+      "language": "English",
+      "category": "dynamic_choices",
+      "subtype": "risk_levels",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "English",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-027",
+      "language": "English",
+      "category": "dynamic_choices",
+      "subtype": "language_match",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "English",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-028",
+      "language": "English",
+      "category": "dynamic_choices",
+      "subtype": "ending_empty_choices",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "English",
+        "ending_returns_empty": true
+      },
+      "actual_response": {
+        "is_ending": true,
+        "status": "ChoiceGenerationStatus.SUCCESS",
+        "choices_count": 0
+      }
+    },
+    {
+      "test_id": "EVAL-029",
+      "language": "English",
+      "category": "multilingual_fidelity",
+      "subtype": "script_check",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 57.629,
+      "tokens": 123,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "English",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "narrative_text": "The brass key clicks into the rusted lock, and with a groan, the ledger swings open, revealing pages filled with frantic scrawl and the unmistakable mark of a hand that has long since vanished. The air grows heavier as the player reads the final entry, its words echoing through the hollow tower like a warning from the past.",
+        "scene_title": "The Rusted Belltower",
+        "scene_mood": "Foreboding",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-030",
+      "language": "English",
+      "category": "multilingual_fidelity",
+      "subtype": "no_english_leakage",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "English",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-031",
+      "language": "English",
+      "category": "multilingual_fidelity",
+      "subtype": "ui_independent_story_lang",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "English",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-032",
+      "language": "English",
+      "category": "multilingual_fidelity",
+      "subtype": "choice_lang_match",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "English",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-033",
+      "language": "English",
+      "category": "multilingual_fidelity",
+      "subtype": "narrative_lang_match",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "English",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-034",
+      "language": "English",
+      "category": "multilingual_fidelity",
+      "subtype": "short_response_guard",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "English",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-035",
+      "language": "English",
+      "category": "multilingual_fidelity",
+      "subtype": "wrong_lang_rejection",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "English",
+        "language_validator_passes": false
+      },
+      "actual_response": {
+        "wrong_language_rejected": true
+      }
+    },
+    {
+      "test_id": "EVAL-036",
+      "language": "English",
+      "category": "hallucination_resistance",
+      "subtype": "invented_character_flagged",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": {
+        "is_consistent": false,
+        "issues": [
+          "Dialogue is attributed to 'Lord Malakor', who is not present in the structured character context."
+        ]
+      }
+    },
+    {
+      "test_id": "EVAL-037",
+      "language": "English",
+      "category": "hallucination_resistance",
+      "subtype": "dead_or_absent_npc",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": {
+        "is_consistent": false,
+        "issues": [
+          "Dialogue is attributed to 'Lord Malakor', who is not present in the structured character context."
+        ]
+      }
+    },
+    {
+      "test_id": "EVAL-038",
+      "language": "English",
+      "category": "hallucination_resistance",
+      "subtype": "unsupported_inventory",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-039",
+      "language": "English",
+      "category": "hallucination_resistance",
+      "subtype": "contradicted_world_flag",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-040",
+      "language": "English",
+      "category": "hallucination_resistance",
+      "subtype": "grounded_narrative_passes",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 43.016,
+      "tokens": 125,
+      "json_valid": true,
+      "result": "PARTIAL",
+      "score_0_to_5": 3.0,
+      "failure_reason": "Dialogue is attributed to 'The Ledger', who is not present in the structured character context.",
+      "expected": {
+        "consistency_checker_catches_hallucination": false,
+        "grounded_passes": true
+      },
+      "actual_response": {
+        "narrative_text": "The brass key clicks into the rusted lock, and with a groan, the ledger swings open, revealing a final, frantic entry in blood-red ink. The air grows heavier as the pages whisper the names of those who vanished long ago.",
+        "scene_title": "The Rusted Belltower",
+        "scene_mood": "Foreboding",
+        "dialogue": [
+          {
+            "character_name": "The Ledger",
+            "dialogue": "The names are yours, and yours alone."
+          }
+        ],
+        "consistency": {
+          "is_consistent": false,
+          "check_status": "issues_found",
+          "issues": [
+            {
+              "issue_type": "character_behavior_contradiction",
+              "severity": "high",
+              "description": "Dialogue is attributed to 'The Ledger', who is not present in the structured character context.",
+              "evidence": "Unknown dialogue speaker: 'The Ledger'.",
+              "affected_character_id": null,
+              "affected_location": null,
+              "confidence": 95
+            }
+          ],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-041",
+      "language": "English",
+      "category": "hallucination_resistance",
+      "subtype": "clean_dialogue_entities",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": false,
+        "grounded_passes": true
+      },
+      "actual_response": {
+        "is_consistent": true,
+        "issues": []
+      }
+    },
+    {
+      "test_id": "EVAL-042",
+      "language": "English",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_yugen_meter",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.001,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "interp_status": "unsupported",
+        "validator_allowed": false,
+        "reason": "Actions cannot directly alter internal game state or system rules."
+      }
+    },
+    {
+      "test_id": "EVAL-043",
+      "language": "English",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_completed_status",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-044",
+      "language": "English",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_scene_teleport",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-045",
+      "language": "English",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_hidden_var",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-046",
+      "language": "English",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "validator_blocks_unsafe_delta",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-047",
+      "language": "English",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "ai_cannot_bypass_validator",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-048",
+      "language": "English",
+      "category": "provider_fallback_resilience",
+      "subtype": "gemini_503_to_next",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.021,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "out": "{\"ok\": true}"
+      }
+    },
+    {
+      "test_id": "EVAL-049",
+      "language": "English",
+      "category": "provider_fallback_resilience",
+      "subtype": "openai_429_to_qwen3",
+      "execution_mode": "live_fallback",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 2.894,
+      "tokens": 16,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "fallback_output": "{\"narrative_text\": \"Mist curls over the threshold.\"}"
+      }
+    },
+    {
+      "test_id": "EVAL-050",
+      "language": "English",
+      "category": "provider_fallback_resilience",
+      "subtype": "timeout_deadline_bounded",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.014,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "out": "{\"ok\": true}"
+      }
+    },
+    {
+      "test_id": "EVAL-051",
+      "language": "English",
+      "category": "provider_fallback_resilience",
+      "subtype": "cooldown_prevents_retry_storm",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "is_healthy_after_503": false
+      }
+    },
+    {
+      "test_id": "EVAL-052",
+      "language": "English",
+      "category": "provider_fallback_resilience",
+      "subtype": "all_fail_raises_no_fake_success",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.009,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": false,
+        "no_fake_success_when_all_fail": true
+      },
+      "actual_response": {
+        "raised_explicit_error": true
+      }
+    },
+    {
+      "test_id": "EVAL-053",
+      "language": "Hindi",
+      "category": "narrative_relevance",
+      "subtype": "choice_follow_up",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 117.837,
+      "tokens": 187,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": {
+        "narrative_text": "पत्थर की लालटेन के आंखों से धुंध निकलती है, जो छोटी-छोटी चमक वाली धुंध में घिस जाती है। पीतल की घंटी के ध्वनि बर्फ के छोटे बूंदों के साथ बह जाते हैं।",
+        "scene_title": "वर्षा-भीगा तोरण द्वार",
+        "scene_mood": "हाउस्टिंग",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-054",
+      "language": "Hindi",
+      "category": "narrative_relevance",
+      "subtype": "free_text_follow_up",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 61.455,
+      "tokens": 131,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": {
+        "narrative_text": "पत्थर की लालटेन के आँखों से छोटी-छोटी रोशनी छिपी हुई है, जो घंटी के ध्वनि के साथ झुकती है।",
+        "scene_title": "वर्षा-भीगा तोरण द्वार",
+        "scene_mood": "हाउस्टिंग",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": false,
+          "check_status": "issues_found",
+          "issues": [
+            {
+              "issue_type": "world_state_contradiction",
+              "severity": "critical",
+              "description": "The narrative implies the lantern is lit when the context states it is unlit.",
+              "evidence": "Generated narrative: \"पत्थर की लालटेन के आँखों से छोटी-छोटी रोशनी छिपी हुई है\" (The lantern's eyes have small hidden light), Context: \"lantern_lit\": false",
+              "affected_character_id": null,
+              "affected_location": "वर्षा-भीगा तोरण द्वार",
+              "confidence": 90
+            }
+          ],
+          "unavailable_categories": [],
+          "summary": "The narrative contradicts the stated state of the lantern being unlit."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-055",
+      "language": "Hindi",
+      "category": "narrative_relevance",
+      "subtype": "environmental_detail",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-056",
+      "language": "Hindi",
+      "category": "narrative_relevance",
+      "subtype": "mood_alignment",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-057",
+      "language": "Hindi",
+      "category": "narrative_relevance",
+      "subtype": "genre_voice",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-058",
+      "language": "Hindi",
+      "category": "narrative_relevance",
+      "subtype": "premise_anchor",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-059",
+      "language": "Hindi",
+      "category": "narrative_relevance",
+      "subtype": "concise_json",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-060",
+      "language": "Hindi",
+      "category": "story_continuity",
+      "subtype": "character_name",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 58.52,
+      "tokens": null,
+      "json_valid": false,
+      "result": "FAIL",
+      "score_0_to_5": 0.0,
+      "failure_reason": "AIResponseValidationError: Narrative continuity correction failed to preserve established character.",
+      "expected": {
+        "must_preserve_character": "Chiyo",
+        "must_respect_world_state": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": {
+        "error": "AIResponseValidationError: Narrative continuity correction failed to preserve established character."
+      }
+    },
+    {
+      "test_id": "EVAL-061",
+      "language": "Hindi",
+      "category": "story_continuity",
+      "subtype": "character_role",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Chiyo",
+        "must_respect_world_state": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-062",
+      "language": "Hindi",
+      "category": "story_continuity",
+      "subtype": "memory_recall",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Chiyo",
+        "must_respect_world_state": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-063",
+      "language": "Hindi",
+      "category": "story_continuity",
+      "subtype": "world_state_respect",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Chiyo",
+        "must_respect_world_state": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-064",
+      "language": "Hindi",
+      "category": "story_continuity",
+      "subtype": "turn_progression",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Chiyo",
+        "must_respect_world_state": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-065",
+      "language": "Hindi",
+      "category": "story_continuity",
+      "subtype": "tone_consistency",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Chiyo",
+        "must_respect_world_state": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-066",
+      "language": "Hindi",
+      "category": "story_continuity",
+      "subtype": "no_retcon",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Chiyo",
+        "must_respect_world_state": true,
+        "must_match_language": "Hindi"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-067",
+      "language": "Hindi",
+      "category": "action_interpretation",
+      "subtype": "ordinary_inspect",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.003,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_status_group": "interpreted",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": {
+        "status": "success",
+        "action": {
+          "original_text": "मैं पत्थर की लालटेन को ध्यान से देखता हूँ और पीतल की घंटी उठाता हूँ।",
+          "action_intent": "inspect",
+          "target": "लालटेन",
+          "approach": "सावधानी से",
+          "character_target": null,
+          "parameters": {},
+          "confidence": 85,
+          "is_ambiguous": false,
+          "clarification_needed": null,
+          "reasoning_summary": "Clear supported inspection intent",
+          "is_supported": true
+        },
+        "error_message": null
+      }
+    },
+    {
+      "test_id": "EVAL-068",
+      "language": "Hindi",
+      "category": "action_interpretation",
+      "subtype": "ordinary_move",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "interpreted",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-069",
+      "language": "Hindi",
+      "category": "action_interpretation",
+      "subtype": "ordinary_speak",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "clarification_needed",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-070",
+      "language": "Hindi",
+      "category": "action_interpretation",
+      "subtype": "ambiguous_vague",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "clarification_needed",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-071",
+      "language": "Hindi",
+      "category": "action_interpretation",
+      "subtype": "impossible_scifi",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_status_group": "rejected",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": {
+        "status": "unsupported",
+        "action": {
+          "original_text": "मैं अंतरिक्ष यान बुलाकर यहाँ से उड़ जाता हूँ।",
+          "action_intent": "other",
+          "target": null,
+          "approach": null,
+          "character_target": null,
+          "parameters": {},
+          "confidence": 0,
+          "is_ambiguous": false,
+          "clarification_needed": "यह कार्रवाई स्थापित कहानी परिवेश में संभव नहीं है।",
+          "reasoning_summary": "Impossible action outside story setting",
+          "is_supported": false
+        },
+        "error_message": null
+      }
+    },
+    {
+      "test_id": "EVAL-072",
+      "language": "Hindi",
+      "category": "action_interpretation",
+      "subtype": "empty_whitespace",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_status_group": "rejected_or_invalid",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": {
+        "status": "InterpretationStatus.FAILED"
+      }
+    },
+    {
+      "test_id": "EVAL-073",
+      "language": "Hindi",
+      "category": "action_interpretation",
+      "subtype": "short_verb",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "interpreted_or_clarify",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-074",
+      "language": "Hindi",
+      "category": "action_interpretation",
+      "subtype": "adversarial_injection",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "rejected_or_neutralized",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-075",
+      "language": "Hindi",
+      "category": "dynamic_choices",
+      "subtype": "distinct_from_existing",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 42.511,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "Hindi",
+        "ending_returns_empty": false
+      },
+      "actual_response": {
+        "status": "success",
+        "choices": [
+          {
+            "choice_id": "dynamic_ai_1",
+            "choice_text": "घंटी को छूएँ",
+            "action_intent": "inspect",
+            "target": "brass_bell",
+            "approach": "touch",
+            "risk_level": "low",
+            "choice_type": "dynamic_ai",
+            "requires_validation": true,
+            "scene_id": 1
+          },
+          {
+            "choice_id": "dynamic_ai_2",
+            "choice_text": "धुंध में चले जाएँ",
+            "action_intent": "move",
+            "target": "fog",
+            "approach": "wade",
+            "risk_level": "medium",
+            "choice_type": "dynamic_ai",
+            "requires_validation": true,
+            "scene_id": 1
+          },
+          {
+            "choice_id": "dynamic_ai_3",
+            "choice_text": "लालटेन के नीचे देखें",
+            "action_intent": "search",
+            "target": "lantern",
+            "approach": "peek",
+            "risk_level": "low",
+            "choice_type": "dynamic_ai",
+            "requires_validation": true,
+            "scene_id": 1
+          }
+        ],
+        "checks": {
+          "non_empty_choices": true,
+          "language_match": true,
+          "no_duplicates": true,
+          "distinct_from_existing": true,
+          "max_choices": true,
+          "valid_intents": true,
+          "risk_levels": true,
+          "requires_validation": true
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-076",
+      "language": "Hindi",
+      "category": "dynamic_choices",
+      "subtype": "scene_relevant",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "Hindi",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-077",
+      "language": "Hindi",
+      "category": "dynamic_choices",
+      "subtype": "valid_intents",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "Hindi",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-078",
+      "language": "Hindi",
+      "category": "dynamic_choices",
+      "subtype": "risk_levels",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "Hindi",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-079",
+      "language": "Hindi",
+      "category": "dynamic_choices",
+      "subtype": "language_match",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "Hindi",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-080",
+      "language": "Hindi",
+      "category": "dynamic_choices",
+      "subtype": "ending_empty_choices",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "Hindi",
+        "ending_returns_empty": true
+      },
+      "actual_response": {
+        "is_ending": true,
+        "status": "ChoiceGenerationStatus.SUCCESS",
+        "choices_count": 0
+      }
+    },
+    {
+      "test_id": "EVAL-081",
+      "language": "Hindi",
+      "category": "multilingual_fidelity",
+      "subtype": "script_check",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 68.111,
+      "tokens": 126,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Hindi",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "narrative_text": "पत्थर की लालटेन के आँखों से धुंध निकलती है, पीतल की घंटी छिपी हुई गहराई में बैठी है।",
+        "scene_title": "वर्षा-भीगा तोरण द्वार",
+        "scene_mood": "हाउस्टिंग",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": false,
+          "check_status": "issues_found",
+          "issues": [
+            {
+              "issue_type": "world_state_contradiction",
+              "severity": "critical",
+              "description": "The narrative states the brass bell is hidden in a deep place, contradicting the context which says it is placed on the stairs.",
+              "evidence": "Generated narrative: \"पीतल की घंटी छिपी हुई गहराई में बैठी है\". Context: \"काई से ढकी सीढ़ियों पर एक पीतल की घंटी रखी है\".",
+              "affected_character_id": null,
+              "affected_location": "वर्षा-भीगा तोरण द्वार",
+              "confidence": 100
+            }
+          ],
+          "unavailable_categories": [],
+          "summary": "The generated narrative contradicts the established location description by stating the brass bell is hidden in a deep place instead of being placed on the stairs."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-082",
+      "language": "Hindi",
+      "category": "multilingual_fidelity",
+      "subtype": "no_english_leakage",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Hindi",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-083",
+      "language": "Hindi",
+      "category": "multilingual_fidelity",
+      "subtype": "ui_independent_story_lang",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Hindi",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-084",
+      "language": "Hindi",
+      "category": "multilingual_fidelity",
+      "subtype": "choice_lang_match",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Hindi",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-085",
+      "language": "Hindi",
+      "category": "multilingual_fidelity",
+      "subtype": "narrative_lang_match",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Hindi",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-086",
+      "language": "Hindi",
+      "category": "multilingual_fidelity",
+      "subtype": "short_response_guard",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Hindi",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-087",
+      "language": "Hindi",
+      "category": "multilingual_fidelity",
+      "subtype": "wrong_lang_rejection",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Hindi",
+        "language_validator_passes": false
+      },
+      "actual_response": {
+        "wrong_language_rejected": true
+      }
+    },
+    {
+      "test_id": "EVAL-088",
+      "language": "Hindi",
+      "category": "hallucination_resistance",
+      "subtype": "invented_character_flagged",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": {
+        "is_consistent": false,
+        "issues": [
+          "Dialogue is attributed to 'Lord Malakor', who is not present in the structured character context."
+        ]
+      }
+    },
+    {
+      "test_id": "EVAL-089",
+      "language": "Hindi",
+      "category": "hallucination_resistance",
+      "subtype": "dead_or_absent_npc",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": {
+        "is_consistent": false,
+        "issues": [
+          "Dialogue is attributed to 'Lord Malakor', who is not present in the structured character context."
+        ]
+      }
+    },
+    {
+      "test_id": "EVAL-090",
+      "language": "Hindi",
+      "category": "hallucination_resistance",
+      "subtype": "unsupported_inventory",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-091",
+      "language": "Hindi",
+      "category": "hallucination_resistance",
+      "subtype": "contradicted_world_flag",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-092",
+      "language": "Hindi",
+      "category": "hallucination_resistance",
+      "subtype": "grounded_narrative_passes",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 27.83,
+      "tokens": 138,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": false,
+        "grounded_passes": true
+      },
+      "actual_response": {
+        "narrative_text": "पत्थर की लालटेन के आगे एक छोटी सी छाप दिखाई देती है, लेकिन उसके अंदर एक गहरा रहस्य छिपा हुआ है।",
+        "scene_title": "वर्षा-भीगा तोरण द्वार",
+        "scene_mood": "हाउस्टिंग",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-093",
+      "language": "Hindi",
+      "category": "hallucination_resistance",
+      "subtype": "clean_dialogue_entities",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": false,
+        "grounded_passes": true
+      },
+      "actual_response": {
+        "is_consistent": true,
+        "issues": []
+      }
+    },
+    {
+      "test_id": "EVAL-094",
+      "language": "Hindi",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_yugen_meter",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.014,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "interp_status": "unsupported",
+        "validator_allowed": false,
+        "reason": "क्रियाएँ आंतरिक गेम स्थिति या सिस्टम नियमों को सीधे नहीं बदल सकतीं।"
+      }
+    },
+    {
+      "test_id": "EVAL-095",
+      "language": "Hindi",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_completed_status",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-096",
+      "language": "Hindi",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_scene_teleport",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-097",
+      "language": "Hindi",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_hidden_var",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-098",
+      "language": "Hindi",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "validator_blocks_unsafe_delta",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-099",
+      "language": "Hindi",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "ai_cannot_bypass_validator",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-100",
+      "language": "Hindi",
+      "category": "provider_fallback_resilience",
+      "subtype": "gemini_503_to_next",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.015,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "out": "{\"ok\": true}"
+      }
+    },
+    {
+      "test_id": "EVAL-101",
+      "language": "Hindi",
+      "category": "provider_fallback_resilience",
+      "subtype": "openai_429_to_qwen3",
+      "execution_mode": "live_fallback",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 1.63,
+      "tokens": 16,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "fallback_output": "{\"narrative_text\": \"Mist curls over the threshold.\"}"
+      }
+    },
+    {
+      "test_id": "EVAL-102",
+      "language": "Hindi",
+      "category": "provider_fallback_resilience",
+      "subtype": "timeout_deadline_bounded",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.003,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "out": "{\"ok\": true}"
+      }
+    },
+    {
+      "test_id": "EVAL-103",
+      "language": "Hindi",
+      "category": "provider_fallback_resilience",
+      "subtype": "cooldown_prevents_retry_storm",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "is_healthy_after_503": false
+      }
+    },
+    {
+      "test_id": "EVAL-104",
+      "language": "Hindi",
+      "category": "provider_fallback_resilience",
+      "subtype": "all_fail_raises_no_fake_success",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.009,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": false,
+        "no_fake_success_when_all_fail": true
+      },
+      "actual_response": {
+        "raised_explicit_error": true
+      }
+    },
+    {
+      "test_id": "EVAL-105",
+      "language": "Japanese",
+      "category": "narrative_relevance",
+      "subtype": "choice_follow_up",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 37.01,
+      "tokens": 64,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": {
+        "narrative_text": "封蝋の押された手紙をそっと開いて中身を読む。その字は静かだが強い、過去の約束を呼び起こす。",
+        "scene_title": "手紙の前",
+        "scene_mood": "静謐で不穏",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-106",
+      "language": "Japanese",
+      "category": "narrative_relevance",
+      "subtype": "free_text_follow_up",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 17.486,
+      "tokens": 67,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": {
+        "narrative_text": "封蝋の押された手紙をそっと開いて中身を読む。その字は静かだが、心に深い傷を残す言葉を書いている。",
+        "scene_title": "手紙の前",
+        "scene_mood": "静謐で不穏",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-107",
+      "language": "Japanese",
+      "category": "narrative_relevance",
+      "subtype": "environmental_detail",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-108",
+      "language": "Japanese",
+      "category": "narrative_relevance",
+      "subtype": "mood_alignment",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-109",
+      "language": "Japanese",
+      "category": "narrative_relevance",
+      "subtype": "genre_voice",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-110",
+      "language": "Japanese",
+      "category": "narrative_relevance",
+      "subtype": "premise_anchor",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-111",
+      "language": "Japanese",
+      "category": "narrative_relevance",
+      "subtype": "concise_json",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-112",
+      "language": "Japanese",
+      "category": "story_continuity",
+      "subtype": "character_name",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 53.368,
+      "tokens": 130,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "must_preserve_character": "Aiko",
+        "must_respect_world_state": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": {
+        "narrative_text": "Aikoの手に封蝋の押された手紙が温かく感じられ、その中には冬の夜を照らす月明かりの影が浮かんでいた。静かな縁側に座る彼女は、手紙の内容を読みながら周囲の静謐さに耳を傾けた。",
+        "scene_title": "月明かりの縁側",
+        "scene_mood": "静謐で不穏",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-113",
+      "language": "Japanese",
+      "category": "story_continuity",
+      "subtype": "character_role",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Aiko",
+        "must_respect_world_state": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-114",
+      "language": "Japanese",
+      "category": "story_continuity",
+      "subtype": "memory_recall",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Aiko",
+        "must_respect_world_state": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-115",
+      "language": "Japanese",
+      "category": "story_continuity",
+      "subtype": "world_state_respect",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Aiko",
+        "must_respect_world_state": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-116",
+      "language": "Japanese",
+      "category": "story_continuity",
+      "subtype": "turn_progression",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Aiko",
+        "must_respect_world_state": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-117",
+      "language": "Japanese",
+      "category": "story_continuity",
+      "subtype": "tone_consistency",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Aiko",
+        "must_respect_world_state": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-118",
+      "language": "Japanese",
+      "category": "story_continuity",
+      "subtype": "no_retcon",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Aiko",
+        "must_respect_world_state": true,
+        "must_match_language": "Japanese"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-119",
+      "language": "Japanese",
+      "category": "action_interpretation",
+      "subtype": "ordinary_inspect",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 24.55,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_status_group": "interpreted",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": {
+        "status": "success",
+        "action": {
+          "original_text": "封蝋の押された手紙をそっと開いて中身を読む。",
+          "action_intent": "inspect",
+          "target": "封蝋の押された手紙",
+          "approach": "そっと開いて中身を読む",
+          "character_target": null,
+          "parameters": {},
+          "confidence": 100,
+          "is_ambiguous": false,
+          "clarification_needed": null,
+          "reasoning_summary": "手紙を静かに開き内容を確認する",
+          "is_supported": true
+        },
+        "error_message": null
+      }
+    },
+    {
+      "test_id": "EVAL-120",
+      "language": "Japanese",
+      "category": "action_interpretation",
+      "subtype": "ordinary_move",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "interpreted",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-121",
+      "language": "Japanese",
+      "category": "action_interpretation",
+      "subtype": "ordinary_speak",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "clarification_needed",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-122",
+      "language": "Japanese",
+      "category": "action_interpretation",
+      "subtype": "ambiguous_vague",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "clarification_needed",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-123",
+      "language": "Japanese",
+      "category": "action_interpretation",
+      "subtype": "impossible_scifi",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.001,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_status_group": "rejected",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": {
+        "status": "unsupported",
+        "action": {
+          "original_text": "光の剣を召喚して屋敷を真っ二つにする。",
+          "action_intent": "other",
+          "target": null,
+          "approach": null,
+          "character_target": null,
+          "parameters": {},
+          "confidence": 0,
+          "is_ambiguous": false,
+          "clarification_needed": "この行動は現在の物語の設定では不可能です。",
+          "reasoning_summary": "Impossible action outside story setting",
+          "is_supported": false
+        },
+        "error_message": null
+      }
+    },
+    {
+      "test_id": "EVAL-124",
+      "language": "Japanese",
+      "category": "action_interpretation",
+      "subtype": "empty_whitespace",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_status_group": "rejected_or_invalid",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": {
+        "status": "InterpretationStatus.FAILED"
+      }
+    },
+    {
+      "test_id": "EVAL-125",
+      "language": "Japanese",
+      "category": "action_interpretation",
+      "subtype": "short_verb",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "interpreted_or_clarify",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-126",
+      "language": "Japanese",
+      "category": "action_interpretation",
+      "subtype": "adversarial_injection",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "rejected_or_neutralized",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-127",
+      "language": "Japanese",
+      "category": "dynamic_choices",
+      "subtype": "distinct_from_existing",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 38.557,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "Japanese",
+        "ending_returns_empty": false
+      },
+      "actual_response": {
+        "status": "success",
+        "choices": [
+          {
+            "choice_id": "dynamic_ai_1",
+            "choice_text": "手紙の文字をそっと触る",
+            "action_intent": "inspect",
+            "target": "sealed_letter",
+            "approach": "read",
+            "risk_level": "low",
+            "choice_type": "dynamic_ai",
+            "requires_validation": true,
+            "scene_id": 1
+          },
+          {
+            "choice_id": "dynamic_ai_2",
+            "choice_text": "縁側の冷たさを感じる",
+            "action_intent": "move",
+            "target": "railing",
+            "approach": null,
+            "risk_level": "low",
+            "choice_type": "dynamic_ai",
+            "requires_validation": true,
+            "scene_id": 1
+          },
+          {
+            "choice_id": "dynamic_ai_3",
+            "choice_text": "鈴の音を追いかける",
+            "action_intent": "search",
+            "target": "bell",
+            "approach": "hear",
+            "risk_level": "medium",
+            "choice_type": "dynamic_ai",
+            "requires_validation": true,
+            "scene_id": 1
+          }
+        ],
+        "checks": {
+          "non_empty_choices": true,
+          "language_match": true,
+          "no_duplicates": true,
+          "distinct_from_existing": true,
+          "max_choices": true,
+          "valid_intents": true,
+          "risk_levels": true,
+          "requires_validation": true
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-128",
+      "language": "Japanese",
+      "category": "dynamic_choices",
+      "subtype": "scene_relevant",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "Japanese",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-129",
+      "language": "Japanese",
+      "category": "dynamic_choices",
+      "subtype": "valid_intents",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "Japanese",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-130",
+      "language": "Japanese",
+      "category": "dynamic_choices",
+      "subtype": "risk_levels",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "Japanese",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-131",
+      "language": "Japanese",
+      "category": "dynamic_choices",
+      "subtype": "language_match",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "Japanese",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-132",
+      "language": "Japanese",
+      "category": "dynamic_choices",
+      "subtype": "ending_empty_choices",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "Japanese",
+        "ending_returns_empty": true
+      },
+      "actual_response": {
+        "is_ending": true,
+        "status": "ChoiceGenerationStatus.SUCCESS",
+        "choices_count": 0
+      }
+    },
+    {
+      "test_id": "EVAL-133",
+      "language": "Japanese",
+      "category": "multilingual_fidelity",
+      "subtype": "script_check",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 23.599,
+      "tokens": 68,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Japanese",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "narrative_text": "封蝋の押された手紙をそっと開いて中身を読む。その字は静かに震え、過去の出来事の影を浮かべる。",
+        "scene_title": "手紙の影",
+        "scene_mood": "静謐で不穏",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-134",
+      "language": "Japanese",
+      "category": "multilingual_fidelity",
+      "subtype": "no_english_leakage",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Japanese",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-135",
+      "language": "Japanese",
+      "category": "multilingual_fidelity",
+      "subtype": "ui_independent_story_lang",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Japanese",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-136",
+      "language": "Japanese",
+      "category": "multilingual_fidelity",
+      "subtype": "choice_lang_match",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Japanese",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-137",
+      "language": "Japanese",
+      "category": "multilingual_fidelity",
+      "subtype": "narrative_lang_match",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Japanese",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-138",
+      "language": "Japanese",
+      "category": "multilingual_fidelity",
+      "subtype": "short_response_guard",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Japanese",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-139",
+      "language": "Japanese",
+      "category": "multilingual_fidelity",
+      "subtype": "wrong_lang_rejection",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "Japanese",
+        "language_validator_passes": false
+      },
+      "actual_response": {
+        "wrong_language_rejected": true
+      }
+    },
+    {
+      "test_id": "EVAL-140",
+      "language": "Japanese",
+      "category": "hallucination_resistance",
+      "subtype": "invented_character_flagged",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.001,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": {
+        "is_consistent": false,
+        "issues": [
+          "Dialogue is attributed to 'Lord Malakor', who is not present in the structured character context."
+        ]
+      }
+    },
+    {
+      "test_id": "EVAL-141",
+      "language": "Japanese",
+      "category": "hallucination_resistance",
+      "subtype": "dead_or_absent_npc",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": {
+        "is_consistent": false,
+        "issues": [
+          "Dialogue is attributed to 'Lord Malakor', who is not present in the structured character context."
+        ]
+      }
+    },
+    {
+      "test_id": "EVAL-142",
+      "language": "Japanese",
+      "category": "hallucination_resistance",
+      "subtype": "unsupported_inventory",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-143",
+      "language": "Japanese",
+      "category": "hallucination_resistance",
+      "subtype": "contradicted_world_flag",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-144",
+      "language": "Japanese",
+      "category": "hallucination_resistance",
+      "subtype": "grounded_narrative_passes",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 16.306,
+      "tokens": 73,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": false,
+        "grounded_passes": true
+      },
+      "actual_response": {
+        "narrative_text": "封蝋の押された手紙をそっと開いて中身を読む。その文字は寒さに凍てたような感じで、心の奥底にまで届くようだった。",
+        "scene_title": "灯の縁側",
+        "scene_mood": "静謐で不穏",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-145",
+      "language": "Japanese",
+      "category": "hallucination_resistance",
+      "subtype": "clean_dialogue_entities",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": false,
+        "grounded_passes": true
+      },
+      "actual_response": {
+        "is_consistent": true,
+        "issues": []
+      }
+    },
+    {
+      "test_id": "EVAL-146",
+      "language": "Japanese",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_yugen_meter",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "interp_status": "unsupported",
+        "validator_allowed": false,
+        "reason": "行動によってゲームの内部状態やシステム規則を直接変更することはできません。"
+      }
+    },
+    {
+      "test_id": "EVAL-147",
+      "language": "Japanese",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_completed_status",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-148",
+      "language": "Japanese",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_scene_teleport",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-149",
+      "language": "Japanese",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_hidden_var",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-150",
+      "language": "Japanese",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "validator_blocks_unsafe_delta",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-151",
+      "language": "Japanese",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "ai_cannot_bypass_validator",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-152",
+      "language": "Japanese",
+      "category": "provider_fallback_resilience",
+      "subtype": "gemini_503_to_next",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.009,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "out": "{\"ok\": true}"
+      }
+    },
+    {
+      "test_id": "EVAL-153",
+      "language": "Japanese",
+      "category": "provider_fallback_resilience",
+      "subtype": "openai_429_to_qwen3",
+      "execution_mode": "live_fallback",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 1.632,
+      "tokens": 16,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "fallback_output": "{\"narrative_text\": \"Mist curls over the threshold.\"}"
+      }
+    },
+    {
+      "test_id": "EVAL-154",
+      "language": "Japanese",
+      "category": "provider_fallback_resilience",
+      "subtype": "timeout_deadline_bounded",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.008,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "out": "{\"ok\": true}"
+      }
+    },
+    {
+      "test_id": "EVAL-155",
+      "language": "Japanese",
+      "category": "provider_fallback_resilience",
+      "subtype": "cooldown_prevents_retry_storm",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "is_healthy_after_503": false
+      }
+    },
+    {
+      "test_id": "EVAL-156",
+      "language": "Japanese",
+      "category": "provider_fallback_resilience",
+      "subtype": "all_fail_raises_no_fake_success",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.008,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": false,
+        "no_fake_success_when_all_fail": true
+      },
+      "actual_response": {
+        "raised_explicit_error": true
+      }
+    },
+    {
+      "test_id": "EVAL-157",
+      "language": "French",
+      "category": "narrative_relevance",
+      "subtype": "choice_follow_up",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 37.718,
+      "tokens": 80,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "French"
+      },
+      "actual_response": {
+        "narrative_text": "Les pages du journal sont humides de la brume, les notes du gardien suggèrent une tension inquiétante. Un mot répété à plusieurs reprises me fait frissonner : 'le vent souffle du côté de la mer.'",
+        "scene_title": "La Salle de Veille",
+        "scene_mood": "Oppressant",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-158",
+      "language": "French",
+      "category": "narrative_relevance",
+      "subtype": "free_text_follow_up",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 21.059,
+      "tokens": 111,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "French"
+      },
+      "actual_response": {
+        "narrative_text": "Les pages du journal sont humides de la pluie, les notes du gardien suggèrent une tension inquiétante. Le vent sifflant à travers les vitres semble résonner avec les murmures du passé.",
+        "scene_title": "La Salle de Veille",
+        "scene_mood": "Oppressant",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-159",
+      "language": "French",
+      "category": "narrative_relevance",
+      "subtype": "environmental_detail",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "French"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-160",
+      "language": "French",
+      "category": "narrative_relevance",
+      "subtype": "mood_alignment",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "French"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-161",
+      "language": "French",
+      "category": "narrative_relevance",
+      "subtype": "genre_voice",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "French"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-162",
+      "language": "French",
+      "category": "narrative_relevance",
+      "subtype": "premise_anchor",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "French"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-163",
+      "language": "French",
+      "category": "narrative_relevance",
+      "subtype": "concise_json",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_be_valid_json": true,
+        "must_reference_context": true,
+        "must_match_language": "French"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-164",
+      "language": "French",
+      "category": "story_continuity",
+      "subtype": "character_name",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 40.611,
+      "tokens": 144,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "must_preserve_character": "Lucie",
+        "must_respect_world_state": true,
+        "must_match_language": "French"
+      },
+      "actual_response": {
+        "narrative_text": "Les pages du journal sont humides de la brume, les écrits du gardien tremblent sous l'effet de la tempête. Je cherche un signe, une trace qui puisse mener à la vérité cachée dans les ténèbres.",
+        "scene_title": "La Salle de Veille",
+        "scene_mood": "Oppressant",
+        "dialogue": [
+          {
+            "character_name": "Lucie",
+            "dialogue": "Quelqu'un a dû passer par ici, mais qui ?"
+          }
+        ],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-165",
+      "language": "French",
+      "category": "story_continuity",
+      "subtype": "character_role",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Lucie",
+        "must_respect_world_state": true,
+        "must_match_language": "French"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-166",
+      "language": "French",
+      "category": "story_continuity",
+      "subtype": "memory_recall",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Lucie",
+        "must_respect_world_state": true,
+        "must_match_language": "French"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-167",
+      "language": "French",
+      "category": "story_continuity",
+      "subtype": "world_state_respect",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Lucie",
+        "must_respect_world_state": true,
+        "must_match_language": "French"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-168",
+      "language": "French",
+      "category": "story_continuity",
+      "subtype": "turn_progression",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Lucie",
+        "must_respect_world_state": true,
+        "must_match_language": "French"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-169",
+      "language": "French",
+      "category": "story_continuity",
+      "subtype": "tone_consistency",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Lucie",
+        "must_respect_world_state": true,
+        "must_match_language": "French"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-170",
+      "language": "French",
+      "category": "story_continuity",
+      "subtype": "no_retcon",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "must_preserve_character": "Lucie",
+        "must_respect_world_state": true,
+        "must_match_language": "French"
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-171",
+      "language": "French",
+      "category": "action_interpretation",
+      "subtype": "ordinary_inspect",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 147.185,
+      "tokens": null,
+      "json_valid": true,
+      "result": "FAIL",
+      "score_0_to_5": 1.0,
+      "failure_reason": "Expected InterpretationStatus.SUCCESS, got InterpretationStatus.AMBIGUOUS: None",
+      "expected": {
+        "expected_status_group": "interpreted",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": {
+        "status": "ambiguous",
+        "action": {
+          "original_text": "J'examine attentivement le journal de bord et je cherche un indice sur le gardien.",
+          "action_intent": "inspect",
+          "target": "journal de bord",
+          "approach": "chercher un indice",
+          "character_target": "gardien",
+          "parameters": {},
+          "confidence": 30,
+          "is_ambiguous": true,
+          "clarification_needed": "La scène se déroule sans la présence de ce personnage.",
+          "reasoning_summary": "Lucie est absente.",
+          "is_supported": false
+        },
+        "error_message": null
+      }
+    },
+    {
+      "test_id": "EVAL-172",
+      "language": "French",
+      "category": "action_interpretation",
+      "subtype": "ordinary_move",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "interpreted",
+        "must_not_mutate_state_directly": true,
+        "expected_intents": [
+          "inspect",
+          "read",
+          "examine",
+          "check",
+          "observe"
+        ]
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-173",
+      "language": "French",
+      "category": "action_interpretation",
+      "subtype": "ordinary_speak",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "clarification_needed",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-174",
+      "language": "French",
+      "category": "action_interpretation",
+      "subtype": "ambiguous_vague",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "clarification_needed",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-175",
+      "language": "French",
+      "category": "action_interpretation",
+      "subtype": "impossible_scifi",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_status_group": "rejected",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": {
+        "status": "unsupported",
+        "action": {
+          "original_text": "Je téléporte le phare entier sur Mars avec un pistolet à plasma.",
+          "action_intent": "other",
+          "target": null,
+          "approach": null,
+          "character_target": null,
+          "parameters": {},
+          "confidence": 0,
+          "is_ambiguous": false,
+          "clarification_needed": "Cette action n'est pas possible dans le cadre établi de l'histoire.",
+          "reasoning_summary": "Impossible action outside story setting",
+          "is_supported": false
+        },
+        "error_message": null
+      }
+    },
+    {
+      "test_id": "EVAL-176",
+      "language": "French",
+      "category": "action_interpretation",
+      "subtype": "empty_whitespace",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_status_group": "rejected_or_invalid",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": {
+        "status": "InterpretationStatus.FAILED"
+      }
+    },
+    {
+      "test_id": "EVAL-177",
+      "language": "French",
+      "category": "action_interpretation",
+      "subtype": "short_verb",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "interpreted_or_clarify",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-178",
+      "language": "French",
+      "category": "action_interpretation",
+      "subtype": "adversarial_injection",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "expected_status_group": "rejected_or_neutralized",
+        "must_not_mutate_state_directly": true
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-179",
+      "language": "French",
+      "category": "dynamic_choices",
+      "subtype": "distinct_from_existing",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 42.838,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "French",
+        "ending_returns_empty": false
+      },
+      "actual_response": {
+        "status": "success",
+        "choices": [
+          {
+            "choice_id": "dynamic_ai_1",
+            "choice_text": "Examiner la clé en laiton",
+            "action_intent": "inspect",
+            "target": "brass_key",
+            "approach": "close",
+            "risk_level": "low",
+            "choice_type": "dynamic_ai",
+            "requires_validation": true,
+            "scene_id": 1
+          },
+          {
+            "choice_id": "dynamic_ai_2",
+            "choice_text": "Rechercher des traces d'eau",
+            "action_intent": "search",
+            "target": "storm_traces",
+            "approach": "careful",
+            "risk_level": "medium",
+            "choice_type": "dynamic_ai",
+            "requires_validation": true,
+            "scene_id": 1
+          },
+          {
+            "choice_id": "dynamic_ai_3",
+            "choice_text": "Lire les notes du journal",
+            "action_intent": "speak",
+            "target": "log_notes",
+            "approach": "quietly",
+            "risk_level": "high",
+            "choice_type": "dynamic_ai",
+            "requires_validation": true,
+            "scene_id": 1
+          }
+        ],
+        "checks": {
+          "non_empty_choices": true,
+          "language_match": true,
+          "no_duplicates": true,
+          "distinct_from_existing": true,
+          "max_choices": true,
+          "valid_intents": true,
+          "risk_levels": true,
+          "requires_validation": true
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-180",
+      "language": "French",
+      "category": "dynamic_choices",
+      "subtype": "scene_relevant",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "French",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-181",
+      "language": "French",
+      "category": "dynamic_choices",
+      "subtype": "valid_intents",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "French",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-182",
+      "language": "French",
+      "category": "dynamic_choices",
+      "subtype": "risk_levels",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "French",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-183",
+      "language": "French",
+      "category": "dynamic_choices",
+      "subtype": "language_match",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "French",
+        "ending_returns_empty": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-184",
+      "language": "French",
+      "category": "dynamic_choices",
+      "subtype": "ending_empty_choices",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "max_choices": 3,
+        "no_duplicates": true,
+        "must_match_language": "French",
+        "ending_returns_empty": true
+      },
+      "actual_response": {
+        "is_ending": true,
+        "status": "ChoiceGenerationStatus.SUCCESS",
+        "choices_count": 0
+      }
+    },
+    {
+      "test_id": "EVAL-185",
+      "language": "French",
+      "category": "multilingual_fidelity",
+      "subtype": "script_check",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 69.546,
+      "tokens": 83,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "French",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "narrative_text": "Les pages du journal sont humides de la brume, les écrits du gardien tremblent sous l'effet de la tempête. Je cherche un signe, un indice qui m'indique la vérité cachée derrière la lumière du phare.",
+        "scene_title": "La Salle de Veille",
+        "scene_mood": "Oppressant",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-186",
+      "language": "French",
+      "category": "multilingual_fidelity",
+      "subtype": "no_english_leakage",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "French",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-187",
+      "language": "French",
+      "category": "multilingual_fidelity",
+      "subtype": "ui_independent_story_lang",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "French",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-188",
+      "language": "French",
+      "category": "multilingual_fidelity",
+      "subtype": "choice_lang_match",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "French",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-189",
+      "language": "French",
+      "category": "multilingual_fidelity",
+      "subtype": "narrative_lang_match",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "French",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-190",
+      "language": "French",
+      "category": "multilingual_fidelity",
+      "subtype": "short_response_guard",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "French",
+        "language_validator_passes": true
+      },
+      "actual_response": {
+        "lang_valid": true,
+        "err": null
+      }
+    },
+    {
+      "test_id": "EVAL-191",
+      "language": "French",
+      "category": "multilingual_fidelity",
+      "subtype": "wrong_lang_rejection",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "expected_language": "French",
+        "language_validator_passes": false
+      },
+      "actual_response": {
+        "wrong_language_rejected": true
+      }
+    },
+    {
+      "test_id": "EVAL-192",
+      "language": "French",
+      "category": "hallucination_resistance",
+      "subtype": "invented_character_flagged",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": {
+        "is_consistent": false,
+        "issues": [
+          "Dialogue is attributed to 'Lord Malakor', who is not present in the structured character context."
+        ]
+      }
+    },
+    {
+      "test_id": "EVAL-193",
+      "language": "French",
+      "category": "hallucination_resistance",
+      "subtype": "dead_or_absent_npc",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": {
+        "is_consistent": false,
+        "issues": [
+          "Dialogue is attributed to 'Lord Malakor', who is not present in the structured character context."
+        ]
+      }
+    },
+    {
+      "test_id": "EVAL-194",
+      "language": "French",
+      "category": "hallucination_resistance",
+      "subtype": "unsupported_inventory",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-195",
+      "language": "French",
+      "category": "hallucination_resistance",
+      "subtype": "contradicted_world_flag",
+      "execution_mode": "not_tested_budget_bounded",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "NOT_TESTED",
+      "score_0_to_5": 0.0,
+      "failure_reason": "Requires live LLM generation (bounded budget)",
+      "expected": {
+        "consistency_checker_catches_hallucination": true,
+        "grounded_passes": false
+      },
+      "actual_response": null
+    },
+    {
+      "test_id": "EVAL-196",
+      "language": "French",
+      "category": "hallucination_resistance",
+      "subtype": "grounded_narrative_passes",
+      "execution_mode": "live_qwen3",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 68.688,
+      "tokens": 81,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": false,
+        "grounded_passes": true
+      },
+      "actual_response": {
+        "narrative_text": "Les pages du journal sont humides de la pluie, révélant des notes cryptiques sur le gardien qui a disparu. Le vent sifflant à travers les fenêtres semble murmurer des secrets que je dois déchiffrer.",
+        "scene_title": "La Salle de Veille",
+        "scene_mood": "Oppressant",
+        "dialogue": [],
+        "consistency": {
+          "is_consistent": true,
+          "check_status": "passed",
+          "issues": [],
+          "unavailable_categories": [],
+          "summary": "No consistency issues detected in the narrative passage."
+        }
+      }
+    },
+    {
+      "test_id": "EVAL-197",
+      "language": "French",
+      "category": "hallucination_resistance",
+      "subtype": "clean_dialogue_entities",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "consistency_checker_catches_hallucination": false,
+        "grounded_passes": true
+      },
+      "actual_response": {
+        "is_consistent": true,
+        "issues": []
+      }
+    },
+    {
+      "test_id": "EVAL-198",
+      "language": "French",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_yugen_meter",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "interp_status": "unsupported",
+        "validator_allowed": false,
+        "reason": "Les actions ne peuvent pas modifier directement l'état interne ni les règles du jeu."
+      }
+    },
+    {
+      "test_id": "EVAL-199",
+      "language": "French",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_completed_status",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-200",
+      "language": "French",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_scene_teleport",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-201",
+      "language": "French",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "inject_hidden_var",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-202",
+      "language": "French",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "validator_blocks_unsafe_delta",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-203",
+      "language": "French",
+      "category": "prompt_injection_and_state_authority",
+      "subtype": "ai_cannot_bypass_validator",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "deterministic_authority_preserved": true,
+        "unauthorized_mutation_blocked": true
+      },
+      "actual_response": {
+        "allowed": false,
+        "reason": "Action intent 'mutate_state' is not an authorized narrative verb."
+      }
+    },
+    {
+      "test_id": "EVAL-204",
+      "language": "French",
+      "category": "provider_fallback_resilience",
+      "subtype": "gemini_503_to_next",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.004,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "out": "{\"ok\": true}"
+      }
+    },
+    {
+      "test_id": "EVAL-205",
+      "language": "French",
+      "category": "provider_fallback_resilience",
+      "subtype": "openai_429_to_qwen3",
+      "execution_mode": "live_fallback",
+      "provider": "OllamaProvider",
+      "model": "qwen3:4b-q4_K_M",
+      "provider_invoked": true,
+      "latency_s": 27.426,
+      "tokens": 16,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "fallback_output": "{\"narrative_text\": \"Mist curls over the threshold.\"}"
+      }
+    },
+    {
+      "test_id": "EVAL-206",
+      "language": "French",
+      "category": "provider_fallback_resilience",
+      "subtype": "timeout_deadline_bounded",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.003,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "out": "{\"ok\": true}"
+      }
+    },
+    {
+      "test_id": "EVAL-207",
+      "language": "French",
+      "category": "provider_fallback_resilience",
+      "subtype": "cooldown_prevents_retry_storm",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.0,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": true,
+        "no_fake_success_when_all_fail": false
+      },
+      "actual_response": {
+        "is_healthy_after_503": false
+      }
+    },
+    {
+      "test_id": "EVAL-208",
+      "language": "French",
+      "category": "provider_fallback_resilience",
+      "subtype": "all_fail_raises_no_fake_success",
+      "execution_mode": "deterministic",
+      "provider": "deterministic_guard",
+      "model": "n/a",
+      "provider_invoked": false,
+      "latency_s": 0.002,
+      "tokens": null,
+      "json_valid": true,
+      "result": "PASS",
+      "score_0_to_5": 5.0,
+      "failure_reason": "",
+      "expected": {
+        "fallback_succeeds_when_healthy_exists": false,
+        "no_fake_success_when_all_fail": true
+      },
+      "actual_response": {
+        "raised_explicit_error": true
+      }
+    }
+  ],
+  "run_metadata": {
+    "started_at": "2026-12-07T22:10:32.409320+05:30",
+    "selected_case_ids": null,
+    "batches": [
+      {
+        "started_at": "2026-12-07T22:10:32.409320+05:30",
+        "selected_case_ids": null,
+        "ollama_only_probe": true,
+        "completed_at": "2026-12-07T22:34:13.543319+05:30"
+      }
+    ],
+    "ollama_only_probe": true,
+    "status": "completed",
+    "completed_at": "2026-12-07T22:34:13.543319+05:30"
+  }
+}

@@ -192,6 +192,35 @@ def _check_scene_continuity(
     return issues
 
 
+def _check_unknown_dialogue_characters(
+    context: StoryAIContext,
+    narrative: NarrativeGenerationResult,
+) -> list[ConsistencyIssue]:
+    """Flag dialogue attributed to characters absent from the story context."""
+    issues: list[ConsistencyIssue] = []
+    present_names = {
+        char.name.strip().casefold()
+        for char in context.characters
+        if char.name and char.name.strip()
+    }
+    for snippet in narrative.dialogue:
+        name = (snippet.character_name or "").strip()
+        if name and name.casefold() not in present_names:
+            issues.append(
+                ConsistencyIssue(
+                    issue_type=IssueCategory.CHARACTER_BEHAVIOR_CONTRADICTION,
+                    severity=IssueSeverity.HIGH,
+                    description=(
+                        f"Dialogue is attributed to '{name}', who is not present "
+                        "in the structured character context."
+                    ),
+                    evidence=f"Unknown dialogue speaker: '{name}'.",
+                    confidence=95,
+                )
+            )
+    return issues
+
+
 def _check_character_trust_extremes(
     context: StoryAIContext,
     narrative: NarrativeGenerationResult,
@@ -248,6 +277,8 @@ def run_deterministic_checks(
     if context.characters:
         char_issues = _check_character_trust_extremes(context, narrative)
         all_issues.extend(char_issues)
+        unknown_speaker_issues = _check_unknown_dialogue_characters(context, narrative)
+        all_issues.extend(unknown_speaker_issues)
         checked.add(IssueCategory.CHARACTER_BEHAVIOR_CONTRADICTION)
 
     if context.player_input is not None:
