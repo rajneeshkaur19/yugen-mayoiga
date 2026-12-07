@@ -36,17 +36,17 @@ for i, p in enumerate(providers, 1):
 default_p = get_default_provider()
 print(f"Default Provider Resolved: {type(default_p).__name__}")
 
-print("\n=== 2. WARMUP OLLAMA PHI-3 ===")
-ollama = OllamaProvider(model_name="phi3:latest")
+print("\n=== 2. WARMUP OLLAMA QWEN3 ===")
+ollama = OllamaProvider()
 t0 = time.perf_counter()
 warmed = ollama.warmup()
 t_warm = time.perf_counter() - t0
-print(f"Ollama Phi-3 Warmup: success={warmed} in {t_warm*1000:.1f}ms")
+print(f"Ollama Qwen3 ({ollama.model_name}) Warmup: success={warmed} in {t_warm*1000:.1f}ms")
 
-print("\n=== 3. FALLBACK ROUTER VERIFICATION (ALREADY MEASURED) ===")
-print("Gemini (429 Quota Exceeded) -> OpenAI (429 Insufficient Credits) -> Ollama Phi-3 (7.18s, Success)")
+print("\n=== 3. FALLBACK ROUTER VERIFICATION ===")
+print(f"Gemini -> OpenAI -> Ollama Qwen3 ({ollama.model_name})")
 
-print("\n=== 4. VERIFY DIRECT PHI-3 STRUCTURED DYNAMIC CHOICES ===")
+print("\n=== 4. VERIFY DIRECT QWEN3 STRUCTURED DYNAMIC CHOICES ===")
 sample_context = StoryAIContext(
     story_id=1,
     story_title="The Lost Estate",
@@ -86,30 +86,30 @@ choice_gen = DynamicChoiceGenerator(provider=ollama)
 t0 = time.perf_counter()
 choice_set = choice_gen.generate_choices(sample_context, existing_choices=["Walk forward"], max_choices=3)
 dur_choice = time.perf_counter() - t0
-print(f"Dynamic Choice Generation (Phi-3): {dur_choice:.2f}s | status={choice_set.generation_status}")
+print(f"Dynamic Choice Generation (Qwen3): {dur_choice:.2f}s | status={choice_set.generation_status}")
 print(f"Metadata: {choice_set.generation_metadata}")
 for c in choice_set.choices:
     print(f"  [{c.choice_id}] ({c.action_intent} / {c.risk_level.value}) {c.choice_text}")
 
-print("\n=== 5. VERIFY DIRECT PHI-3 ACTION INTERPRETATION ===")
+print("\n=== 5. VERIFY DIRECT QWEN3 ACTION INTERPRETATION ===")
 interpreter = ActionInterpreter(provider=ollama)
 t0 = time.perf_counter()
 interp_result = interpreter.interpret(sample_context, "I search the hollow inside the stone lantern for a hidden key")
 dur_interp = time.perf_counter() - t0
-print(f"Action Interpretation (Phi-3): {dur_interp:.2f}s | status={interp_result.status}")
+print(f"Action Interpretation (Qwen3): {dur_interp:.2f}s | status={interp_result.status}")
 if interp_result.interpreted_action:
     ia = interp_result.interpreted_action
     print(f"  Intent={ia.action_intent}, Target={ia.target}, Approach={ia.approach}, Conf={ia.confidence}%")
 else:
     print(f"  Error: {interp_result.error_message}")
 
-print("\n=== 6. VERIFY DIRECT PHI-3 NARRATIVE GENERATION ===")
+print("\n=== 6. VERIFY DIRECT QWEN3 NARRATIVE GENERATION ===")
 narrative_gen = NarrativeGenerator(provider=ollama)
 t0 = time.perf_counter()
 try:
     narr_result = narrative_gen.generate_narrative(sample_context)
     dur_narr = time.perf_counter() - t0
-    print(f"Narrative Generation (Phi-3): {dur_narr:.2f}s | model={narr_result.model_name}")
+    print(f"Narrative Generation (Qwen3): {dur_narr:.2f}s | model={narr_result.model_name}")
     print(f"  Title: {narr_result.scene_title}")
     print(f"  Mood: {narr_result.scene_mood}")
     print(f"  Summary: {narr_result.passage_summary}")

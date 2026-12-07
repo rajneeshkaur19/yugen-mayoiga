@@ -170,6 +170,7 @@ class GeminiProvider(BaseLLMProvider):
         last_exception: Optional[Exception] = None
 
         for attempt in range(self.max_retries + 1):
+            self.last_response_metadata = {"request_attempted": True}
             try:
                 with httpx.Client(timeout=effective_timeout) as client:
                     response = client.post(
@@ -459,6 +460,7 @@ class OllamaProvider(BaseLLMProvider):
         effective_timeout = timeout if timeout is not None else env_timeout
         super().__init__(model_name=model, timeout=effective_timeout, max_retries=max_retries)
         self.base_url = (base_url or os.getenv("OLLAMA_API_BASE") or self.DEFAULT_BASE_URL).rstrip("/")
+        self.last_response_metadata: dict[str, Any] = {}
 
         env_predict = int(os.getenv("OLLAMA_NUM_PREDICT", str(self.DEFAULT_NUM_PREDICT)))
         self.num_predict = num_predict if num_predict is not None else env_predict
@@ -537,6 +539,16 @@ class OllamaProvider(BaseLLMProvider):
                 if status == 200:
                     data = response.json()
                     content = data.get("response", "")
+                    self.last_response_metadata = {
+                        "request_attempted": True,
+                        "done": data.get("done"),
+                        "done_reason": data.get("done_reason"),
+                        "eval_count": data.get("eval_count"),
+                        "prompt_eval_count": data.get("prompt_eval_count"),
+                        "prompt_eval_duration": data.get("prompt_eval_duration"),
+                        "eval_duration": data.get("eval_duration"),
+                        "total_duration": data.get("total_duration"),
+                    }
                     if not content or not content.strip():
                         raise AIEmptyResponseError("Ollama returned empty response.")
                     # Clean any trailing or leading markdown code block wrappers
@@ -663,13 +675,13 @@ class FallbackRouter(BaseLLMProvider):
         errors: list[str] = []
         deadline_start = time.perf_counter()
 
-        # Try healthy providers first
+        # Try healthy providers first; if all healthy providers fail, try remaining providers in cooldown
         healthy_providers = [
             p for p in self.providers
             if self.tracker.is_healthy(getattr(p, "provider_name", None) or type(p).__name__)
         ]
-        # If all providers are in cooldown, fall back to all configured providers
-        candidates = healthy_providers if healthy_providers else self.providers
+        cooldown_providers = [p for p in self.providers if p not in healthy_providers]
+        candidates = [*healthy_providers, *cooldown_providers] if healthy_providers else list(self.providers)
 
         for idx, provider in enumerate(candidates):
             remaining: Optional[float] = None
@@ -838,9 +850,16 @@ def build_fallback_chain(task_type: Optional[str] = None) -> list[BaseLLMProvide
     """Assemble configured providers in default priority order: Gemini -> OpenAI -> Ollama."""
     providers: list[BaseLLMProvider] = []
     g_model, o_model, l_model, timeout_ovr, retries_ovr = _resolve_task_models(task_type)
+    fallback_cfg = [
+        provider.strip().lower()
+        for provider in os.getenv(
+            "AI_FALLBACK_PROVIDERS", "gemini,openai,ollama"
+        ).split(",")
+        if provider.strip()
+    ]
 
     # Priority 1: Gemini
-    if os.getenv("GEMINI_API_KEY"):
+    if "gemini" in fallback_cfg and os.getenv("GEMINI_API_KEY"):
         try:
             providers.append(
                 GeminiProvider(
@@ -853,7 +872,7 @@ def build_fallback_chain(task_type: Optional[str] = None) -> list[BaseLLMProvide
             pass
 
     # Priority 2: OpenAI
-    if os.getenv("OPENAI_API_KEY"):
+    if "openai" in fallback_cfg and os.getenv("OPENAI_API_KEY"):
         try:
             providers.append(
                 OpenAIProvider(
@@ -866,7 +885,6 @@ def build_fallback_chain(task_type: Optional[str] = None) -> list[BaseLLMProvide
             pass
 
     # Priority 3: Ollama (if explicitly configured via OLLAMA_MODEL or AI_FALLBACK_PROVIDERS has ollama AND OLLAMA_MODEL is set)
-    fallback_cfg = [p.strip().lower() for p in os.getenv("AI_FALLBACK_PROVIDERS", "gemini,openai,ollama").split(",") if p.strip()]
     if "ollama" in fallback_cfg and os.getenv("OLLAMA_MODEL"):
         ollama_base = os.getenv("OLLAMA_API_BASE", OllamaProvider.DEFAULT_BASE_URL).rstrip("/")
         if _is_ollama_reachable(ollama_base):

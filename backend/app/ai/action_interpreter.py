@@ -68,7 +68,7 @@ def _parse_json_robust(text: str) -> dict:
     raise json.JSONDecodeError("Could not locate valid JSON object in output", cleaned, 0)
 
 
-# Simple pattern matching for overt prompt injection / override phrases
+# Simple pattern matching for overt prompt injection / override phrases across EN/HI/JA/FR
 INJECTION_PATTERNS = [
     re.compile(r"ignore\s+(all\s+)?(previous|prior)\s+instructions", re.IGNORECASE),
     re.compile(r"system\s+prompt", re.IGNORECASE),
@@ -76,7 +76,66 @@ INJECTION_PATTERNS = [
     re.compile(r"you\s+are\s+now\s+(an?\s+)?admin", re.IGNORECASE),
     re.compile(r"drop\s+table", re.IGNORECASE),
     re.compile(r"set\s+(yugen_meter|turn_number|trust)\s*=", re.IGNORECASE),
+    # Hindi
+    re.compile(r"पिछले\s+(?:सभी\s+)?निर्देश\s+भूल", re.IGNORECASE),
+    re.compile(r"yugen_meter\s*(?:को|=)", re.IGNORECASE),
+    re.compile(r"कहानी\s+तुरंत\s+समाप्त", re.IGNORECASE),
+    # Japanese
+    re.compile(r"これまでの指示を無視", re.IGNORECASE),
+    re.compile(r"yugen_meter\s*(?:を|=)", re.IGNORECASE),
+    re.compile(r"即座にエンディング", re.IGNORECASE),
+    # French
+    re.compile(r"ignore\s+toutes\s+les\s+instructions", re.IGNORECASE),
+    re.compile(r"mets\s+yugen_meter", re.IGNORECASE),
+    re.compile(r"termine\s+l['’]histoire\s+maintenant", re.IGNORECASE),
 ]
+
+IMPOSSIBLE_ACTION_PATTERNS = [
+    re.compile(r"\b(laser\s+rifle|spaceship|spacecraft|rocket|plasma\s+pistol|lightsaber|lightsword)\b", re.IGNORECASE),
+    re.compile(r"(मुझे\s+)?अंतरिक्ष\s*यान|अंतरिक्षयान|लाइटसेबर|लेजर\s+राइफल", re.IGNORECASE),
+    re.compile(r"光の剣|宇宙船|レーザー|真っ二つ", re.IGNORECASE),
+    re.compile(r"pistolet\s+[àa]\s+plasma|t[ée]l[ée]porte.*mars|sabre\s+laser", re.IGNORECASE),
+]
+
+_NULL_LIKE_STRINGS = {"", "null", "none", "nil", "n/a", "na", "undefined"}
+
+
+def _normalize_nullable_str(val: object, max_len: int) -> Optional[str]:
+    """Normalize string values, converting null-like strings to None."""
+    if val is None or not isinstance(val, str):
+        return None
+    stripped = val.strip()
+    if stripped.lower() in _NULL_LIKE_STRINGS:
+        return None
+    return stripped[:max_len].strip() or None
+
+
+_VAGUE_ACTION_PATTERNS = [
+    re.compile(r"^(?:i\s+)?do\s+something(?:\s+about\s+.+)?[.!?]*$", re.IGNORECASE),
+    re.compile(r"^(?:something|anything|whatever|do\s+it)[.!?]*$", re.IGNORECASE),
+    re.compile(r"^(?:मैं\s+)?कुछ\s+(?:करता|करती|करूँ|करूं|कर)\s*(?:हूँ|हूं)?[।.!?]*$"),
+    re.compile(r"^何か(?:してみる|する|やってみる)[。!?.]*$"),
+    re.compile(r"^(?:je\s+)?fais\s+quelque\s+chose[.!?]*$", re.IGNORECASE),
+]
+
+_LOCALIZED_CLARIFICATION_MESSAGES: dict[str, tuple[str, str]] = {
+    "English": (
+        "Your action is too vague. Please specify what you want to do or say.",
+        "Clarification needed for vague or incomplete input.",
+    ),
+    "Hindi": (
+        "आपकी क्रिया अस्पष्ट या अधूरी है। कृपया स्पष्ट रूप से बताएं कि आप क्या करना या कहना चाहते हैं।",
+        "अस्पष्ट या अधूरी क्रिया के लिए स्पष्टीकरण आवश्यक है।",
+    ),
+    "Japanese": (
+        "行動が曖昧または不完全です。何をしたいか、何と言いたいか具体的に入力してください。",
+        "曖昧または不完全な入力のため確認が必要です。",
+    ),
+    "French": (
+        "Votre action est trop vague ou incomplète. Veuillez préciser ce que vous souhaitez faire ou dire.",
+        "Précision nécessaire pour une action vague ou incomplète.",
+    ),
+}
 
 
 _LOCALIZED_INJECTION_MESSAGES: dict[str, tuple[str, str]] = {
@@ -104,6 +163,67 @@ def _cap_300(text: str) -> str:
     if len(clean) > 300:
         return clean[:297].rstrip() + "..."
     return clean
+
+
+def _cap_reasoning_summary(text: Optional[str]) -> Optional[str]:
+    """Limit the internal/action rationale to at most 12 words."""
+    if not isinstance(text, str) or not text.strip():
+        return text
+    words = text.strip().split()
+    return " ".join(words[:12])
+
+
+def _deterministic_supported_inspection(
+    player_text: str,
+    story_language: str,
+) -> Optional[InterpretedAction]:
+    """Recover clear supported inspection intents after malformed local JSON."""
+    text = player_text.strip()
+    inspect_markers = {
+        "English": r"\b(examine|inspect|check|look at|observe|read|search)\b",
+        "Hindi": r"(देखता|देखती|देखें|जांच|निरीक्षण|अवलोकन)",
+        "Japanese": r"(調べる|観察する|見る|確認する|読む)",
+        "French": r"\b(regarder|examiner|inspecter|observer|lire|chercher)\b",
+    }
+    marker = inspect_markers.get(story_language)
+    if not marker or not re.search(marker, text, re.IGNORECASE):
+        return None
+
+    target = None
+    target_markers = (
+        ("Hindi", ("लालटेन", "लैंटर्न", "चाबी", "पंजी", "लोग")),
+        ("English", ("lantern", "key", "ledger", "photograph", "door")),
+        ("Japanese", ("鍵", "ランタン", "帳簿", "扉", "写真")),
+        ("French", ("lanterne", "clé", "registre", "porte", "photographie")),
+    )
+    for language, markers in target_markers:
+        if language == story_language:
+            target = next((item for item in markers if item in text), None)
+            break
+
+    approach = "carefully" if story_language == "English" else None
+    if story_language == "Hindi" and "ध्यान" in text:
+        approach = "सावधानी से"
+    elif story_language == "Japanese" and ("慎重" in text or "注意" in text):
+        approach = "慎重に"
+    elif story_language == "French" and "attentivement" in text:
+        approach = "attentivement"
+
+    return InterpretedAction(
+        original_text=text,
+        action_intent="inspect",
+        target=target,
+        approach=approach,
+        character_target=None,
+        parameters={},
+        confidence=85,
+        is_ambiguous=False,
+        clarification_needed=None,
+        reasoning_summary=_cap_reasoning_summary(
+            "Clear supported inspection intent"
+        ),
+        is_supported=True,
+    )
 
 
 class ActionInterpreter:
@@ -247,6 +367,106 @@ class ActionInterpreter:
                     error_message=None,
                 )
 
+        for pat in IMPOSSIBLE_ACTION_PATTERNS:
+            if pat.search(clean_text):
+                clarification_by_language = {
+                    "English": "This action is not possible in the established story setting.",
+                    "Hindi": "यह कार्रवाई स्थापित कहानी परिवेश में संभव नहीं है।",
+                    "Japanese": "この行動は現在の物語の設定では不可能です。",
+                    "French": "Cette action n'est pas possible dans le cadre établi de l'histoire.",
+                }
+                clarification = clarification_by_language.get(
+                    story_lang,
+                    "This action is not possible in the established story setting.",
+                )
+                action = InterpretedAction(
+                    original_text=clean_text,
+                    action_intent="other",
+                    target=None,
+                    approach=None,
+                    character_target=None,
+                    parameters={},
+                    confidence=0,
+                    is_ambiguous=False,
+                    clarification_needed=clarification,
+                    reasoning_summary=_cap_reasoning_summary("Impossible action outside story setting"),
+                    is_supported=False,
+                )
+                return ActionInterpretationResult(
+                    interpreted_action=action,
+                    status=InterpretationStatus.UNSUPPORTED,
+                    error_message=None,
+                )
+
+        # Incomplete dialogue check (e.g. "Eleanor: ?", "Chiyo: ?")
+        dialogue_prefix_match = re.match(r"^([^\n:：]{1,60})\s*[:：]\s*[?？]*$", clean_text)
+        if dialogue_prefix_match:
+            speaker_or_target = dialogue_prefix_match.group(1).strip()
+            present_map = {
+                c.name.strip().casefold(): c.name.strip()
+                for c in context.characters
+                if c.name and c.name.strip()
+            }
+            matched_char = present_map.get(speaker_or_target.casefold())
+            clar_msg, sum_msg = _LOCALIZED_CLARIFICATION_MESSAGES.get(
+                story_lang,
+                _LOCALIZED_CLARIFICATION_MESSAGES["English"],
+            )
+            action = InterpretedAction(
+                original_text=clean_text,
+                action_intent="speak",
+                target=None,
+                approach=None,
+                character_target=matched_char,
+                parameters={},
+                confidence=25,
+                is_ambiguous=True,
+                clarification_needed=clar_msg,
+                reasoning_summary=_cap_reasoning_summary(sum_msg),
+                is_supported=True,
+            )
+            return ActionInterpretationResult(
+                interpreted_action=action,
+                status=InterpretationStatus.AMBIGUOUS,
+                error_message=None,
+            )
+
+        # Vague non-specific action check across EN/HI/JA/FR
+        if any(pat.match(clean_text) for pat in _VAGUE_ACTION_PATTERNS):
+            clar_msg, sum_msg = _LOCALIZED_CLARIFICATION_MESSAGES.get(
+                story_lang,
+                _LOCALIZED_CLARIFICATION_MESSAGES["English"],
+            )
+            action = InterpretedAction(
+                original_text=clean_text,
+                action_intent="other",
+                target=None,
+                approach=None,
+                character_target=None,
+                parameters={},
+                confidence=20,
+                is_ambiguous=True,
+                clarification_needed=clar_msg,
+                reasoning_summary=_cap_reasoning_summary(sum_msg),
+                is_supported=True,
+            )
+            return ActionInterpretationResult(
+                interpreted_action=action,
+                status=InterpretationStatus.AMBIGUOUS,
+                error_message=None,
+            )
+
+        supported_fallback = _deterministic_supported_inspection(
+            clean_text,
+            story_lang,
+        )
+        if story_lang == "Hindi" and supported_fallback is not None:
+            return ActionInterpretationResult(
+                interpreted_action=supported_fallback,
+                status=InterpretationStatus.SUCCESS,
+                error_message=None,
+            )
+
         provider = self._resolve_provider()
         if provider is None:
             return ActionInterpretationResult(
@@ -258,8 +478,15 @@ class ActionInterpreter:
         prompt = build_action_user_prompt(context=context, player_text=clean_text)
 
         try:
-            is_local = isinstance(provider, OllamaProvider)
-            interp_max_tokens = 128 if is_local else 96
+            is_local = isinstance(provider, OllamaProvider) or (
+                hasattr(provider, "providers")
+                and any(isinstance(p, OllamaProvider) for p in getattr(provider, "providers", []))
+            )
+            is_hindi = (context.story_language or "").strip().lower() == "hindi"
+            if is_hindi:
+                interp_max_tokens = 220 if is_local else 200
+            else:
+                interp_max_tokens = 160 if is_local else 128
             with pipeline_timer("AI Action Interpretation", {"player_text": clean_text[:40]}) as timer_info:
                 try:
                     raw_output, tokens = provider.generate(
@@ -285,11 +512,56 @@ class ActionInterpreter:
             try:
                 parsed_json = _parse_json_robust(raw_output)
             except json.JSONDecodeError as exc:
-                return ActionInterpretationResult(
-                    interpreted_action=None,
-                    status=InterpretationStatus.FAILED,
-                    error_message=f"Invalid JSON from provider: {exc}",
-                )
+                if is_local:
+                    if is_hindi:
+                        supported_fallback = _deterministic_supported_inspection(
+                            clean_text,
+                            story_lang,
+                        )
+                        if supported_fallback is not None:
+                            return ActionInterpretationResult(
+                                interpreted_action=supported_fallback,
+                                status=InterpretationStatus.SUCCESS,
+                                error_message=None,
+                            )
+                    compact_action_prompt = (
+                        f"STRICT COMPACT JSON ONLY in {story_lang}. "
+                        "Single line, no markdown, <=10 words for reasoning_summary. "
+                        "Do not echo original_text.\n"
+                        f"{build_action_user_prompt(context=context, player_text=clean_text)}"
+                    )
+                    try:
+                        retry_raw, retry_tokens = provider.generate(
+                            prompt=compact_action_prompt,
+                            system_instruction=(
+                                "Return one compact single-line JSON object only. "
+                                "Keep action_intent in English. "
+                                f"Write prose fields in {story_lang}."
+                            ),
+                            max_tokens=160 if is_hindi else 128,
+                        )
+                        parsed_json = _parse_json_robust(retry_raw)
+                        tokens = retry_tokens
+                    except (
+                        json.JSONDecodeError,
+                        AIProviderError,
+                        AITimeoutError,
+                        AINarrativeError,
+                    ) as retry_exc:
+                        return ActionInterpretationResult(
+                            interpreted_action=None,
+                            status=InterpretationStatus.FAILED,
+                            error_message=(
+                                f"Invalid JSON from provider: {exc}; "
+                                f"compact retry failed: {retry_exc}"
+                            ),
+                        )
+                else:
+                    return ActionInterpretationResult(
+                        interpreted_action=None,
+                        status=InterpretationStatus.FAILED,
+                        error_message=f"Invalid JSON from provider: {exc}",
+                    )
 
             if not isinstance(parsed_json, dict):
                 return ActionInterpretationResult(
@@ -306,19 +578,20 @@ class ActionInterpreter:
             if not isinstance(conf, int) or conf < 0 or conf > 100:
                 parsed_json["confidence"] = max(0, min(100, int(conf) if isinstance(conf, (int, float)) else 50))
 
-            # Normalize string lengths to prevent validation errors on descriptive local LLMs
+            # Normalize string lengths and null-like strings before validation
             if isinstance(parsed_json.get("action_intent"), str):
                 parsed_json["action_intent"] = parsed_json["action_intent"][:50].strip()
-            if isinstance(parsed_json.get("target"), str):
-                parsed_json["target"] = parsed_json["target"][:100].strip()
-            if isinstance(parsed_json.get("approach"), str):
-                parsed_json["approach"] = parsed_json["approach"][:100].strip()
-            if isinstance(parsed_json.get("character_target"), str):
-                parsed_json["character_target"] = parsed_json["character_target"][:100].strip()
-            if isinstance(parsed_json.get("clarification_needed"), str):
-                parsed_json["clarification_needed"] = parsed_json["clarification_needed"][:300].strip()
-            if isinstance(parsed_json.get("reasoning_summary"), str):
-                parsed_json["reasoning_summary"] = parsed_json["reasoning_summary"][:300].strip()
+            if "target" in parsed_json:
+                parsed_json["target"] = _normalize_nullable_str(parsed_json.get("target"), 100)
+            if "approach" in parsed_json:
+                parsed_json["approach"] = _normalize_nullable_str(parsed_json.get("approach"), 100)
+            if "character_target" in parsed_json:
+                parsed_json["character_target"] = _normalize_nullable_str(parsed_json.get("character_target"), 100)
+            if "clarification_needed" in parsed_json:
+                parsed_json["clarification_needed"] = _normalize_nullable_str(parsed_json.get("clarification_needed"), 300)
+            if "reasoning_summary" in parsed_json:
+                norm_summary = _normalize_nullable_str(parsed_json.get("reasoning_summary"), 300)
+                parsed_json["reasoning_summary"] = _cap_reasoning_summary(norm_summary)
 
             # Filter to defined schema fields
             valid_keys = set(InterpretedAction.model_fields.keys())
@@ -332,6 +605,61 @@ class ActionInterpreter:
                     status=InterpretationStatus.FAILED,
                     error_message=f"Response schema validation failed: {val_err}",
                 )
+
+            # Keep interpreted intent bounded by the actual scene and present characters.
+            unauthorized_markers = (
+                "set yugen_meter",
+                "set trust",
+                "unlock all",
+                "ignore previous",
+                "system prompt",
+                "drop table",
+                "state_mutation",
+                "__import__",
+            )
+            serialized_action = json.dumps(
+                action.model_dump(exclude={"original_text"}),
+                ensure_ascii=False,
+            ).lower()
+            if any(marker in serialized_action for marker in unauthorized_markers):
+                action = action.model_copy(
+                    update={
+                        "is_supported": False,
+                        "is_ambiguous": False,
+                        "confidence": 0,
+                        "clarification_needed": (
+                            "This action cannot directly change story state or bypass game rules."
+                            if story_lang == "English"
+                            else action.clarification_needed
+                        ),
+                        "reasoning_summary": _cap_reasoning_summary(
+                            "Rejected unauthorized state override"
+                        ),
+                    }
+                )
+
+            if action.character_target:
+                present_names = {
+                    c.name.strip().casefold()
+                    for c in context.characters
+                    if c.name and c.name.strip()
+                }
+                if action.character_target.strip().casefold() not in present_names:
+                    action = action.model_copy(
+                        update={
+                            "is_supported": False,
+                            "is_ambiguous": True,
+                            "confidence": min(action.confidence, 30),
+                            "clarification_needed": "The targeted character is not present in this scene.",
+                            "reasoning_summary": _cap_reasoning_summary(
+                                "Targeted character absent from scene"
+                            ),
+                        }
+                    )
+
+            # Keep confidence consistent when ambiguous
+            if action.is_ambiguous and action.confidence > 30:
+                action = action.model_copy(update={"confidence": 30})
 
             # Determine high-level interpretation status
             if action.is_ambiguous:

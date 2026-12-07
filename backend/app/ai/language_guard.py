@@ -12,6 +12,10 @@ from typing import Tuple
 
 _JAPANESE_SCRIPT_RE = re.compile(r"[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9fff]")
 _DEVANAGARI_SCRIPT_RE = re.compile(r"[\u0900-\u097f]")
+# Permit ASCII, Latin accents/macrons (e.g. Yūgen, café), general punctuation, and €
+_NON_ENGLISH_SCRIPT_RE = re.compile(
+    r"[^\x00-\x7f\u00a0-\u024f\u1e00-\u1eff\u2000-\u206f\u20ac]"
+)
 
 # Markers distinctive of French prose: French diacritics, French elisions
 # (l', d', c', qu', j', s', n' before a vowel/h), and common French words
@@ -118,6 +122,19 @@ def validate_output_language(text: str, story_language: str) -> Tuple[bool, str 
             return (
                 False,
                 "Short output appears to be English rather than French even though French was requested.",
+            )
+        return True, None
+
+    if lang == "English":
+        if _JAPANESE_SCRIPT_RE.search(clean) or _DEVANAGARI_SCRIPT_RE.search(clean) or _NON_ENGLISH_SCRIPT_RE.search(clean):
+            return (
+                False,
+                "Model output contained non-English script characters even though English was requested.",
+            )
+        if len(clean) >= 25 and _FRENCH_MARKERS_RE.search(clean) and not _ENGLISH_ONLY_WORDS_RE.search(clean):
+            return (
+                False,
+                "Model output appears to be in French rather than English even though English was requested.",
             )
         return True, None
 

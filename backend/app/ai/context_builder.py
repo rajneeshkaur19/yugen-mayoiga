@@ -21,6 +21,7 @@ Guarantees
 
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
 
 from pydantic import TypeAdapter
@@ -88,6 +89,40 @@ def _build_scene_context(scene: Scene) -> SceneContext:
         haiku=scene.haiku,
         is_ending=scene.is_ending,
     )
+
+
+def _infer_character_scene_presence(
+    character_name: str,
+    scene: Optional[SceneContext],
+) -> str:
+    """Infer presence from explicit scene text; never assume a roster is present."""
+    if scene is None:
+        return "may_be_present"
+    text = " ".join(
+        part for part in (
+            scene.location,
+            scene.content,
+            scene.haiku or "",
+        )
+        if part
+    ).casefold()
+    name = character_name.strip().casefold()
+    if not name:
+        return "may_be_present"
+
+    absence_markers = (
+        "absent", "away", "gone", "missing", "dead",
+        "अनुपस्थित", "दूर", "नहीं", "गयी", "गया", "मृत",
+        "不在", "いない", "去った", "離れた",
+        "absente", "absent", "partie", "parti",
+    )
+    for segment in re.split(r"[.!?。।]", text):
+        if name in segment and any(marker in segment for marker in absence_markers):
+            return "absent"
+
+    if re.search(rf"\b{re.escape(name)}\b", text):
+        return "present"
+    return "may_be_present"
 
 
 def _build_traits_context(traits: CharacterTraits) -> CharacterTraitsContext:
@@ -430,6 +465,15 @@ class StoryContextBuilder:
         character_contexts: list[CharacterContext] = [
             _build_character_context(db, story_id, char, raw_traits=traits_map.get(char.id))
             for char in raw_characters
+        ]
+        character_contexts = [
+            character.model_copy(update={
+                "scene_presence": _infer_character_scene_presence(
+                    character.name,
+                    current_scene,
+                )
+            })
+            for character in character_contexts
         ]
         # Build a name lookup for relationships and memories
         name_map: dict[int, str] = {c.id: c.name for c in raw_characters}

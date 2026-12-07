@@ -58,6 +58,7 @@ def test_ollama_provider_sets_think_false_for_qwen3():
     assert tokens == 24
     assert captured_payload["model"] == "qwen3:4b-q4_K_M"
     assert captured_payload.get("think") is False
+    assert provider.last_response_metadata["request_attempted"] is True
 
 
 def test_fallback_chain_routes_gemini_to_openai_to_qwen3(monkeypatch, caplog):
@@ -86,6 +87,19 @@ def test_fallback_chain_routes_gemini_to_openai_to_qwen3(monkeypatch, caplog):
     assert "Qwen3 continuation" in out
     assert tokens == 32
     assert any("OllamaProvider" in rec.message and "qwen3:4b-q4_K_M" in rec.message for rec in caplog.records)
+
+
+def test_fallback_chain_respects_provider_allowlist(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gem")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-oai")
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen3:4b-q4_K_M")
+    monkeypatch.setenv("AI_FALLBACK_PROVIDERS", "ollama")
+
+    with patch("backend.app.ai.providers._is_ollama_reachable", return_value=True):
+        chain = build_fallback_chain()
+
+    assert len(chain) == 1
+    assert isinstance(chain[0], OllamaProvider)
 
 
 def test_image_generation_never_routes_to_ollama(monkeypatch):
