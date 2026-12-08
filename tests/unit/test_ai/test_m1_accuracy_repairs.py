@@ -272,3 +272,231 @@ def test_audit_evaluator_treats_french_logbook_as_inspect() -> None:
         interp.return_value.interpret.return_value = resp
         rec = audit.evaluate_case(case, MagicMock())
     assert rec["result"] == "PASS"
+
+
+def test_hindi_compact_prompt_includes_scene_content_and_devanagari_alias() -> None:
+    from backend.app.ai.narrative_generator import _build_compact_hindi_prompt
+
+    ctx = _ctx("Hindi", char_name="Chiyo")
+    ctx.current_scene.content = "काई से ढकी सीढ़ियों पर एक पीतल की घंटी रखी है।"
+    ctx.characters[0].name = "Chiyo"
+    ctx.characters.append(
+        CharacterContext(
+            id=2,
+            name="Kenji",
+            role="Wanderer",
+            background="Absent",
+            emotions=CharacterEmotionContext(fear=10, anxiety=10, anger=0, sadness=0, happiness=20, trust=40),
+            scene_presence="absent",
+        )
+    )
+    prompt = _build_compact_hindi_prompt(ctx)
+    assert "काई से ढकी सीढ़ियों पर एक पीतल की घंटी रखी है।" in prompt
+    assert "Chiyo (चियो)" in prompt
+    assert "अनुुपस्थित" in prompt or "अनुपस्थित पात्र" in prompt
+    assert "Kenji" in prompt
+
+
+def test_narrative_generator_rejects_object_dialogue_speaker_and_recovers() -> None:
+    from backend.app.ai.narrative_generator import NarrativeGenerator
+
+    ctx = _ctx("English", char_name="Eleanor")
+    ctx.characters[0].name = "Eleanor"
+    calls = 0
+
+    class MockProvider(BaseLLMProvider):
+        provider_name = "MockProvider"
+
+        def __init__(self):
+            super().__init__(model_name="mock")
+
+        def generate(self, *a, **k):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return json.dumps({
+                    "narrative_text": "Eleanor examines the oak lectern.",
+                    "scene_title": "Belltower",
+                    "scene_mood": "Foreboding",
+                    "dialogue": [{"character_name": "The Ledger", "dialogue": "Open me."}],
+                }), 20
+            return json.dumps({
+                "narrative_text": "Eleanor opens the iron-bound ledger carefully.",
+                "scene_title": "Belltower",
+                "scene_mood": "Foreboding",
+                "dialogue": [{"character_name": "Eleanor", "dialogue": "What is this?"}],
+            }), 22
+
+    res = NarrativeGenerator(provider=MockProvider()).generate_narrative(ctx)
+    assert calls == 2
+    assert res.dialogue[0].character_name == "Eleanor"
+
+
+def test_consistency_checker_handles_absent_speaker_fog_density_and_devanagari_alias() -> None:
+    from backend.app.ai.consistency_checker import ConsistencyChecker
+    from backend.app.ai.schemas import CharacterDialogueSnippet, NarrativeGenerationResult
+
+    ctx = _ctx("Hindi", char_name="Chiyo")
+    ctx.characters[0].name = "Chiyo"
+    ctx.runtime.world_state = {"fog_density": "thick"}
+
+    ok_res = NarrativeGenerationResult(
+        narrative_text="चियो धुंध में खड़ी है।",
+        dialogue=[CharacterDialogueSnippet(character_name="चियो", dialogue="सावधान रहो।")],
+        model_name="test",
+    )
+    report_ok = ConsistencyChecker(skip_ai_check=True).check(ctx, ok_res)
+    assert report_ok.is_consistent is True
+
+    ctx.characters[0].scene_presence = "absent"
+    bad_res = NarrativeGenerationResult(
+        narrative_text="Chiyo speaks.",
+        dialogue=[CharacterDialogueSnippet(character_name="Chiyo", dialogue="Hello.")],
+        model_name="test",
+    )
+    report_bad = ConsistencyChecker(skip_ai_check=True).check(ctx, bad_res)
+    assert report_bad.is_consistent is False
+
+
+def test_fallback_router_propagates_metadata_and_respects_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.app.ai.providers import build_fallback_chain
+
+    class FakeOllama(OllamaProvider):
+        def __init__(self):
+            super().__init__(model_name="qwen3:4b-q4_K_M")
+
+        def generate(self, prompt, system_instruction=None, max_tokens=None, **kwargs):
+            self.last_response_metadata = {"done_reason": "length", "eval_count": 220}
+            return '{"ok": true}', 220
+
+    router = FallbackRouter(providers=[FakeOllama()])
+    out, _ = router.generate("test")
+    assert json.loads(out)["ok"] is True
+    assert router.last_response_metadata.get("done_reason") == "length"
+
+    monkeypatch.setenv("AI_FALLBACK_PROVIDERS", "openai,gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "AIzaFakeKey12345678901234567890")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-FakeKey12345678901234567890")
+    chain = build_fallback_chain()
+    assert [type(p).__name__ for p in chain[:2]] == ["OpenAIProvider", "GeminiProvider"]
+
+
+def test_json_robust_parsing_handles_trailing_prose_and_commas() -> None:
+    from backend.app.ai.narrative_generator import _parse_narrative_json_robust
+    from backend.app.ai.action_interpreter import _parse_json_robust as _parse_action_json
+
+    raw = 'Here is output:\n{"narrative_text": "Mist drifts.", "scene_title": "Gate",}\nNote: {extra}'
+    parsed_n = _parse_narrative_json_robust(raw)
+    assert parsed_n["narrative_text"] == "Mist drifts."
+
+    raw_a = '{"action_intent": "inspect", "confidence": 90,}\n{ignored}'
+    parsed_a = _parse_action_json(raw_a)
+    assert parsed_a["action_intent"] == "inspect"
+
+
+def test_consistency_checker_filters_unlit_lantern_false_positive_but_keeps_real_lit_contradiction() -> None:
+    from backend.app.ai.consistency_checker import ConsistencyChecker
+    from backend.app.ai.schemas import NarrativeGenerationResult
+
+    ctx = _ctx("Hindi", char_name="Chiyo")
+    ctx.runtime.world_state = {"lantern_lit": False, "fog_density": "thick"}
+
+    class FakeCheckerProvider(BaseLLMProvider):
+        provider_name = "MockProvider"
+
+        def __init__(self):
+            super().__init__(model_name="mock")
+
+        def generate(self, *a, **k):
+            return json.dumps({
+                "issues": [{
+                    "issue_type": "world_state_contradiction",
+                    "severity": "critical",
+                    "description": "The narrative states the lantern is lit, contradicting lantern_lit: false.",
+                    "evidence": "पत्थर की लालटेन पर एक चिह्न लिखा हुआ है।",
+                    "confidence": 90,
+                }],
+                "overall_confidence": 90,
+                "summary": "Contradiction",
+            }), 20
+
+    checker = ConsistencyChecker(provider=FakeCheckerProvider())
+
+    # Mentioning unlit stone lantern without lit/glowing markers -> false positive filtered
+    unlit_res = NarrativeGenerationResult(
+        narrative_text="पत्थर की लालटेन पर एक छोटा सा चियो का चिह्न लिखा हुआ है।",
+        dialogue=[],
+        model_name="mock",
+    )
+    report_unlit = checker.check(ctx, unlit_res)
+    assert report_unlit.is_consistent is True
+    assert report_unlit.issues == []
+
+    # Explicitly describing a glowing/lit lantern -> genuine contradiction preserved
+    lit_res = NarrativeGenerationResult(
+        narrative_text="पत्थर की लालटेन तेज रोशनी से जल रही है।",
+        dialogue=[],
+        model_name="mock",
+    )
+    report_lit = checker.check(ctx, lit_res)
+    assert report_lit.is_consistent is False
+    assert len(report_lit.issues) == 1
+
+
+def test_action_interpreter_preserves_object_inspect_with_topic_character_target() -> None:
+    class FakeFrenchProvider(BaseLLMProvider):
+        provider_name = "MockProvider"
+
+        def __init__(self, payload: dict):
+            super().__init__(model_name="mock")
+            self.payload = payload
+
+        def generate(self, *a, **k):
+            return json.dumps(self.payload), 20
+
+    ctx = _ctx("French", char_name="Lucie")
+
+    # Object inspection mentioning "sur le gardien" as topic -> SUCCESS with character_target cleared
+    inspect_interp = ActionInterpreter(
+        provider=FakeFrenchProvider({
+            "action_intent": "inspect",
+            "target": "journal de bord",
+            "approach": "chercher un indice",
+            "character_target": "gardien",
+            "parameters": {},
+            "confidence": 85,
+            "is_ambiguous": False,
+            "clarification_needed": None,
+            "reasoning_summary": "Inspecte le journal",
+            "is_supported": True,
+        })
+    )
+    res_ok = inspect_interp.interpret(
+        ctx,
+        "J'examine attentivement le journal de bord et je cherche un indice sur le gardien.",
+    )
+    assert res_ok.status == InterpretationStatus.SUCCESS
+    assert res_ok.interpreted_action is not None
+    assert res_ok.interpreted_action.action_intent == "inspect"
+    assert res_ok.interpreted_action.target == "journal de bord"
+    assert res_ok.interpreted_action.character_target is None
+
+    # Direct social interaction with absent character -> still rejected as AMBIGUOUS / unsupported
+    speak_interp = ActionInterpreter(
+        provider=FakeFrenchProvider({
+            "action_intent": "speak",
+            "target": None,
+            "approach": None,
+            "character_target": "gardien",
+            "parameters": {},
+            "confidence": 85,
+            "is_ambiguous": False,
+            "clarification_needed": None,
+            "reasoning_summary": "Parle au gardien",
+            "is_supported": True,
+        })
+    )
+    res_bad = speak_interp.interpret(ctx, "Je parle au gardien.")
+    assert res_bad.status == InterpretationStatus.AMBIGUOUS
+    assert res_bad.interpreted_action is not None
+    assert res_bad.interpreted_action.is_supported is False

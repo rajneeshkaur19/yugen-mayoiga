@@ -32,7 +32,7 @@ EVALUATION RULES:
 5. Be CONSERVATIVE. A false positive that blocks valid narrative is more harmful than a missed issue. When uncertain, do not raise an issue.
 6. Do NOT quote or repeat large blocks of narrative text in evidence. Keep evidence concise.
 7. Consider severity carefully: only use "critical" for outright ending declarations or impossible facts; "high" for clear character state inversions; "medium" for probable but arguable contradictions; "low" for minor atmospheric mismatches.
-8. Mentioning an unlit, locked, or inactive scene object (e.g., mentioning a stone lantern when lantern_lit=false, or a door when door_open=false) is NOT a contradiction unless the narrative explicitly states it is lit/burning/glowing or open.
+8. Mentioning an unlit, locked, or inactive scene object (e.g., mentioning a stone lantern / पत्थर की लालटेन when lantern_lit=false, a beacon / lanterne when beacon_lit=false, or a door when door_open=false) is NOT a contradiction in any language unless the narrative explicitly states it is lit/burning/glowing or open.
 
 CATEGORIES TO EVALUATE:
 - world_state_contradiction: Established environmental facts (fog, weather, structural damage) contradicted.

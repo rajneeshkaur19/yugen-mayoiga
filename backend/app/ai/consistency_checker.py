@@ -107,7 +107,11 @@ def _check_world_state(
     all_vars = {**world, **hidden}
 
     # Fog contradiction
-    fog_level = str(all_vars.get("fog_level", "")).lower() or str(all_vars.get("fog", "")).lower()
+    fog_level = (
+        str(all_vars.get("fog_level", "")).lower()
+        or str(all_vars.get("fog", "")).lower()
+        or str(all_vars.get("fog_density", "")).lower()
+    )
     if fog_level in ("heavy", "oppressive", "dense", "thick"):
         # Only flag very explicit sunny/clear descriptions
         clear_markers = ["clear sky", "bright sunshine", "blazing sun", "cloudless", "sunny day"]
@@ -197,15 +201,18 @@ def _check_unknown_dialogue_characters(
     narrative: NarrativeGenerationResult,
 ) -> list[ConsistencyIssue]:
     """Flag dialogue attributed to characters absent from the story context."""
+    from backend.app.ai.narrative_generator import _character_name_present
+
     issues: list[ConsistencyIssue] = []
-    present_names = {
-        char.name.strip().casefold()
+    present_names = [
+        char.name.strip()
         for char in context.characters
         if char.name and char.name.strip()
-    }
+        and getattr(char, "scene_presence", "may_be_present") != "absent"
+    ]
     for snippet in narrative.dialogue:
         name = (snippet.character_name or "").strip()
-        if name and name.casefold() not in present_names:
+        if name and not any(_character_name_present(present, name) for present in present_names):
             issues.append(
                 ConsistencyIssue(
                     issue_type=IssueCategory.CHARACTER_BEHAVIOR_CONTRADICTION,
@@ -311,6 +318,59 @@ def _strip_fence(text: str) -> str:
     return clean
 
 
+_LIT_STATE_MARKERS_RE = re.compile(
+    r"\b(lit|lighted|alight|burning|glowing|glows|shining|shines|illuminated|"
+    r"flickering\s+flame|warm\s+light|allum[ée]e?s?|brille|lueur|flamme)\b|"
+    r"(जली|जलता|जलती|जल\s*रही|जल\s*रहा|रोशनी|प्रकाश|चमक|दीप्त|प्रज्वलित|"
+    r"灯|とも|燃|光|輝)",
+    re.IGNORECASE,
+)
+_OPEN_STATE_MARKERS_RE = re.compile(
+    r"\b(opened|swung\s+open|wide\s+open|unlocked|ajar|ouvert[es]?|d[ée]verrouill[ée]e?s?)\b|"
+    r"(खुल\s*गया|खुल\s*गई|खुला\s*है|खुली\s*है|अनलॉक|開いた|開いて)",
+    re.IGNORECASE,
+)
+
+
+def _filter_false_positive_ai_issues(
+    context: StoryAIContext,
+    narrative: NarrativeGenerationResult,
+    ai_issues: list[ConsistencyIssue],
+) -> list[ConsistencyIssue]:
+    """Filter Layer-2 AI false positives that violate Rule 8 on unlit/locked objects."""
+    if not ai_issues:
+        return ai_issues
+    all_vars = {**context.runtime.world_state, **context.runtime.hidden_variables}
+    has_unlit_flag = any(
+        all_vars.get(k) is False for k in ("lantern_lit", "beacon_lit", "lamp_lit", "torch_lit")
+    )
+    has_locked_flag = any(
+        all_vars.get(k) is False for k in ("door_open", "gate_open", "belltower_unlocked")
+    )
+    text = narrative.narrative_text or ""
+    filtered: list[ConsistencyIssue] = []
+    for issue in ai_issues:
+        desc_low = (issue.description or "").lower()
+        if (
+            issue.issue_type == IssueCategory.WORLD_STATE_CONTRADICTION
+            and has_unlit_flag
+            and any(tok in desc_low for tok in ("lantern", "beacon", "lamp", "torch", "lantern_lit", "beacon_lit"))
+            and any(tok in desc_low for tok in ("lit", "burning", "glowing", "light"))
+            and not _LIT_STATE_MARKERS_RE.search(text)
+        ):
+            continue
+        if (
+            issue.issue_type == IssueCategory.WORLD_STATE_CONTRADICTION
+            and has_locked_flag
+            and any(tok in desc_low for tok in ("door", "gate", "belltower", "door_open", "belltower_unlocked"))
+            and any(tok in desc_low for tok in ("open", "unlocked"))
+            and not _OPEN_STATE_MARKERS_RE.search(text)
+        ):
+            continue
+        filtered.append(issue)
+    return filtered
+
+
 def _parse_ai_issues(
     raw_text: str,
 ) -> tuple[list[ConsistencyIssue], int, str, bool]:
@@ -319,13 +379,35 @@ def _parse_ai_issues(
     Returns (issues, overall_confidence, summary, success).
     """
     clean = _strip_fence(raw_text)
-    try:
-        data = json.loads(clean)
-    except json.JSONDecodeError:
-        return [], 0, "AI evaluator returned malformed JSON.", False
+    data = None
+    candidates = [clean]
+    trailing_fixed = re.sub(r",\s*([}\]])", r"\1", clean)
+    if trailing_fixed != clean:
+        candidates.append(trailing_fixed)
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict):
+                data = parsed
+                break
+        except json.JSONDecodeError:
+            pass
+        decoder = json.JSONDecoder()
+        idx = candidate.find("{")
+        while idx != -1:
+            try:
+                parsed, _ = decoder.raw_decode(candidate, idx)
+                if isinstance(parsed, dict):
+                    data = parsed
+                    break
+            except json.JSONDecodeError:
+                pass
+            idx = candidate.find("{", idx + 1)
+        if data is not None:
+            break
 
-    if not isinstance(data, dict):
-        return [], 0, "AI evaluator returned unexpected data type.", False
+    if data is None:
+        return [], 0, "AI evaluator returned malformed JSON.", False
 
     raw_issues = data.get("issues", [])
     overall_confidence = data.get("overall_confidence", 50)
@@ -476,7 +558,9 @@ class ConsistencyChecker:
                 )
                 ai_issues_parsed, ai_confidence, ai_summary, success = _parse_ai_issues(raw_text)
                 if success:
-                    ai_issues = ai_issues_parsed
+                    ai_issues = _filter_false_positive_ai_issues(
+                        context, narrative, ai_issues_parsed
+                    )
                     ai_checked = [c for c in _AI_CATEGORIES if c not in deterministic_checked]
                 else:
                     ai_unavailable = [c for c in _AI_CATEGORIES if c not in deterministic_checked]
