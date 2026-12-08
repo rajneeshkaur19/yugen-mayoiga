@@ -26,7 +26,7 @@ MANDATORY RULES:
    - `move`: climb, walk, step, approach, enter, retreat, flee.
    - `take`: grab, pick up, take, retrieve.
    - `wait`: wait, listen, pause, observe quietly.
-3. NULLS: Use JSON `null` (NEVER the string `"null"`) when `target`, `approach`, `character_target`, or `clarification_needed` is absent.
+3. NULLS & TARGETS: Use JSON `null` (NEVER the string `"null"`) when `target`, `approach`, `character_target`, or `clarification_needed` is absent. Set `character_target` ONLY when the player directly speaks to, asks, confronts, or interacts with a character; when inspecting or searching an object for clues *about* someone, put the object in `target` and set `character_target=null`.
 4. AMBIGUITY & INCOMPLETE DIALOGUE:
    - Vague actions with no concrete action/object (e.g. "I do something", "मैं कुछ करता हूँ", "何かしてみる", "Je fais quelque chose", "look"): set `is_ambiguous=true`, `confidence<=30`, `target=null`, `character_target=null`, and ask for clarification in the Story Language. Do NOT invent targets.
    - Incomplete dialogue (e.g. "Eleanor: ?", "Chiyo: ?"): set `action_intent="speak"`, `is_ambiguous=true`, `confidence<=30`, and ask what to say in `clarification_needed`. Do NOT invent dialogue.

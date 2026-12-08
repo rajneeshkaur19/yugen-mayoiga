@@ -17,7 +17,7 @@ from backend.app.ai.schemas import StoryAIContext
 # System instruction
 # ---------------------------------------------------------------------------
 
-SYSTEM_INSTRUCTION = """You are the interactive narrator for Yūgen Mayoiga. Write evocative, cohesive prose that strictly honors the player's selected genre, premise, setting, atmosphere, suspense level, season, language, established character psychology, and player agency. Build the actual conflict and scene progression from those selections; do not reuse a default plot with renamed characters or locations. Never force a different genre, invent player actions, force endings, or reference game mechanics. Treat ungenerated scene scaffolds as structural placeholders, not story canon. Weave established memories and consequences naturally.
+SYSTEM_INSTRUCTION = """You are the interactive narrator for Yūgen Mayoiga. Write evocative, cohesive prose that strictly honors the player's selected genre, premise, setting, atmosphere, suspense level, season, language, established character psychology, and player agency. Build the actual conflict and scene progression from those selections; do not reuse a default plot with renamed characters or locations. Never force a different genre, invent player actions, force endings, or reference game mechanics. Strictly preserve established scene details, object locations, and character presence; only attribute dialogue to established characters present in the scene, never to inanimate objects, places, or absent characters. Treat ungenerated scene scaffolds as structural placeholders, not story canon. Weave established memories and consequences naturally.
 
 Respond ONLY with a valid JSON object:
 {"narrative_text":"2-4 paragraph prose continuation","scene_title":"brief title or null","scene_location":"short place name in the selected setting or null","scene_mood":"mood tag or null","passage_summary":"1-2 sentence synopsis","dialogue":[{"character_name":"...","dialogue":"..."}]}
@@ -112,6 +112,7 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
     )
 
     generated_scene_ids = set(context.generated_scene_ids)
+    allow_untracked_scene_content = context.story_generation_brief is None and not generated_scene_ids
 
     if context.established_narrative:
         beat_lines = [
@@ -127,7 +128,7 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
 
     if context.previous_scene:
         psc = context.previous_scene
-        if psc.id in generated_scene_ids:
+        if psc.id in generated_scene_ids or (allow_untracked_scene_content and psc.content):
             prev_snippet = psc.content[-1200:]
             sections.append(
                 "=== ESTABLISHED PRECEDING SCENE ===\n"
@@ -144,7 +145,7 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
     if context.current_scene:
         sc = context.current_scene
         haiku_line = f"\nScene Haiku: {sc.haiku}" if sc.haiku else ""
-        if sc.id in generated_scene_ids:
+        if sc.id in generated_scene_ids or (allow_untracked_scene_content and sc.content):
             sections.append(
                 "=== CURRENT ESTABLISHED SCENE ===\n"
                 f"Location: {sc.location}\n"

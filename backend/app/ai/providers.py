@@ -7,6 +7,7 @@ exception mapping.
 
 from __future__ import annotations
 
+import inspect
 import os
 import queue
 import re
@@ -193,6 +194,13 @@ class GeminiProvider(BaseLLMProvider):
 
                     text = parts[0]["text"]
                     tokens = data.get("usageMetadata", {}).get("totalTokenCount")
+                    finish_reason = candidates[0].get("finishReason")
+                    self.last_response_metadata = {
+                        "request_attempted": True,
+                        "finish_reason": finish_reason,
+                        "done_reason": "length" if finish_reason == "MAX_TOKENS" else finish_reason,
+                        "eval_count": tokens,
+                    }
                     return text, tokens
 
                 # Error responses
@@ -229,7 +237,7 @@ class GeminiProvider(BaseLLMProvider):
 
             except (httpx.TimeoutException, AITimeoutError) as exc:
                 last_exception = AITimeoutError(
-                    f"Gemini API request timed out after {self.timeout}s: {_sanitize_provider_error(exc)}"
+                    f"Gemini API request timed out after {effective_timeout}s: {_sanitize_provider_error(exc)}"
                 )
             except (AIRateLimitError, AIProviderError) as exc:
                 last_exception = exc
@@ -330,6 +338,7 @@ class OpenAIProvider(BaseLLMProvider):
         last_exception: Optional[Exception] = None
 
         for attempt in range(self.max_retries + 1):
+            self.last_response_metadata = {"request_attempted": True}
             try:
                 with httpx.Client(timeout=effective_timeout) as client:
                     response = client.post(endpoint, json=payload, headers=headers)
@@ -348,6 +357,13 @@ class OpenAIProvider(BaseLLMProvider):
                         raise AIEmptyResponseError("OpenAI returned empty content in message.")
 
                     tokens = data.get("usage", {}).get("total_tokens")
+                    finish_reason = choices[0].get("finish_reason")
+                    self.last_response_metadata = {
+                        "request_attempted": True,
+                        "finish_reason": finish_reason,
+                        "done_reason": finish_reason,
+                        "eval_count": tokens,
+                    }
                     return content, tokens
 
                 error_body = {}
@@ -381,7 +397,7 @@ class OpenAIProvider(BaseLLMProvider):
 
             except (httpx.TimeoutException, AITimeoutError) as exc:
                 last_exception = AITimeoutError(
-                    f"OpenAI API request timed out after {self.timeout}s: {_sanitize_provider_error(exc)}"
+                    f"OpenAI API request timed out after {effective_timeout}s: {_sanitize_provider_error(exc)}"
                 )
             except (AIRateLimitError, AIProviderError) as exc:
                 last_exception = exc
@@ -527,6 +543,7 @@ class OllamaProvider(BaseLLMProvider):
         last_exception: Optional[Exception] = None
 
         for attempt in range(self.max_retries + 1):
+            self.last_response_metadata = {"request_attempted": True}
             try:
                 shared = _get_shared_ollama_client()
                 if shared is not None:
@@ -626,6 +643,28 @@ HEALTH_TRACKER = ProviderHealthTracker(cooldown_seconds=300.0)
 _DEADLINE_SEMAPHORE = threading.BoundedSemaphore(32)
 
 
+def _filter_supported_generate_kwargs(
+    generate_fn: Any,
+    candidate_kwargs: dict[str, Any],
+) -> dict[str, Any]:
+    """Filter keyword arguments to those accepted by provider.generate()."""
+    try:
+        sig = inspect.signature(generate_fn)
+    except (ValueError, TypeError):
+        return dict(candidate_kwargs)
+
+    params = sig.parameters.values()
+    if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params):
+        return dict(candidate_kwargs)
+
+    accepted = {
+        p.name
+        for p in params
+        if p.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+    }
+    return {k: v for k, v in candidate_kwargs.items() if k in accepted}
+
+
 class FallbackRouter(BaseLLMProvider):
     """Centralized multi-provider router that cascades through a priority fallback chain.
 
@@ -643,6 +682,7 @@ class FallbackRouter(BaseLLMProvider):
         self.providers = providers or []
         self.tracker = health_tracker or HEALTH_TRACKER
         self.total_deadline_seconds = total_deadline_seconds
+        self.last_response_metadata: dict[str, Any] = {}
         model_name = self.providers[0].model_name if self.providers else "fallback-router"
         super().__init__(model_name=model_name)
 
@@ -673,6 +713,7 @@ class FallbackRouter(BaseLLMProvider):
             )
 
         errors: list[str] = []
+        self.last_response_metadata = {}
         deadline_start = time.perf_counter()
 
         # Try healthy providers first; if all healthy providers fail, try remaining providers in cooldown
@@ -706,19 +747,18 @@ class FallbackRouter(BaseLLMProvider):
                 )
                 call_kwargs["timeout"] = per_call_timeout
 
+            candidate_kwargs = {
+                "system_instruction": system_instruction,
+                "max_tokens": max_tokens,
+                **call_kwargs,
+            }
+            supported_kwargs = _filter_supported_generate_kwargs(
+                provider.generate,
+                candidate_kwargs,
+            )
+
             def _invoke() -> Tuple[str, Optional[int]]:
-                try:
-                    return provider.generate(
-                        prompt,
-                        system_instruction=system_instruction,
-                        max_tokens=max_tokens,
-                        **call_kwargs,
-                    )
-                except TypeError:
-                    return provider.generate(
-                        prompt,
-                        system_instruction=system_instruction,
-                    )
+                return provider.generate(prompt, **supported_kwargs)
 
             try:
                 if remaining is not None:
@@ -754,16 +794,29 @@ class FallbackRouter(BaseLLMProvider):
 
                 dur = time.perf_counter() - t_start
                 logger.info(f"[TIMING] LLM Provider Success: {dur:.3f}s | provider={provider_name} | model={provider.model_name} | tokens={tokens}")
-                # Success: mark healthy and update active model
+                # Success: mark healthy and update active model + metadata
                 self.tracker.mark_healthy(provider_name)
                 self.model_name = provider.model_name
+                self.last_response_metadata = dict(
+                    getattr(provider, "last_response_metadata", {}) or {}
+                )
                 return result, tokens
             except (AIRateLimitError, AITimeoutError) as exc:
                 dur = time.perf_counter() - t_start
                 clean_exc = _sanitize_provider_error(exc)
                 logger.warning(f"[TIMING] LLM Provider Recoverable Failure: {dur:.3f}s | provider={provider_name} | error={clean_exc}")
                 retry_after = getattr(exc, "retry_after", None)
-                self.tracker.mark_unhealthy(provider_name, duration=retry_after)
+                # Do not poison a fallback provider with a long cooldown if earlier
+                # providers consumed the shared deadline before its own timeout
+                deadline_starved = (
+                    idx > 0
+                    and isinstance(exc, AITimeoutError)
+                    and remaining is not None
+                    and isinstance(orig_timeout, (int, float))
+                    and remaining < float(orig_timeout)
+                )
+                if not deadline_starved:
+                    self.tracker.mark_unhealthy(provider_name, duration=retry_after)
                 sanitized_err = f"[{provider_name}] {exc.__class__.__name__}: {clean_exc}"
                 errors.append(sanitized_err)
                 continue
@@ -858,46 +911,47 @@ def build_fallback_chain(task_type: Optional[str] = None) -> list[BaseLLMProvide
         if provider.strip()
     ]
 
-    # Priority 1: Gemini
-    if "gemini" in fallback_cfg and os.getenv("GEMINI_API_KEY"):
-        try:
-            providers.append(
-                GeminiProvider(
-                    model_name=g_model,
-                    timeout=timeout_ovr,
-                    max_retries=retries_ovr,
-                )
-            )
-        except Exception:
-            pass
+    seen_cfg: set[str] = set()
+    for provider_key in fallback_cfg:
+        if provider_key in seen_cfg:
+            continue
+        seen_cfg.add(provider_key)
 
-    # Priority 2: OpenAI
-    if "openai" in fallback_cfg and os.getenv("OPENAI_API_KEY"):
-        try:
-            providers.append(
-                OpenAIProvider(
-                    model_name=o_model,
-                    timeout=timeout_ovr,
-                    max_retries=retries_ovr,
-                )
-            )
-        except Exception:
-            pass
-
-    # Priority 3: Ollama (if explicitly configured via OLLAMA_MODEL or AI_FALLBACK_PROVIDERS has ollama AND OLLAMA_MODEL is set)
-    if "ollama" in fallback_cfg and os.getenv("OLLAMA_MODEL"):
-        ollama_base = os.getenv("OLLAMA_API_BASE", OllamaProvider.DEFAULT_BASE_URL).rstrip("/")
-        if _is_ollama_reachable(ollama_base):
+        if provider_key == "gemini" and os.getenv("GEMINI_API_KEY"):
             try:
                 providers.append(
-                    OllamaProvider(
-                        model_name=l_model,
+                    GeminiProvider(
+                        model_name=g_model,
                         timeout=timeout_ovr,
-                        max_retries=retries_ovr if retries_ovr is not None else 1,
+                        max_retries=retries_ovr,
                     )
                 )
             except Exception:
                 pass
+        elif provider_key == "openai" and os.getenv("OPENAI_API_KEY"):
+            try:
+                providers.append(
+                    OpenAIProvider(
+                        model_name=o_model,
+                        timeout=timeout_ovr,
+                        max_retries=retries_ovr,
+                    )
+                )
+            except Exception:
+                pass
+        elif provider_key == "ollama" and os.getenv("OLLAMA_MODEL"):
+            ollama_base = os.getenv("OLLAMA_API_BASE", OllamaProvider.DEFAULT_BASE_URL).rstrip("/")
+            if _is_ollama_reachable(ollama_base):
+                try:
+                    providers.append(
+                        OllamaProvider(
+                            model_name=l_model,
+                            timeout=timeout_ovr,
+                            max_retries=retries_ovr if retries_ovr is not None else 1,
+                        )
+                    )
+                except Exception:
+                    pass
 
     return providers
 

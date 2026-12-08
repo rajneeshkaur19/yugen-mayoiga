@@ -55,26 +55,27 @@ def _strip_markdown_code_fences(text: str) -> str:
 def _parse_json_robust(text: str) -> Any:
     """Parse JSON with fallback extraction for local models like Phi-3."""
     cleaned = _strip_markdown_code_fences(text)
-    try:
-        return json.loads(cleaned)
-    except json.JSONDecodeError:
-        pass
+    candidates = [cleaned]
+    trailing_fixed = re.sub(r",\s*([}\]])", r"\1", cleaned)
+    if trailing_fixed != cleaned:
+        candidates.append(trailing_fixed)
 
-    first_brace = cleaned.find("{")
-    last_brace = cleaned.rfind("}")
-    if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
+    decoder = json.JSONDecoder()
+    for candidate in candidates:
         try:
-            return json.loads(cleaned[first_brace : last_brace + 1])
+            return json.loads(candidate)
         except json.JSONDecodeError:
             pass
 
-    first_bracket = cleaned.find("[")
-    last_bracket = cleaned.rfind("]")
-    if first_bracket != -1 and last_bracket != -1 and last_bracket > first_bracket:
-        try:
-            return json.loads(cleaned[first_bracket : last_bracket + 1])
-        except json.JSONDecodeError:
-            pass
+        for open_char in ("{", "["):
+            idx = candidate.find(open_char)
+            while idx != -1:
+                try:
+                    data, _ = decoder.raw_decode(candidate, idx)
+                    return data
+                except json.JSONDecodeError:
+                    pass
+                idx = candidate.find(open_char, idx + 1)
 
     return json.loads(cleaned)
 

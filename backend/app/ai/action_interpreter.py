@@ -51,19 +51,29 @@ def _strip_markdown_code_fences(text: str) -> str:
 def _parse_json_robust(text: str) -> dict:
     """Robustly parse JSON object with substring fallback."""
     cleaned = _strip_markdown_code_fences(text)
-    try:
-        data = json.loads(cleaned)
-        if isinstance(data, dict):
-            return data
-    except json.JSONDecodeError:
-        pass
+    candidates = [cleaned]
+    trailing_fixed = re.sub(r",\s*([}\]])", r"\1", cleaned)
+    if trailing_fixed != cleaned:
+        candidates.append(trailing_fixed)
 
-    first_brace = cleaned.find("{")
-    last_brace = cleaned.rfind("}")
-    if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
-        data = json.loads(cleaned[first_brace : last_brace + 1])
-        if isinstance(data, dict):
-            return data
+    for candidate in candidates:
+        try:
+            data = json.loads(candidate)
+            if isinstance(data, dict):
+                return data
+        except json.JSONDecodeError:
+            pass
+
+        decoder = json.JSONDecoder()
+        idx = candidate.find("{")
+        while idx != -1:
+            try:
+                data, _ = decoder.raw_decode(candidate, idx)
+                if isinstance(data, dict):
+                    return data
+            except json.JSONDecodeError:
+                pass
+            idx = candidate.find("{", idx + 1)
 
     raise json.JSONDecodeError("Could not locate valid JSON object in output", cleaned, 0)
 
@@ -512,55 +522,51 @@ class ActionInterpreter:
             try:
                 parsed_json = _parse_json_robust(raw_output)
             except json.JSONDecodeError as exc:
-                if is_local:
-                    if is_hindi:
-                        supported_fallback = _deterministic_supported_inspection(
-                            clean_text,
-                            story_lang,
-                        )
-                        if supported_fallback is not None:
-                            return ActionInterpretationResult(
-                                interpreted_action=supported_fallback,
-                                status=InterpretationStatus.SUCCESS,
-                                error_message=None,
-                            )
-                    compact_action_prompt = (
-                        f"STRICT COMPACT JSON ONLY in {story_lang}. "
-                        "Single line, no markdown, <=10 words for reasoning_summary. "
-                        "Do not echo original_text.\n"
-                        f"{build_action_user_prompt(context=context, player_text=clean_text)}"
+                if is_local and is_hindi:
+                    supported_fallback = _deterministic_supported_inspection(
+                        clean_text,
+                        story_lang,
                     )
-                    try:
-                        retry_raw, retry_tokens = provider.generate(
-                            prompt=compact_action_prompt,
-                            system_instruction=(
-                                "Return one compact single-line JSON object only. "
-                                "Keep action_intent in English. "
-                                f"Write prose fields in {story_lang}."
-                            ),
-                            max_tokens=160 if is_hindi else 128,
-                        )
-                        parsed_json = _parse_json_robust(retry_raw)
-                        tokens = retry_tokens
-                    except (
-                        json.JSONDecodeError,
-                        AIProviderError,
-                        AITimeoutError,
-                        AINarrativeError,
-                    ) as retry_exc:
+                    if supported_fallback is not None:
                         return ActionInterpretationResult(
-                            interpreted_action=None,
-                            status=InterpretationStatus.FAILED,
-                            error_message=(
-                                f"Invalid JSON from provider: {exc}; "
-                                f"compact retry failed: {retry_exc}"
-                            ),
+                            interpreted_action=supported_fallback,
+                            status=InterpretationStatus.SUCCESS,
+                            error_message=None,
                         )
-                else:
+                compact_action_prompt = (
+                    f"STRICT COMPACT JSON ONLY in {story_lang}. "
+                    "Single line, no markdown, <=10 words for reasoning_summary. "
+                    "Do not echo original_text.\n"
+                    f"{build_action_user_prompt(context=context, player_text=clean_text)}"
+                )
+                try:
+                    retry_raw, retry_tokens = provider.generate(
+                        prompt=compact_action_prompt,
+                        system_instruction=(
+                            "Return one compact single-line JSON object only. "
+                            "Keep action_intent in English. "
+                            f"Write prose fields in {story_lang}."
+                        ),
+                        max_tokens=160 if is_hindi else 128,
+                    )
+                    if not retry_raw or not retry_raw.strip():
+                        raise json.JSONDecodeError("Compact retry returned empty response", "", 0)
+                    parsed_json = _parse_json_robust(retry_raw)
+                    tokens = retry_tokens
+                except (
+                    TypeError,
+                    json.JSONDecodeError,
+                    AIProviderError,
+                    AITimeoutError,
+                    AINarrativeError,
+                ) as retry_exc:
                     return ActionInterpretationResult(
                         interpreted_action=None,
                         status=InterpretationStatus.FAILED,
-                        error_message=f"Invalid JSON from provider: {exc}",
+                        error_message=(
+                            f"Invalid JSON from provider: {exc}; "
+                            f"compact retry failed: {retry_exc}"
+                        ),
                     )
 
             if not isinstance(parsed_json, dict):
@@ -592,6 +598,8 @@ class ActionInterpreter:
             if "reasoning_summary" in parsed_json:
                 norm_summary = _normalize_nullable_str(parsed_json.get("reasoning_summary"), 300)
                 parsed_json["reasoning_summary"] = _cap_reasoning_summary(norm_summary)
+            if "parameters" in parsed_json and not isinstance(parsed_json.get("parameters"), dict):
+                parsed_json["parameters"] = {}
 
             # Filter to defined schema fields
             valid_keys = set(InterpretedAction.model_fields.keys())
@@ -643,19 +651,31 @@ class ActionInterpreter:
                     c.name.strip().casefold()
                     for c in context.characters
                     if c.name and c.name.strip()
+                    and getattr(c, "scene_presence", "may_be_present") != "absent"
                 }
                 if action.character_target.strip().casefold() not in present_names:
-                    action = action.model_copy(
-                        update={
-                            "is_supported": False,
-                            "is_ambiguous": True,
-                            "confidence": min(action.confidence, 30),
-                            "clarification_needed": "The targeted character is not present in this scene.",
-                            "reasoning_summary": _cap_reasoning_summary(
-                                "Targeted character absent from scene"
-                            ),
-                        }
-                    )
+                    social_intents = {
+                        "speak", "talk", "ask", "tell", "whisper",
+                        "question", "comfort", "confront", "give",
+                        "attack", "follow",
+                    }
+                    intent_low = (action.action_intent or "").strip().lower()
+                    if intent_low not in social_intents and action.target:
+                        # Object/environment action (e.g. "inspect logbook for clues about X"):
+                        # keep the valid object target and clear topic-only character_target.
+                        action = action.model_copy(update={"character_target": None})
+                    else:
+                        action = action.model_copy(
+                            update={
+                                "is_supported": False,
+                                "is_ambiguous": True,
+                                "confidence": min(action.confidence, 30),
+                                "clarification_needed": "The targeted character is not present in this scene.",
+                                "reasoning_summary": _cap_reasoning_summary(
+                                    "Targeted character absent from scene"
+                                ),
+                            }
+                        )
 
             # Keep confidence consistent when ambiguous
             if action.is_ambiguous and action.confidence > 30:
