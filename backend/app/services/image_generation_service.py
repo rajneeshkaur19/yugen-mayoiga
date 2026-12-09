@@ -490,30 +490,47 @@ def _generate_with_openai(
         "Authorization": f"Bearer {openai_key}",
         "Content-Type": "application/json",
     }
-    payload = {
+    payload: Dict[str, Any] = {
         "model": model,
         "prompt": prompt,
         "n": 1,
         "size": size,
-        "response_format": "b64_json",
     }
+    if not (model or "").lower().startswith("gpt-image"):
+        payload["response_format"] = "b64_json"
 
     for attempt in range(max_retries + 1):
         try:
             with httpx.Client(timeout=timeout) as client:
                 res = client.post(url, json=payload, headers=headers)
+                if (
+                    res.status_code == 400
+                    and "response_format" in payload
+                    and "response_format" in (res.text or "").lower()
+                ):
+                    payload = {k: v for k, v in payload.items() if k != "response_format"}
+                    res = client.post(url, json=payload, headers=headers)
 
-            if res.status_code == 200:
-                result_json = res.json()
-                data_list = result_json.get("data", [])
-                if not data_list or "b64_json" not in data_list[0]:
-                    return None, None, "OpenAI returned 200 but data list has no b64_json."
-
-                raw_b64 = data_list[0]["b64_json"]
-                img_bytes, ext, err = decode_and_validate_base64(raw_b64)
-                if img_bytes is None:
-                    return None, None, f"OpenAI payload validation failed: {err}"
-                return img_bytes, ext, None
+                if res.status_code == 200:
+                    result_json = res.json()
+                    data_list = result_json.get("data", [])
+                    if not data_list:
+                        return None, None, "OpenAI returned 200 but data list is empty."
+                    first_item = data_list[0]
+                    if "b64_json" in first_item and first_item["b64_json"]:
+                        img_bytes, ext, err = decode_and_validate_base64(first_item["b64_json"])
+                        if img_bytes is None:
+                            return None, None, f"OpenAI payload validation failed: {err}"
+                        return img_bytes, ext, None
+                    if "url" in first_item and first_item["url"]:
+                        img_res = client.get(first_item["url"])
+                        if img_res.status_code != 200:
+                            return None, None, f"OpenAI image URL fetch failed ({img_res.status_code})."
+                        valid, ext_or_err = validate_image_bytes(img_res.content)
+                        if not valid:
+                            return None, None, f"OpenAI image URL payload validation failed: {ext_or_err}"
+                        return img_res.content, ext_or_err, None
+                    return None, None, "OpenAI returned 200 but data list has neither b64_json nor url."
 
             status = res.status_code
             try:
