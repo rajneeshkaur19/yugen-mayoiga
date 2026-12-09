@@ -420,3 +420,87 @@ def test_concurrent_duplicate_generation_lock(temp_storage, sample_request, monk
     assert results[0].image_url == results[1].image_url
     # Due to concurrency lock, provider was called once; second thread hit cache
     assert call_count == 1
+def test_gpt_image_request_omits_response_format():
+    mock_success = MagicMock()
+    mock_success.status_code = 200
+    mock_success.json.return_value = {
+        "data": [{"b64_json": VALID_JPEG_B64}]
+    }
+
+    with patch("httpx.Client.post", return_value=mock_success) as mock_post:
+        img_bytes, ext, err = _generate_with_openai(
+            prompt="A cinematic fantasy forest",
+            openai_key="test-openai-key",
+            model="gpt-image-1",
+            timeout=5.0,
+            max_retries=0,
+            size="1024x1024",
+        )
+
+    assert err is None
+    assert img_bytes is not None
+    assert ext is not None
+    assert "response_format" not in mock_post.call_args.kwargs["json"]
+
+
+def test_openai_retries_without_unsupported_response_format():
+    mock_rejected = MagicMock()
+    mock_rejected.status_code = 400
+    mock_rejected.text = "response_format is not supported"
+
+    mock_success = MagicMock()
+    mock_success.status_code = 200
+    mock_success.json.return_value = {
+        "data": [{"b64_json": VALID_JPEG_B64}]
+    }
+
+    with patch(
+        "httpx.Client.post",
+        side_effect=[mock_rejected, mock_success],
+    ) as mock_post:
+        img_bytes, ext, err = _generate_with_openai(
+            prompt="A cinematic fantasy forest",
+            openai_key="test-openai-key",
+            model="dall-e-3",
+            timeout=5.0,
+            max_retries=0,
+        )
+
+    assert err is None
+    assert img_bytes is not None
+    assert ext is not None
+    assert mock_post.call_count == 2
+    assert "response_format" not in mock_post.call_args_list[1].kwargs["json"]
+
+
+def test_openai_downloads_and_validates_image_url():
+    expected_bytes = base64.b64decode(VALID_JPEG_B64)
+
+    mock_success = MagicMock()
+    mock_success.status_code = 200
+    mock_success.json.return_value = {
+        "data": [{"url": "https://example.com/generated-image"}]
+    }
+
+    mock_download = MagicMock()
+    mock_download.status_code = 200
+    mock_download.content = expected_bytes
+
+    with (
+        patch("httpx.Client.post", return_value=mock_success),
+        patch("httpx.Client.get", return_value=mock_download) as mock_get,
+    ):
+        img_bytes, ext, err = _generate_with_openai(
+            prompt="A cinematic fantasy forest",
+            openai_key="test-openai-key",
+            model="dall-e-3",
+            timeout=5.0,
+            max_retries=0,
+        )
+
+    assert err is None
+    assert img_bytes == expected_bytes
+    assert ext is not None
+    mock_get.assert_called_once_with(
+        "https://example.com/generated-image"
+    )
