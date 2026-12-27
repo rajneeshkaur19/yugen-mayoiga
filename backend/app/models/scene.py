@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import (
     BigInteger,
@@ -14,9 +14,12 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.database.base import Base
+
+if TYPE_CHECKING:
+    from backend.app.models.scene_character import SceneCharacter
 
 
 class Scene(Base):
@@ -96,3 +99,18 @@ class Scene(Base):
         nullable=False,
         server_default=func.now(),
     )
+
+    scene_characters: Mapped[list["SceneCharacter"]] = relationship(
+        "SceneCharacter",
+        primaryjoin="and_(Scene.id == SceneCharacter.scene_id, Scene.story_id == SceneCharacter.story_id)",
+        foreign_keys="[SceneCharacter.scene_id, SceneCharacter.story_id]",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+        order_by="SceneCharacter.id",
+    )
+
+    @property
+    def character_ids(self) -> list[int]:
+        """Return persisted character IDs associated with this scene."""
+        return [sc.character_id for sc in self.scene_characters]

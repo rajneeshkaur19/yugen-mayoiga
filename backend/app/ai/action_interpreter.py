@@ -259,7 +259,7 @@ class ActionInterpreter:
 
         try:
             is_local = isinstance(provider, OllamaProvider)
-            interp_max_tokens = 128 if is_local else 96
+            interp_max_tokens = 320 if is_local else 192
             with pipeline_timer("AI Action Interpretation", {"player_text": clean_text[:40]}) as timer_info:
                 try:
                     raw_output, tokens = provider.generate(
@@ -285,11 +285,32 @@ class ActionInterpreter:
             try:
                 parsed_json = _parse_json_robust(raw_output)
             except json.JSONDecodeError as exc:
-                return ActionInterpretationResult(
-                    interpreted_action=None,
-                    status=InterpretationStatus.FAILED,
-                    error_message=f"Invalid JSON from provider: {exc}",
-                )
+                meta = getattr(provider, "last_response_metadata", {}) or {}
+                if meta.get("done_reason") == "length":
+                    compact_prompt = (
+                        f"{prompt}\n\n"
+                        "CRITICAL: Your previous JSON response was truncated. Keep clarification_needed "
+                        "and reasoning_summary to one brief sentence and return a complete valid JSON object."
+                    )
+                    try:
+                        raw_output, tokens = provider.generate(
+                            prompt=compact_prompt,
+                            system_instruction=ACTION_INTERPRETER_SYSTEM_INSTRUCTION,
+                            max_tokens=interp_max_tokens,
+                        )
+                        parsed_json = _parse_json_robust(raw_output)
+                    except json.JSONDecodeError as retry_exc:
+                        return ActionInterpretationResult(
+                            interpreted_action=None,
+                            status=InterpretationStatus.FAILED,
+                            error_message=f"Invalid JSON from provider: {retry_exc}",
+                        )
+                else:
+                    return ActionInterpretationResult(
+                        interpreted_action=None,
+                        status=InterpretationStatus.FAILED,
+                        error_message=f"Invalid JSON from provider: {exc}",
+                    )
 
             if not isinstance(parsed_json, dict):
                 return ActionInterpretationResult(

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import queue
+import random
 import re
 import threading
 import time
@@ -19,9 +20,13 @@ import httpx
 
 from backend.app.core.timing import logger, pipeline_timer
 from backend.app.ai.exceptions import (
+    AIAuthenticationError,
+    AIBillingError,
     AIConfigurationError,
     AIEmptyResponseError,
     AIProviderError,
+    AIProviderUnavailableError,
+    AIQuotaExhaustedError,
     AIRateLimitError,
     AITimeoutError,
 )
@@ -50,6 +55,121 @@ def _parse_retry_after(response: Any) -> Optional[float]:
         return max(1.0, min(600.0, val))
     except (TypeError, ValueError):
         return None
+
+
+_BILLING_KEYWORDS = (
+    "billing",
+    "payment",
+    "insufficient_funds",
+    "credit",
+    "balance",
+    "billing_hard_limit",
+    "delinquent",
+)
+_QUOTA_KEYWORDS = (
+    "insufficient_quota",
+    "quota",
+    "resource_exhausted",
+    "usage limit",
+    "exceeded your current quota",
+    "daily limit",
+    "spending limit",
+)
+_AUTH_KEYWORDS = (
+    "invalid_api_key",
+    "api key not valid",
+    "api_key_invalid",
+    "unauthorized",
+    "authentication",
+    "invalid x-api-key",
+    "incorrect api key",
+)
+
+
+def _classify_http_error(
+    provider_label: str,
+    status: int,
+    err_msg: str,
+    response: Any = None,
+    error_body: Optional[dict] = None,
+) -> AIProviderError:
+    """Classify an HTTP error response into a specific, retry-aware AIProviderError."""
+    err_obj = (error_body or {}).get("error") or {}
+    err_code = str(err_obj.get("code") or err_obj.get("status") or "").lower()
+    err_type = str(err_obj.get("type") or "").lower()
+    combined = f"{err_msg} {err_code} {err_type}".lower()
+    retry_after = _parse_retry_after(response)
+
+    if status == 402 or any(kw in combined for kw in _BILLING_KEYWORDS):
+        return AIBillingError(
+            f"{provider_label} billing/payment error (HTTP {status}): {err_msg}",
+            status_code=status,
+        )
+
+    if status in (401, 403):
+        if any(kw in combined for kw in _QUOTA_KEYWORDS):
+            return AIQuotaExhaustedError(
+                f"{provider_label} quota exhausted (HTTP {status}): {err_msg}",
+                status_code=status,
+                retry_after=retry_after,
+            )
+        if status == 401 or any(kw in combined for kw in _AUTH_KEYWORDS) or "permission" in combined:
+            return AIAuthenticationError(
+                f"{provider_label} authentication error (HTTP {status}): {err_msg}",
+                status_code=status,
+            )
+        return AIAuthenticationError(
+            f"{provider_label} authorization error (HTTP {status}): {err_msg}",
+            status_code=status,
+        )
+
+    if status == 429:
+        if any(kw in combined for kw in _QUOTA_KEYWORDS):
+            return AIQuotaExhaustedError(
+                f"{provider_label} usage quota exhausted (HTTP 429): {err_msg}",
+                status_code=429,
+                retry_after=retry_after,
+            )
+        return AIRateLimitError(
+            f"{provider_label} rate limit exceeded (HTTP 429): {err_msg}",
+            status_code=429,
+            retry_after=retry_after,
+            is_retryable=True,
+        )
+
+    if status in (502, 503, 504):
+        return AIProviderUnavailableError(
+            f"{provider_label} temporarily unavailable (HTTP {status}): {err_msg}",
+            status_code=status,
+            retry_after=retry_after,
+        )
+
+    if 500 <= status < 600:
+        return AIProviderError(
+            f"{provider_label} server error (HTTP {status}): {err_msg}",
+            status_code=status,
+            retry_after=retry_after,
+            is_retryable=True,
+        )
+
+    return AIProviderError(
+        f"{provider_label} client error (HTTP {status}): {err_msg}",
+        status_code=status,
+        is_retryable=False,
+    )
+
+
+def _compute_retry_delay(
+    attempt: int,
+    retry_after: Optional[float] = None,
+    base: float = 0.5,
+    max_delay: float = 8.0,
+) -> float:
+    """Compute bounded exponential backoff with jitter, respecting Retry-After."""
+    if retry_after is not None:
+        return min(max_delay, max(0.5, float(retry_after))) + random.uniform(0.0, 0.25)
+    cap = min(max_delay, base * (2 ** attempt))
+    return random.uniform(0.5 * cap, cap)
 
 
 _TASK_BUDGETS: dict[str, dict[str, Any]] = {
@@ -167,6 +287,7 @@ class GeminiProvider(BaseLLMProvider):
             if isinstance(kwargs.get("timeout"), (int, float))
             else self.timeout
         )
+        self.last_response_metadata = {}
         last_exception: Optional[Exception] = None
 
         for attempt in range(self.max_retries + 1):
@@ -192,6 +313,18 @@ class GeminiProvider(BaseLLMProvider):
 
                     text = parts[0]["text"]
                     tokens = data.get("usageMetadata", {}).get("totalTokenCount")
+                    finish_reason = candidates[0].get("finishReason")
+                    done_reason = (
+                        "length"
+                        if finish_reason == "MAX_TOKENS"
+                        else ("stop" if finish_reason == "STOP" else finish_reason)
+                    )
+                    self.last_response_metadata = {
+                        "request_attempted": True,
+                        "done_reason": done_reason,
+                        "finish_reason": finish_reason,
+                        "tokens_used": tokens,
+                    }
                     return text, tokens
 
                 # Error responses
@@ -205,52 +338,44 @@ class GeminiProvider(BaseLLMProvider):
                     error_body.get("error", {}).get("message")
                     or f"Gemini API returned HTTP {status}"
                 )
-
-                if status == 429:
-                    raise AIRateLimitError(
-                        f"Gemini API rate limit exceeded (HTTP 429): {err_msg}",
-                        status_code=429,
-                        retry_after=_parse_retry_after(response),
-                    )
-
-                # Retry on 5xx server errors
-                if 500 <= status < 600:
-                    raise AIProviderError(
-                        f"Gemini API server error (HTTP {status}): {err_msg}",
-                        status_code=status,
-                    )
-
-                # Client errors (400, 401, 403, 404) should not be retried
-                raise AIProviderError(
-                    f"Gemini API error (HTTP {status}): {err_msg}",
-                    status_code=status,
+                raise _classify_http_error(
+                    "Gemini API",
+                    status,
+                    err_msg,
+                    response=response,
+                    error_body=error_body,
                 )
 
             except (httpx.TimeoutException, AITimeoutError) as exc:
                 last_exception = AITimeoutError(
-                    f"Gemini API request timed out after {self.timeout}s: {_sanitize_provider_error(exc)}"
+                    f"Gemini API request timed out after {effective_timeout}s: {_sanitize_provider_error(exc)}"
                 )
-            except (AIRateLimitError, AIProviderError) as exc:
+            except (AIAuthenticationError, AIBillingError, AIQuotaExhaustedError) as exc:
+                raise
+            except AIRateLimitError as exc:
                 last_exception = exc
-                if isinstance(exc, AIRateLimitError):
+                if exc.retry_after is not None and exc.retry_after > 5.0:
                     raise
-                if isinstance(exc, AIProviderError) and exc.status_code and exc.status_code < 500 and exc.status_code != 429:
+            except AIProviderError as exc:
+                last_exception = exc
+                if not getattr(exc, "is_retryable", False):
                     raise
             except httpx.RequestError as exc:
                 last_exception = AIProviderError(
-                    f"Network error connecting to Gemini API: {_sanitize_provider_error(exc)}"
+                    f"Network error connecting to Gemini API: {_sanitize_provider_error(exc)}",
+                    is_retryable=True,
                 )
             except Exception as exc:
                 if isinstance(exc, (AIEmptyResponseError, AIConfigurationError)):
                     raise
                 last_exception = AIProviderError(
-                    f"Unexpected error calling Gemini API: {_sanitize_provider_error(exc)}"
+                    f"Unexpected error calling Gemini API: {_sanitize_provider_error(exc)}",
+                    is_retryable=True,
                 )
 
-            # If retries remaining and error is retryable (timeout, 429, 5xx, or network)
             if attempt < self.max_retries:
-                backoff = 0.5 * (2**attempt)
-                time.sleep(backoff)
+                retry_after = getattr(last_exception, "retry_after", None)
+                time.sleep(_compute_retry_delay(attempt, retry_after=retry_after))
 
         # Retries exhausted
         if last_exception:
@@ -326,6 +451,7 @@ class OpenAIProvider(BaseLLMProvider):
             if isinstance(kwargs.get("timeout"), (int, float))
             else self.timeout
         )
+        self.last_response_metadata = {}
         last_exception: Optional[Exception] = None
 
         for attempt in range(self.max_retries + 1):
@@ -347,6 +473,13 @@ class OpenAIProvider(BaseLLMProvider):
                         raise AIEmptyResponseError("OpenAI returned empty content in message.")
 
                     tokens = data.get("usage", {}).get("total_tokens")
+                    finish_reason = choices[0].get("finish_reason")
+                    self.last_response_metadata = {
+                        "request_attempted": True,
+                        "done_reason": finish_reason,
+                        "finish_reason": finish_reason,
+                        "tokens_used": tokens,
+                    }
                     return content, tokens
 
                 error_body = {}
@@ -359,49 +492,44 @@ class OpenAIProvider(BaseLLMProvider):
                     error_body.get("error", {}).get("message")
                     or f"OpenAI API returned HTTP {status}"
                 )
-
-                if status == 429:
-                    raise AIRateLimitError(
-                        f"OpenAI API rate limit exceeded (HTTP 429): {err_msg}",
-                        status_code=429,
-                        retry_after=_parse_retry_after(response),
-                    )
-
-                if 500 <= status < 600:
-                    raise AIProviderError(
-                        f"OpenAI API server error (HTTP {status}): {err_msg}",
-                        status_code=status,
-                    )
-
-                raise AIProviderError(
-                    f"OpenAI API error (HTTP {status}): {err_msg}",
-                    status_code=status,
+                raise _classify_http_error(
+                    "OpenAI API",
+                    status,
+                    err_msg,
+                    response=response,
+                    error_body=error_body,
                 )
 
             except (httpx.TimeoutException, AITimeoutError) as exc:
                 last_exception = AITimeoutError(
-                    f"OpenAI API request timed out after {self.timeout}s: {_sanitize_provider_error(exc)}"
+                    f"OpenAI API request timed out after {effective_timeout}s: {_sanitize_provider_error(exc)}"
                 )
-            except (AIRateLimitError, AIProviderError) as exc:
+            except (AIAuthenticationError, AIBillingError, AIQuotaExhaustedError) as exc:
+                raise
+            except AIRateLimitError as exc:
                 last_exception = exc
-                if isinstance(exc, AIRateLimitError):
+                if exc.retry_after is not None and exc.retry_after > 5.0:
                     raise
-                if isinstance(exc, AIProviderError) and exc.status_code and exc.status_code < 500 and exc.status_code != 429:
+            except AIProviderError as exc:
+                last_exception = exc
+                if not getattr(exc, "is_retryable", False):
                     raise
             except httpx.RequestError as exc:
                 last_exception = AIProviderError(
-                    f"Network error connecting to OpenAI API: {_sanitize_provider_error(exc)}"
+                    f"Network error connecting to OpenAI API: {_sanitize_provider_error(exc)}",
+                    is_retryable=True,
                 )
             except Exception as exc:
                 if isinstance(exc, (AIEmptyResponseError, AIConfigurationError)):
                     raise
                 last_exception = AIProviderError(
-                    f"Unexpected error calling OpenAI API: {_sanitize_provider_error(exc)}"
+                    f"Unexpected error calling OpenAI API: {_sanitize_provider_error(exc)}",
+                    is_retryable=True,
                 )
 
             if attempt < self.max_retries:
-                backoff = 0.5 * (2**attempt)
-                time.sleep(backoff)
+                retry_after = getattr(last_exception, "retry_after", None)
+                time.sleep(_compute_retry_delay(attempt, retry_after=retry_after))
 
         if last_exception:
             raise last_exception
@@ -437,9 +565,9 @@ class OllamaProvider(BaseLLMProvider):
     provider_name: str = "OllamaProvider"
     DEFAULT_MODEL = "qwen3:4b-q4_K_M"
     DEFAULT_BASE_URL = "http://127.0.0.1:11434"
-    DEFAULT_TIMEOUT = 60.0
-    DEFAULT_NUM_PREDICT = 256
-    DEFAULT_NUM_CTX = 1536
+    DEFAULT_TIMEOUT = 150.0
+    DEFAULT_NUM_PREDICT = 384
+    DEFAULT_NUM_CTX = 2048
     DEFAULT_KEEP_ALIVE = "30m"
     DEFAULT_NUM_THREAD = min(6, max(1, (os.cpu_count() or 4) // 2))
 
@@ -470,6 +598,7 @@ class OllamaProvider(BaseLLMProvider):
 
         env_thread = int(os.getenv("OLLAMA_NUM_THREAD", str(self.DEFAULT_NUM_THREAD)))
         self.num_thread = num_thread if num_thread is not None else env_thread
+        self.last_response_metadata: dict[str, Any] = {}
 
     def warmup(self) -> bool:
         """Preload the local model into memory with extended keep_alive to eliminate cold-start latency."""
@@ -510,6 +639,7 @@ class OllamaProvider(BaseLLMProvider):
                 "num_thread": self.num_thread,
                 "temperature": 0.2,
                 "top_p": 0.9,
+                "repeat_penalty": 1.1,
             },
         }
         if "qwen3" in self.model_name.lower():
@@ -522,10 +652,12 @@ class OllamaProvider(BaseLLMProvider):
             if isinstance(kwargs.get("timeout"), (int, float))
             else self.timeout
         )
+        self.last_response_metadata = {}
         last_exception: Optional[Exception] = None
 
         for attempt in range(self.max_retries + 1):
             try:
+                self.last_response_metadata = {"request_attempted": True}
                 shared = _get_shared_ollama_client()
                 if shared is not None:
                     response = shared.post(endpoint, json=payload, timeout=effective_timeout)
@@ -545,25 +677,47 @@ class OllamaProvider(BaseLLMProvider):
                         clean_content = re.sub(r"^```(?:json)?\s*", "", clean_content, flags=re.IGNORECASE)
                         clean_content = re.sub(r"\s*```$", "", clean_content)
                     tokens = data.get("eval_count")
+                    self.last_response_metadata = {
+                        "request_attempted": True,
+                        "done_reason": data.get("done_reason"),
+                        "eval_count": tokens,
+                    }
                     return clean_content.strip(), tokens
 
-                raise AIProviderError(
-                    f"Ollama server returned HTTP {status}: {response.text[:200]}",
-                    status_code=status,
+                raise _classify_http_error(
+                    "Ollama",
+                    status,
+                    response.text[:200],
+                    response=response,
                 )
             except (httpx.TimeoutException, AITimeoutError) as exc:
-                last_exception = AITimeoutError(f"Ollama request timed out after {self.timeout}s: {exc}")
-            except (AIRateLimitError, AIProviderError) as exc:
+                last_exception = AITimeoutError(
+                    f"Ollama request timed out after {effective_timeout}s: {exc}"
+                )
+                if effective_timeout >= 30.0:
+                    raise last_exception from exc
+            except (AIAuthenticationError, AIBillingError, AIQuotaExhaustedError):
+                raise
+            except AIProviderError as exc:
                 last_exception = exc
+                if not getattr(exc, "is_retryable", False):
+                    raise
             except httpx.RequestError as exc:
-                last_exception = AIProviderError(f"Could not connect to Ollama at {self.base_url}: {exc}")
+                last_exception = AIProviderError(
+                    f"Could not connect to Ollama at {self.base_url}: {exc}",
+                    is_retryable=True,
+                )
             except Exception as exc:
                 if isinstance(exc, (AIEmptyResponseError, AIConfigurationError)):
                     raise
-                last_exception = AIProviderError(f"Unexpected error calling Ollama: {exc}")
+                last_exception = AIProviderError(
+                    f"Unexpected error calling Ollama: {exc}",
+                    is_retryable=True,
+                )
 
             if attempt < self.max_retries:
-                time.sleep(0.5 * (2**attempt))
+                retry_after = getattr(last_exception, "retry_after", None)
+                time.sleep(_compute_retry_delay(attempt, retry_after=retry_after))
 
         if last_exception:
             raise last_exception
@@ -576,35 +730,145 @@ class OllamaProvider(BaseLLMProvider):
 
 
 class ProviderHealthTracker:
-    """Thread-safe tracker for temporary provider outages (429, 503, timeouts, auth)."""
+    """Thread-safe 3-state circuit breaker for provider outages (429, 503, timeouts, auth, billing)."""
 
-    def __init__(self, cooldown_seconds: float = 300.0) -> None:
+    def __init__(
+        self,
+        cooldown_seconds: float = 300.0,
+        failure_threshold: int = 1,
+    ) -> None:
         self.cooldown_seconds = cooldown_seconds
+        self.failure_threshold = max(1, failure_threshold)
         self._lock = threading.Lock()
-        # provider_name -> timestamp of when cooldown expires
+        # provider_name -> timestamp of when cooldown expires (authoritative)
         self._cooldowns: dict[str, float] = {}
+        # provider_name -> circuit state dict
+        self._circuits: dict[str, dict[str, Any]] = {}
+
+    def _get_circuit(self, provider_name: str) -> dict[str, Any]:
+        circuit = self._circuits.get(provider_name)
+        if circuit is None:
+            circuit = {
+                "state": "closed",
+                "failures": 0,
+                "consecutive_opens": 0,
+                "probe_in_flight": False,
+                "last_error": None,
+            }
+            self._circuits[provider_name] = circuit
+        return circuit
 
     def is_healthy(self, provider_name: str) -> bool:
-        """Check if provider is currently in cooldown."""
+        """Check if provider circuit is closed or ready for half-open recovery."""
+        now = time.time()
         with self._lock:
             expire_time = self._cooldowns.get(provider_name, 0.0)
-        return time.time() >= expire_time
+        return now >= expire_time
 
-    def mark_unhealthy(self, provider_name: str, duration: Optional[float] = None) -> None:
-        """Mark provider unhealthy for a duration (defaulting to cooldown_seconds)."""
-        cooldown = duration if duration is not None else self.cooldown_seconds
+    def allow_request(self, provider_name: str) -> bool:
+        """Return True if a request is allowed (closed, or single probe in half-open)."""
+        now = time.time()
         with self._lock:
-            self._cooldowns[provider_name] = time.time() + cooldown
+            circuit = self._get_circuit(provider_name)
+            expire_time = self._cooldowns.get(provider_name, 0.0)
+            if circuit["state"] == "closed":
+                return now >= expire_time
+            if circuit["state"] == "open":
+                if now < expire_time:
+                    return False
+                circuit["state"] = "half_open"
+                circuit["probe_in_flight"] = True
+                return True
+            # half_open
+            if circuit["probe_in_flight"]:
+                return False
+            circuit["probe_in_flight"] = True
+            return True
+
+    def mark_unhealthy(
+        self,
+        provider_name: str,
+        duration: Optional[float] = None,
+        *,
+        error_summary: Optional[str] = None,
+    ) -> None:
+        """Open the circuit breaker for a duration (defaulting to cooldown_seconds)."""
+        cooldown = duration if duration is not None else self.cooldown_seconds
+        until = time.time() + max(0.0, float(cooldown))
+        with self._lock:
+            self._cooldowns[provider_name] = until
+            circuit = self._get_circuit(provider_name)
+            circuit["state"] = "open"
+            circuit["probe_in_flight"] = False
+            circuit["consecutive_opens"] += 1
+            if error_summary:
+                circuit["last_error"] = error_summary
+
+    def record_failure(self, provider_name: str, exc: Exception) -> None:
+        """Classify failure and update circuit state with category-appropriate cooldown."""
+        clean_err = _sanitize_provider_error(exc)
+        if self.cooldown_seconds <= 0:
+            self.mark_unhealthy(provider_name, duration=0.0, error_summary=clean_err)
+            return
+
+        if isinstance(exc, (AIAuthenticationError, AIBillingError)):
+            self.mark_unhealthy(provider_name, duration=600.0, error_summary=clean_err)
+            return
+        if isinstance(exc, AIQuotaExhaustedError):
+            dur = getattr(exc, "retry_after", None) or 300.0
+            self.mark_unhealthy(provider_name, duration=dur, error_summary=clean_err)
+            return
+        if isinstance(exc, AIRateLimitError):
+            dur = getattr(exc, "retry_after", None) or min(self.cooldown_seconds, 60.0)
+            self.mark_unhealthy(provider_name, duration=dur, error_summary=clean_err)
+            return
+
+        status = getattr(exc, "status_code", None)
+        if status in (401, 402, 403):
+            self.mark_unhealthy(provider_name, duration=600.0, error_summary=clean_err)
+            return
+
+        with self._lock:
+            circuit = self._get_circuit(provider_name)
+            circuit["failures"] += 1
+            circuit["last_error"] = clean_err
+            if circuit["state"] == "half_open" or circuit["failures"] >= self.failure_threshold:
+                circuit["consecutive_opens"] += 1
+                base_cd = 30.0 * (2 ** min(3, circuit["consecutive_opens"] - 1))
+                dur = min(self.cooldown_seconds, base_cd)
+                retry_after = getattr(exc, "retry_after", None)
+                if retry_after is not None:
+                    dur = max(dur, float(retry_after))
+                until = time.time() + dur
+                circuit["state"] = "open"
+                circuit["probe_in_flight"] = False
+                self._cooldowns[provider_name] = until
+            else:
+                circuit["probe_in_flight"] = False
 
     def mark_healthy(self, provider_name: str) -> None:
-        """Clear unhealthy cooldown status."""
+        """Close the circuit breaker and reset failure counters."""
         with self._lock:
             self._cooldowns.pop(provider_name, None)
+            self._circuits.pop(provider_name, None)
+
+    def get_open_circuits(self) -> dict[str, float]:
+        """Return remaining cooldown seconds for all currently open circuits."""
+        now = time.time()
+        open_map: dict[str, float] = {}
+        with self._lock:
+            for name, circuit in self._circuits.items():
+                if circuit["state"] == "open":
+                    rem = max(0.0, self._cooldowns.get(name, 0.0) - now)
+                    if rem > 0:
+                        open_map[name] = round(rem, 1)
+        return open_map
 
     def reset(self) -> None:
         """Reset all tracking."""
         with self._lock:
             self._cooldowns.clear()
+            self._circuits.clear()
 
 
 # Global tracker instance
@@ -662,14 +926,20 @@ class FallbackRouter(BaseLLMProvider):
 
         errors: list[str] = []
         deadline_start = time.perf_counter()
+        self.last_response_metadata: dict[str, Any] = {}
 
-        # Try healthy providers first
-        healthy_providers = [
+        # Skip providers whose circuit breaker is currently open
+        candidates = [
             p for p in self.providers
-            if self.tracker.is_healthy(getattr(p, "provider_name", None) or type(p).__name__)
+            if self.tracker.allow_request(getattr(p, "provider_name", None) or type(p).__name__)
         ]
-        # If all providers are in cooldown, fall back to all configured providers
-        candidates = healthy_providers if healthy_providers else self.providers
+        if not candidates:
+            open_info = self.tracker.get_open_circuits()
+            raise AIProviderError(
+                "All configured AI providers are temporarily skipped (circuit breaker open).",
+                status_code=503,
+                details={"open_circuits": open_info},
+            )
 
         for idx, provider in enumerate(candidates):
             remaining: Optional[float] = None
@@ -742,16 +1012,19 @@ class FallbackRouter(BaseLLMProvider):
 
                 dur = time.perf_counter() - t_start
                 logger.info(f"[TIMING] LLM Provider Success: {dur:.3f}s | provider={provider_name} | model={provider.model_name} | tokens={tokens}")
-                # Success: mark healthy and update active model
+                # Success: mark healthy, forward response metadata, and update active model
                 self.tracker.mark_healthy(provider_name)
                 self.model_name = provider.model_name
+                provider_meta = dict(getattr(provider, "last_response_metadata", {}) or {})
+                provider_meta.setdefault("provider_name", provider_name)
+                provider_meta.setdefault("model_name", provider.model_name)
+                self.last_response_metadata = provider_meta
                 return result, tokens
             except (AIRateLimitError, AITimeoutError) as exc:
                 dur = time.perf_counter() - t_start
                 clean_exc = _sanitize_provider_error(exc)
                 logger.warning(f"[TIMING] LLM Provider Recoverable Failure: {dur:.3f}s | provider={provider_name} | error={clean_exc}")
-                retry_after = getattr(exc, "retry_after", None)
-                self.tracker.mark_unhealthy(provider_name, duration=retry_after)
+                self.tracker.record_failure(provider_name, exc)
                 sanitized_err = f"[{provider_name}] {exc.__class__.__name__}: {clean_exc}"
                 errors.append(sanitized_err)
                 continue
@@ -760,12 +1033,12 @@ class FallbackRouter(BaseLLMProvider):
                 clean_exc = _sanitize_provider_error(exc)
                 logger.warning(f"[TIMING] LLM Provider Error: {dur:.3f}s | provider={provider_name} | error={clean_exc}")
                 status = getattr(exc, "status_code", None)
-                if status in (401, 402, 403):
-                    self.tracker.mark_unhealthy(provider_name, duration=600.0)
+                if isinstance(exc, (AIAuthenticationError, AIBillingError)) or status in (401, 402, 403):
+                    self.tracker.record_failure(provider_name, exc)
                     errors.append(f"[{provider_name}] Auth/Billing error ({status}): {clean_exc}")
                     continue
-                if status == 429 or (status and 500 <= status < 600) or status is None:
-                    self.tracker.mark_unhealthy(provider_name)
+                if status == 429 or (status and 500 <= status < 600) or status is None or getattr(exc, "is_retryable", False):
+                    self.tracker.record_failure(provider_name, exc)
                     sanitized_err = f"[{provider_name}] Server/Connection error ({status}): {clean_exc}"
                     errors.append(sanitized_err)
                     continue

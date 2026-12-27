@@ -105,8 +105,8 @@ def test_image_generation_never_routes_to_ollama(monkeypatch):
 def test_ollama_latency_defaults_and_client_pooling():
     from backend.app.ai.providers import _get_shared_ollama_client
 
-    assert OllamaProvider.DEFAULT_NUM_CTX == 1536
-    assert OllamaProvider.DEFAULT_NUM_PREDICT == 256
+    assert OllamaProvider.DEFAULT_NUM_CTX == 2048
+    assert OllamaProvider.DEFAULT_NUM_PREDICT == 384
     assert 1 <= OllamaProvider.DEFAULT_NUM_THREAD <= 6
     c1 = _get_shared_ollama_client()
     c2 = _get_shared_ollama_client()

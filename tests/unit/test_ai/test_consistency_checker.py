@@ -390,6 +390,39 @@ def test_deterministic_ambiguous_world_state_handled_conservatively() -> None:
     assert len(ws_issues) == 0
 
 
+def test_deterministic_flags_invented_dialogue_character() -> None:
+    """14b. Invented character speaking in dialogue is flagged deterministically."""
+    ctx = _make_context()
+    narrative = NarrativeGenerationResult(
+        narrative_text="Hana listens to the rain. Suddenly Lord Malakor stepped out.",
+        dialogue=[CharacterDialogueSnippet(character_name="Lord Malakor", dialogue="Give me the orb.")],
+        model_name="test-model",
+    )
+    checker = ConsistencyChecker(skip_ai_check=True)
+    report = checker.check(ctx, narrative)
+    assert report.is_consistent is False
+    assert any(
+        i.issue_type == IssueCategory.FACTUAL_CONTRADICTION and "Lord Malakor" in i.description
+        for i in report.issues
+    )
+
+
+def test_deterministic_flags_absent_character_in_dialogue_and_ids() -> None:
+    """14c. Characters marked scene_presence='absent' are flagged if speaking or listed present."""
+    ctx = _make_context()
+    ctx.characters[0].scene_presence = "absent"
+    narrative = NarrativeGenerationResult(
+        narrative_text="A quiet room.",
+        dialogue=[CharacterDialogueSnippet(character_name="Hana", dialogue="I am here.")],
+        present_character_ids=[ctx.characters[0].id],
+        model_name="test-model",
+    )
+    checker = ConsistencyChecker(skip_ai_check=True)
+    report = checker.check(ctx, narrative)
+    assert report.is_consistent is False
+    assert len(report.issues) >= 2
+
+
 # ---------------------------------------------------------------------------
 # 3. AI Semantic Evaluation Tests (15-20)
 # ---------------------------------------------------------------------------

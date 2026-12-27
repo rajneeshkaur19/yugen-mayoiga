@@ -9,6 +9,7 @@ from backend.app.schemas.ai import LocationImageGenerateResponse
 from backend.app.schemas.scene import SceneCreate, SceneRead, SceneUpdate
 from backend.app.services.image_generation_service import generate_scene_image
 from backend.app.services.scene_service import (
+    InvalidSceneCharacterError,
     create_scene,
     delete_scene,
     get_scene,
@@ -45,6 +46,11 @@ def create_new_scene(
     _require_story(story_id, current_user, db)
     try:
         return create_scene(db, story_id, data)
+    except InvalidSceneCharacterError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
 
@@ -85,7 +91,13 @@ def edit_scene(
 ):
     """Update a scene's fields."""
     _require_story(story_id, current_user, db)
-    scene = update_scene(db, story_id, scene_id, data)
+    try:
+        scene = update_scene(db, story_id, scene_id, data)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
     if scene is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scene not found")
     return scene

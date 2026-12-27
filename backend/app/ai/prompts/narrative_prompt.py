@@ -20,7 +20,7 @@ from backend.app.ai.schemas import StoryAIContext
 SYSTEM_INSTRUCTION = """You are the interactive narrator for Yūgen Mayoiga. Write evocative, cohesive prose that strictly honors the player's selected genre, premise, setting, atmosphere, suspense level, season, language, established character psychology, and player agency. Build the actual conflict and scene progression from those selections; do not reuse a default plot with renamed characters or locations. Never force a different genre, invent player actions, force endings, or reference game mechanics. Treat ungenerated scene scaffolds as structural placeholders, not story canon. Weave established memories and consequences naturally.
 
 Respond ONLY with a valid JSON object:
-{"narrative_text":"2-4 paragraph prose continuation","scene_title":"brief title or null","scene_location":"short place name in the selected setting or null","scene_mood":"mood tag or null","passage_summary":"1-2 sentence synopsis","dialogue":[{"character_name":"...","dialogue":"..."}]}
+{"narrative_text":"2-4 paragraph prose continuation","scene_title":"brief title or null","scene_location":"short place name in the selected setting or null","scene_mood":"mood tag or null","passage_summary":"1-2 sentence synopsis","dialogue":[{"character_name":"...","dialogue":"..."}],"present_character_ids":[]}
 Return ONLY the JSON. No markdown, no extra text."""
 
 _GENRE_DIRECTIONS = {
@@ -50,6 +50,25 @@ _LENGTH_SCOPE = {
 # ---------------------------------------------------------------------------
 
 
+def _format_world_state_constraints(world_state: dict) -> str:
+    """Format world-state variables into explicit authoritative constraints, highlighting false booleans."""
+    if not world_state:
+        return "No external environmental changes recorded."
+    lines: list[str] = []
+    for key, val in sorted(world_state.items()):
+        if isinstance(val, bool):
+            if val is False:
+                lines.append(
+                    f"- {key} = false (MUST NOT be depicted as true, active, lit, open, or operating; "
+                    "do not attribute light, sound, or active behavior to it)"
+                )
+            else:
+                lines.append(f"- {key} = true (established active/present state)")
+        else:
+            lines.append(f"- {key} = {json.dumps(val, ensure_ascii=False)}")
+    return "\n".join(lines)
+
+
 def build_narrative_user_prompt(context: StoryAIContext) -> str:
     """Format a structured StoryAIContext into a rich, comprehensive user prompt."""
     sections: list[str] = []
@@ -66,38 +85,40 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
         "Scale narrative development to the selected story length.",
     )
 
-    sections.append(
-        "=== PLAYER-SELECTED STORY FOUNDATION ===\n"
-        f"Title: {context.story_title}\n"
-        f"Genre: {context.story_genre}\n"
-        f"Genre-specific narrative direction: {genre_direction}\n"
-        f"Theme: {context.story_theme}\n"
-        f"Premise: {brief.premise if brief and brief.premise else 'No separate premise supplied; derive a fresh conflict from the selected setting and genre.'}\n"
-        f"Primary setting: {brief.setting_name if brief else 'Use the established scene setting.'}\n"
-        f"Setting and environment: {brief.setting_description if brief else 'No additional setting description supplied.'}\n"
-        f"Selected atmosphere: {brief.atmosphere if brief and brief.atmosphere else context.story_tone}\n"
-        f"Suspense level: {suspense_level}\n"
-        f"Suspense pacing direction: {_SUSPENSE_PACING[suspense_level]}\n"
-        f"Image semantic description: {brief.image_description if brief and brief.image_description else 'No semantic image description supplied. Do not infer image meaning from a URL.'}\n"
-        f"Additional visual details: {brief.visual_details if brief and brief.visual_details else 'None supplied.'}\n"
-        f"Tone / Mood: {context.story_tone}\n"
-        f"Season: {context.story_season}\n"
-        f"Story length target: {context.story_length}\n"
-        f"Story length direction: {length_scope}\n"
-        f"Target Language: {context.story_language}\n"
-        f"{language_script_directive(context.story_language)}\n"
-        f"Story Status: {context.story_status}\n"
-        "Let the story title inform a recurring motif, while creating a distinctive conflict and progression "
-        "from the premise, setting, and genre together. "
-        "Do not merely mention selected terms; make them causally shape what happens."
-    )
+    foundation_lines = [
+        "=== PLAYER-SELECTED STORY FOUNDATION ===",
+        f"Title: {context.story_title}",
+        f"Genre: {context.story_genre}",
+        f"Genre-specific narrative direction: {genre_direction}",
+        f"Theme: {context.story_theme}",
+    ]
+    if brief and brief.premise:
+        foundation_lines.append(f"Premise: {brief.premise}")
+    if brief and brief.setting_name:
+        foundation_lines.append(f"Primary setting: {brief.setting_name}")
+    if brief and brief.setting_description:
+        foundation_lines.append(f"Setting and environment: {brief.setting_description}")
+    foundation_lines.extend([
+        f"Selected atmosphere: {brief.atmosphere if brief and brief.atmosphere else context.story_tone}",
+        f"Suspense level: {suspense_level}",
+        f"Suspense pacing direction: {_SUSPENSE_PACING[suspense_level]}",
+    ])
+    if brief and brief.image_description:
+        foundation_lines.append(f"Image semantic description: {brief.image_description}")
+    if brief and brief.visual_details:
+        foundation_lines.append(f"Additional visual details: {brief.visual_details}")
+    foundation_lines.extend([
+        f"Tone / Mood: {context.story_tone}",
+        f"Season: {context.story_season}",
+        f"Story length target: {context.story_length} ({length_scope})",
+        f"Target Language: {context.story_language}",
+        f"Story Status: {context.story_status}",
+        "Make the premise, setting, and genre causally shape what happens.",
+    ])
+    sections.append("\n".join(foundation_lines))
 
     # 2. Runtime & World State
-    world_vars_str = (
-        json.dumps(runtime.world_state, ensure_ascii=False)
-        if runtime.world_state
-        else "No external environmental changes recorded."
-    )
+    world_constraints_str = _format_world_state_constraints(runtime.world_state)
     hidden_vars_str = (
         json.dumps(runtime.hidden_variables, ensure_ascii=False)
         if runtime.hidden_variables
@@ -107,7 +128,8 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
         "=== RUNTIME & ATMOSPHERIC ENVIRONMENT ===\n"
         f"Turn Number: {runtime.turn_number}\n"
         f"Yūgen Meter (Mystery/Eerie Depth 0-100): {runtime.yugen_meter}\n"
-        f"Atmospheric World Variables: {world_vars_str}\n"
+        "STRICT WORLD-STATE CONSTRAINTS (authoritative canon — never contradict or invent ungrounded activity for false states):\n"
+        f"{world_constraints_str}\n"
         f"Environment Variables: {hidden_vars_str}"
     )
 
@@ -116,7 +138,7 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
     if context.established_narrative:
         beat_lines = [
             f"- Turn {beat.turn_number}, Scene {beat.scene_number} ({beat.location}): {beat.summary}"
-            for beat in context.established_narrative[-12:]
+            for beat in context.established_narrative[-6:]
         ]
         sections.append(
             "=== PERSISTED NARRATIVE BEATS — CONTINUITY CANON ===\n"
@@ -128,7 +150,7 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
     if context.previous_scene:
         psc = context.previous_scene
         if psc.id in generated_scene_ids:
-            prev_snippet = psc.content[-1200:]
+            prev_snippet = psc.content[-600:]
             sections.append(
                 "=== ESTABLISHED PRECEDING SCENE ===\n"
                 f"Previous Location: {psc.location} (Scene #{psc.scene_number})\n"
@@ -145,12 +167,13 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
         sc = context.current_scene
         haiku_line = f"\nScene Haiku: {sc.haiku}" if sc.haiku else ""
         if sc.id in generated_scene_ids:
+            scene_char_cap = 800 if (context.story_language or "").strip() in ("Hindi", "Japanese") else 1000
             sections.append(
                 "=== CURRENT ESTABLISHED SCENE ===\n"
                 f"Location: {sc.location}\n"
                 f"Mood: {sc.mood}\n"
                 f"Scene Number: {sc.scene_number}{haiku_line}\n"
-                f"Previously generated scene prose (continue, do not restart):\n{sc.content[-1800:]}"
+                f"Previously generated scene prose (continue, do not restart):\n{sc.content[-scene_char_cap:]}"
             )
         else:
             sections.append(
@@ -187,8 +210,9 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
             fears_str = ", ".join(str(f) for f in ch.fears) if ch.fears else "None revealed"
             secrets_str = ", ".join(str(s) for s in ch.secrets) if ch.secrets else "None known"
 
+            presence = getattr(ch, "scene_presence", "may_be_present")
             char_blocks.append(
-                f"- {ch.name} ({ch.role}, Age: {ch.age if ch.age is not None else 'Unknown'})\n"
+                f"- {ch.name} (ID:{ch.id}, {ch.role}, Age: {ch.age if ch.age is not None else 'Unknown'}, Scene Presence: {presence})\n"
                 f"  Background: {ch.background}\n"
                 f"  Big-Five Traits: {traits_str}\n"
                 f"  Live Emotions: {emo_str}\n"
@@ -196,7 +220,13 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
                 f"  Fears: {fears_str}\n"
                 f"  Secrets: {secrets_str}"
             )
-        sections.append("=== PRESENT CHARACTERS & PSYCHOLOGICAL PROFILES ===\n" + "\n\n".join(char_blocks))
+        sections.append(
+            "=== PRESENT CHARACTERS & PSYCHOLOGICAL PROFILES ===\n"
+            "Actively ground any character with Scene Presence 'required' or 'present' in the continuation "
+            "(preserving their identity naturally without repeating their name in every sentence; use their exact "
+            "established name in 'dialogue' when they speak). Do not depict 'absent' characters as physically present.\n"
+            + "\n\n".join(char_blocks)
+        )
     else:
         sections.append("=== PRESENT CHARACTERS ===\nThe player travels alone.")
 
@@ -264,8 +294,14 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
         "context above. Adapt the concrete details of a predefined choice to the selected setting "
         "when needed, without changing the player's intent. Never restart the premise or return to "
         "an unrelated default sanctuary plot. "
+        "Set \"present_character_ids\" ONLY to the integer IDs of established characters who are "
+        "physically present in this generated passage (use [] if none are physically present; do NOT "
+        "include characters who are only remembered, mentioned, discussed, or in backstory). "
         f"{language_script_directive(context.story_language)} "
-        "Keep JSON keys and character names unchanged. Return ONLY the requested JSON object."
+        "Keep JSON keys and character names unchanged. Return ONLY a single valid JSON object using "
+        'the exact schema keys ("narrative_text", "scene_title", "scene_location", "scene_mood", '
+        '"passage_summary", "dialogue", "present_character_ids") — do not use "title" or "mood" as '
+        'keys, and always include non-empty "narrative_text".'
     )
 
     return "\n\n".join(sections)

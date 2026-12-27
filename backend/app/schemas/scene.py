@@ -16,6 +16,7 @@ class SceneCreate(BaseModel):
     haiku: Optional[str] = None
     scene_image_url: Optional[str] = None
     is_ending: bool = False
+    character_ids: Optional[list[int]] = None
 
 
 class SceneUpdate(BaseModel):
@@ -27,6 +28,7 @@ class SceneUpdate(BaseModel):
     haiku: Optional[str] = None
     scene_image_url: Optional[str] = None
     is_ending: Optional[bool] = None
+    character_ids: Optional[list[int]] = None
 
 
 class SceneRead(BaseModel):
@@ -41,4 +43,5 @@ class SceneRead(BaseModel):
     haiku: Optional[str]
     scene_image_url: Optional[str] = None
     is_ending: bool
+    character_ids: list[int] = Field(default_factory=list)
     created_at: datetime

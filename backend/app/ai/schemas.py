@@ -9,7 +9,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from backend.app.schemas.scene import SceneRead
 from backend.app.schemas.story import StoryGenerationBrief
@@ -98,6 +98,9 @@ class CharacterContext(BaseModel):
     secrets: list[Any] = Field(default_factory=list)
     emotions: CharacterEmotionContext
     traits: Optional[CharacterTraitsContext] = None
+    scene_presence: Literal["required", "present", "absent", "may_be_present"] = (
+        "may_be_present"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -296,6 +299,10 @@ class NarrativeGenerationResult(BaseModel):
     dialogue: list[CharacterDialogueSnippet] = Field(
         default_factory=list,
         description="Structured dialogue snippets occurring in the passage.",
+    )
+    present_character_ids: list[StrictInt] = Field(
+        default_factory=list,
+        description="IDs of story characters physically present in the generated passage.",
     )
     model_name: Optional[str] = Field(
         default=None,
@@ -728,7 +735,15 @@ class NarrativeResponseEnvelope(BaseModel):
     )
     error_message: Optional[str] = Field(
         default=None,
-        description="Error details if generation was unavailable or failed.",
+        description="Error details if generation was unavailable, failed, or fell back.",
+    )
+    is_fallback: bool = Field(
+        default=False,
+        description="True when narrative was produced by the deterministic fallback engine instead of an AI provider.",
+    )
+    generation_source: Literal["ai", "deterministic_fallback"] = Field(
+        default="ai",
+        description="Origin of the narrative passage ('ai' or 'deterministic_fallback').",
     )
 
 

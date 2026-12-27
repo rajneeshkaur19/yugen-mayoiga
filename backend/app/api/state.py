@@ -19,7 +19,10 @@ from backend.app.ai.exceptions import (
     AIRateLimitError,
     AITimeoutError,
 )
-from backend.app.ai.narrative_generator import NarrativeGenerator
+from backend.app.ai.narrative_generator import (
+    NarrativeGenerator,
+    build_deterministic_fallback_narrative,
+)
 from backend.app.ai.schemas import (
     AIActionExecutionResponse,
     AIStoryActionRequest,
@@ -44,6 +47,7 @@ from backend.app.schemas.state import (
 from backend.app.core.timing import logger, pipeline_timer
 from backend.app.services.action_pipeline import process_story_action
 from backend.app.services.choice_service import list_choices
+from backend.app.services.scene_service import get_scene, sync_scene_characters
 from backend.app.services.state_service import (
     get_or_create_story_state,
     get_unified_story_state,
@@ -410,18 +414,24 @@ def generate_story_narrative(
         )
 
         generator = NarrativeGenerator()
+        is_fallback = False
+        generation_source = "ai"
+        fallback_error_message: Optional[str] = None
         try:
             narrative_result = generator.generate_narrative(context)
             req_timer["status"] = "success"
         except (AIConfigurationError, AITimeoutError, AIRateLimitError, AIProviderError, AINarrativeError) as exc:
-            req_timer["status"] = "unavailable"
-            req_timer["error"] = str(exc)
-            return NarrativeResponseEnvelope(
-                status="unavailable",
-                narrative=None,
-                consistency=None,
-                error_message=f"AI narrative generator unavailable: {exc}",
+            logger.warning(
+                "[TIMING] AI narrative generation unavailable for story %s; using deterministic fallback: %s",
+                story_id,
+                exc,
             )
+            req_timer["status"] = "fallback"
+            req_timer["error"] = str(exc)
+            narrative_result = build_deterministic_fallback_narrative(context, reason=str(exc))
+            is_fallback = True
+            generation_source = "deterministic_fallback"
+            fallback_error_message = f"AI providers unavailable; deterministic fallback used: {exc}"
         except Exception as exc:
             req_timer["status"] = "failed"
             req_timer["error"] = str(exc)
@@ -479,6 +489,14 @@ def generate_story_narrative(
             }
         )
         try:
+            sync_scene_characters(
+                db=db,
+                story_id=story_id,
+                scene_id=scene.id,
+                character_ids=narrative_result.present_character_ids,
+                presence="present",
+                commit=False,
+            )
             set_world_var(
                 db,
                 story_id,
@@ -492,7 +510,13 @@ def generate_story_narrative(
                 narrative_beats[-24:],
             )
             db.commit()
-            db.refresh(scene)
+            scene = get_scene(db, story_id, scene.id) or scene
+        except ValueError as exc:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
         except Exception:
             db.rollback()
             raise
@@ -510,7 +534,9 @@ def generate_story_narrative(
             narrative=narrative_result,
             scene=scene,
             consistency=consistency_report,
-            error_message=None,
+            error_message=fallback_error_message,
+            is_fallback=is_fallback,
+            generation_source=generation_source,
         )
 
 

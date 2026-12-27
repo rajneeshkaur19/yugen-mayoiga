@@ -113,15 +113,21 @@ def test_provider_cooldown_respects_window():
 
 
 def test_fallback_all_providers_unhealthy_still_tries():
-    """When all providers are in cooldown, the router still attempts them."""
+    """When all providers are in open-circuit cooldown, router skips them until cooldown expires, then recovers."""
     tracker = ProviderHealthTracker(cooldown_seconds=300.0)
     success_p = _AlwaysSuccessProvider()
-    tracker.mark_unhealthy("AlwaysSuccess")  # Force into cooldown
+    tracker.mark_unhealthy("AlwaysSuccess")  # Force into open circuit
 
     router = FallbackRouter(providers=[success_p], health_tracker=tracker)
-    # Even with cooldown, the router must try and succeed
+    with pytest.raises(AIProviderError) as exc_info:
+        router.generate("prompt")
+    assert exc_info.value.status_code == 503
+
+    # Once cooldown expires, half-open probe succeeds and closes the circuit
+    tracker._cooldowns["AlwaysSuccess"] = time.time() - 1.0
     result, _ = router.generate("prompt")
     assert result == "SUCCESS_TEXT"
+    assert tracker.is_healthy("AlwaysSuccess")
 
 
 # ---------------------------------------------------------------------------

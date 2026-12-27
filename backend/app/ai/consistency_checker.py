@@ -39,6 +39,7 @@ from backend.app.ai.exceptions import (
     AIResponseValidationError,
 )
 from backend.app.ai.narrative_director import check_action_fidelity
+from backend.app.ai.narrative_generator import _character_name_present
 from backend.app.ai.prompts.consistency_prompt import (
     CONSISTENCY_SYSTEM_INSTRUCTION,
     build_consistency_user_prompt,
@@ -107,10 +108,23 @@ def _check_world_state(
     all_vars = {**world, **hidden}
 
     # Fog contradiction
-    fog_level = str(all_vars.get("fog_level", "")).lower() or str(all_vars.get("fog", "")).lower()
+    fog_level = (
+        str(all_vars.get("fog_level", "")).lower()
+        or str(all_vars.get("fog", "")).lower()
+        or str(all_vars.get("fog_density", "")).lower()
+    )
     if fog_level in ("heavy", "oppressive", "dense", "thick"):
         # Only flag very explicit sunny/clear descriptions
-        clear_markers = ["clear sky", "bright sunshine", "blazing sun", "cloudless", "sunny day"]
+        clear_markers = [
+            "clear sky",
+            "bright sunshine",
+            "blazing sun",
+            "cloudless",
+            "sunny day",
+            "ciel dégagé",
+            "ciel sans nuages",
+            "plein soleil",
+        ]
         for marker in clear_markers:
             if marker in text_lower:
                 issues.append(
@@ -126,6 +140,32 @@ def _check_world_state(
                     )
                 )
                 break
+
+    # Unlit beacon/lantern contradiction
+    for lit_key in ("beacon_lit", "lantern_lit"):
+        if all_vars.get(lit_key) is False:
+            lit_markers = [
+                "beacon is lit",
+                "lantern is lit",
+                "le phare est allumé",
+                "la lanterne est allumée",
+                "le fanal est allumé",
+            ]
+            for marker in lit_markers:
+                if marker in text_lower:
+                    issues.append(
+                        ConsistencyIssue(
+                            issue_type=IssueCategory.WORLD_STATE_CONTRADICTION,
+                            severity=IssueSeverity.HIGH,
+                            description=(
+                                f"World state establishes {lit_key}=False, but narrative "
+                                f"states '{marker}'."
+                            ),
+                            evidence=f"World variable {lit_key}=False; narrative contains '{marker}'.",
+                            confidence=85,
+                        )
+                    )
+                    break
 
     # Scene mood contradiction (only flag direct antonyms)
     if context.current_scene:
@@ -229,6 +269,99 @@ def _check_character_trust_extremes(
     return issues
 
 
+def _match_context_character(speaker: str, context: StoryAIContext):
+    """Return the matching CharacterContext for a speaker name, or None if ungrounded."""
+    clean_speaker = (speaker or "").strip()
+    if not clean_speaker:
+        return None
+    for char in context.characters:
+        char_name = (char.name or "").strip()
+        if not char_name:
+            continue
+        if _character_name_present(char_name, clean_speaker) or _character_name_present(
+            clean_speaker, char_name
+        ):
+            return char
+    return None
+
+
+def _check_character_grounding(
+    context: StoryAIContext,
+    narrative: NarrativeGenerationResult,
+) -> list[ConsistencyIssue]:
+    """Flag invented or absent characters speaking in dialogue or listed in present_character_ids."""
+    issues: list[ConsistencyIssue] = []
+    seen_speakers: set[str] = set()
+
+    for item in narrative.dialogue:
+        speaker = (item.character_name or "").strip()
+        if not speaker:
+            continue
+        speaker_key = speaker.casefold()
+        if speaker_key in seen_speakers:
+            continue
+        seen_speakers.add(speaker_key)
+
+        matched = _match_context_character(speaker, context)
+        if matched is None:
+            issues.append(
+                ConsistencyIssue(
+                    issue_type=IssueCategory.FACTUAL_CONTRADICTION,
+                    severity=IssueSeverity.HIGH,
+                    description=(
+                        f"Dialogue attributed to ungrounded character '{speaker}' "
+                        "who is not present in the story context."
+                    ),
+                    evidence=f"Dialogue speaker '{speaker}' not found in context.characters.",
+                    confidence=90,
+                )
+            )
+        elif getattr(matched, "scene_presence", "may_be_present") == "absent":
+            issues.append(
+                ConsistencyIssue(
+                    issue_type=IssueCategory.SCENE_CONTINUITY,
+                    severity=IssueSeverity.HIGH,
+                    description=(
+                        f"Dialogue attributed to absent character '{speaker}' "
+                        "(scene_presence='absent')."
+                    ),
+                    evidence=f"Character '{matched.name}' has scene_presence='absent'.",
+                    affected_character_id=matched.id,
+                    confidence=90,
+                )
+            )
+
+    chars_by_id = {c.id: c for c in context.characters}
+    for cid in narrative.present_character_ids:
+        char = chars_by_id.get(cid)
+        if char is None:
+            issues.append(
+                ConsistencyIssue(
+                    issue_type=IssueCategory.FACTUAL_CONTRADICTION,
+                    severity=IssueSeverity.HIGH,
+                    description=f"present_character_ids references unknown character ID {cid}.",
+                    evidence=f"Character ID {cid} not in context.characters.",
+                    confidence=95,
+                )
+            )
+        elif getattr(char, "scene_presence", "may_be_present") == "absent":
+            issues.append(
+                ConsistencyIssue(
+                    issue_type=IssueCategory.SCENE_CONTINUITY,
+                    severity=IssueSeverity.HIGH,
+                    description=(
+                        f"present_character_ids includes absent character '{char.name}' "
+                        f"(id={cid}, scene_presence='absent')."
+                    ),
+                    evidence=f"Character '{char.name}' has scene_presence='absent'.",
+                    affected_character_id=cid,
+                    confidence=95,
+                )
+            )
+
+    return issues
+
+
 def run_deterministic_checks(
     context: StoryAIContext,
     narrative: NarrativeGenerationResult,
@@ -244,6 +377,10 @@ def run_deterministic_checks(
     scene_issues = _check_scene_continuity(context, narrative)
     all_issues.extend(scene_issues)
     checked.add(IssueCategory.SCENE_CONTINUITY)
+
+    grounding_issues = _check_character_grounding(context, narrative)
+    all_issues.extend(grounding_issues)
+    checked.add(IssueCategory.FACTUAL_CONTRADICTION)
 
     if context.characters:
         char_issues = _check_character_trust_extremes(context, narrative)

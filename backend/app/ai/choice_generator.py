@@ -29,7 +29,7 @@ from backend.app.ai.prompts.choice_prompt import (
     CHOICE_SYSTEM_INSTRUCTION,
     build_choice_user_prompt,
 )
-from backend.app.ai.providers import BaseLLMProvider, get_default_provider
+from backend.app.ai.providers import BaseLLMProvider, OllamaProvider, get_default_provider
 from backend.app.ai.schemas import (
     ChoiceGenerationStatus,
     ChoiceRiskLevel,
@@ -167,12 +167,13 @@ class DynamicChoiceGenerator:
         )
 
         try:
+            choice_max_tokens = 384 if isinstance(provider, OllamaProvider) else 280
             with pipeline_timer("Dynamic Choice Generation", {"max_choices": max_choices}) as timer_info:
                 try:
                     raw_output, tokens_used = provider.generate(
                         prompt=prompt,
                         system_instruction=CHOICE_SYSTEM_INSTRUCTION,
-                        max_tokens=160,
+                        max_tokens=choice_max_tokens,
                     )
                 except TypeError:
                     raw_output, tokens_used = provider.generate(
