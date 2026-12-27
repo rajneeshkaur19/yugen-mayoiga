@@ -53,6 +53,11 @@ _ENGLISH_ONLY_WORDS_RE = re.compile(
     re.IGNORECASE,
 )
 _NON_ASCII_RE = re.compile(r"[^\x00-\x7f]")
+# Characters permitted in English text (printable ASCII, whitespace, Latin-1/Latin
+# Extended-A loanwords/names like "Yūgen" or "café", and general Unicode punctuation).
+_NON_ENGLISH_SCRIPT_RE = re.compile(
+    r"[^\x20-\x7e\r\n\t\u00a0-\u017f\u2000-\u206f\u20ac]"
+)
 
 
 def _is_clearly_english(text: str) -> bool:

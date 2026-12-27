@@ -83,6 +83,21 @@ def test_validate_output_language_english_always_pass():
     assert ok is True
 
 
+def test_validate_output_language_english_rejects_non_english_script():
+    from backend.app.ai.language_guard import validate_output_language
+
+    ok_jp, reason_jp = validate_output_language("冷たい霧が神社を包んでいる。", "English")
+    assert ok_jp is False
+    assert reason_jp is not None
+
+    ok_hi, reason_hi = validate_output_language("पत्थर की लालटेन के पास कोहरा है।", "English")
+    assert ok_hi is False
+    assert reason_hi is not None
+
+    ok_loanwords, _ = validate_output_language("Yūgen Mayoiga — café lantern", "English")
+    assert ok_loanwords is True
+
+
 def test_validate_output_language_french_short_string_edge_cases():
     from backend.app.ai.language_guard import validate_output_language
 

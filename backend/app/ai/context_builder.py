@@ -22,7 +22,7 @@ Guarantees
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import TypeAdapter
 from sqlalchemy import select
@@ -46,6 +46,7 @@ from backend.app.models.character_traits import CharacterTraits
 from backend.app.models.choice import Choice
 from backend.app.models.relationship import Relationship
 from backend.app.models.scene import Scene
+from backend.app.models.scene_character import SceneCharacter
 from backend.app.models.story import Story
 from backend.app.models.story_state import StoryState
 from backend.app.models.user_choices_log import UserChoicesLog
@@ -141,6 +142,8 @@ def _build_character_context(
     story_id: int,
     character: Character,
     raw_traits: Optional[CharacterTraits] = None,
+    *,
+    scene_presence: Literal["required", "present", "absent", "may_be_present"] = "may_be_present",
 ) -> CharacterContext:
     """Build a full CharacterContext from a Character row + live emotion data."""
     emotions_dict = get_character_emotions_dict(db, story_id, character.id)
@@ -166,6 +169,7 @@ def _build_character_context(
         secrets=list(character.secrets),
         emotions=emotions,
         traits=traits,
+        scene_presence=scene_presence,
     )
 
 
@@ -462,8 +466,29 @@ class StoryContextBuilder:
                 ).all()
             )
             traits_map = {t.character_id: t for t in traits_rows}
+        presence_map: dict[int, Literal["required", "present", "absent", "may_be_present"]] = {}
+        if raw_scene is not None and raw_characters:
+            sc_rows = list(
+                db.scalars(
+                    select(SceneCharacter).where(
+                        SceneCharacter.story_id == story_id,
+                        SceneCharacter.scene_id == raw_scene.id,
+                    )
+                ).all()
+            )
+            presence_map = {
+                row.character_id: row.presence  # type: ignore[assignment]
+                for row in sc_rows
+                if row.presence in ("required", "present", "absent", "may_be_present")
+            }
         character_contexts: list[CharacterContext] = [
-            _build_character_context(db, story_id, char, raw_traits=traits_map.get(char.id))
+            _build_character_context(
+                db,
+                story_id,
+                char,
+                raw_traits=traits_map.get(char.id),
+                scene_presence=presence_map.get(char.id, "may_be_present"),
+            )
             for char in raw_characters
         ]
         character_contexts = [
@@ -473,6 +498,8 @@ class StoryContextBuilder:
                     current_scene,
                 )
             })
+            if character.id not in presence_map
+            else character
             for character in character_contexts
         ]
         # Build a name lookup for relationships and memories

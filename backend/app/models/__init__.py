@@ -9,6 +9,7 @@ from backend.app.models.event import Event
 from backend.app.models.memory import Memory
 from backend.app.models.relationship import Relationship
 from backend.app.models.scene import Scene
+from backend.app.models.scene_character import SceneCharacter
 from backend.app.models.story import Story
 from backend.app.models.story_state import StoryState
 from backend.app.models.user import User
@@ -26,6 +27,7 @@ __all__ = [
     "Memory",
     "Relationship",
     "Scene",
+    "SceneCharacter",
     "Story",
     "StoryState",
     "User",

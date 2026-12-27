@@ -494,9 +494,9 @@ class ActionInterpreter:
             )
             is_hindi = (context.story_language or "").strip().lower() == "hindi"
             if is_hindi:
-                interp_max_tokens = 220 if is_local else 200
+                interp_max_tokens = 240 if is_local else 200
             else:
-                interp_max_tokens = 160 if is_local else 128
+                interp_max_tokens = 180 if is_local else 144
             with pipeline_timer("AI Action Interpretation", {"player_text": clean_text[:40]}) as timer_info:
                 try:
                     raw_output, tokens = provider.generate(

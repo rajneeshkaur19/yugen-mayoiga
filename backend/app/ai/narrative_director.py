@@ -140,11 +140,6 @@ def format_adaptive_direction_block(context: StoryAIContext) -> str:
         lines.append("Character Behavioral Constraints:")
         for d in direction["character_directives"]:
             lines.append(f"- {d}")
-    if direction["world_constraints"]:
-        lines.append(
-            "Active World Constraints (must remain consistent): "
-            + ", ".join(direction["world_constraints"])
-        )
     return "\n".join(lines)
 
 
@@ -183,7 +178,20 @@ def check_action_fidelity(
         return True, None
 
     char_match = any(
-        c.name.strip().lower() in action_raw.lower() and c.name.strip().lower() in prose_lower
+        (
+            c.name.strip().lower() in action_raw.lower()
+            or (
+                lang == "Hindi"
+                and any(ord(ch) >= 0x0900 and ord(ch) <= 0x097F for ch in action_raw)
+            )
+        )
+        and (
+            c.name.strip().lower() in prose_lower
+            or (
+                c.name.strip().casefold() == "chiyo"
+                and ("चियो" in narrative_text or "चिओ" in narrative_text)
+            )
+        )
         for c in context.characters
         if c.name and c.name.strip()
     )

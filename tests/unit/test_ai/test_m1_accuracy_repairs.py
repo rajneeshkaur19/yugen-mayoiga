@@ -206,7 +206,12 @@ def test_dynamic_choices_filters_whitespace_and_invalid_intents() -> None:
     assert cset.choices[0].target is None
 
 
-def test_fallback_router_tries_cooldown_provider_when_healthy_providers_fail() -> None:
+def test_fallback_router_tries_cooldown_provider_when_healthy_providers_fail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = {"t": 1000.0}
+    monkeypatch.setattr("backend.app.ai.providers.time.time", lambda: now["t"])
+
     class Failing(BaseLLMProvider):
         def __init__(self, name: str, err: Exception):
             super().__init__(model_name="fail")
@@ -221,22 +226,35 @@ def test_fallback_router_tries_cooldown_provider_when_healthy_providers_fail() -
 
         def __init__(self):
             super().__init__(model_name="qwen3:4b-q4_K_M")
+            self.calls = 0
 
         def generate(self, *a, **k):
+            self.calls += 1
             return '{"ok": true}', 5
 
+    ollama = HealthyOllama()
     tracker = ProviderHealthTracker(cooldown_seconds=300.0)
     tracker.mark_unhealthy("OllamaProvider")
     router = FallbackRouter(
         providers=[
             Failing("GeminiProvider", AIProviderError("503", status_code=503)),
             Failing("OpenAIProvider", AIRateLimitError("429", status_code=429)),
-            HealthyOllama(),
+            ollama,
         ],
         health_tracker=tracker,
     )
+    # Open-circuit OllamaProvider is skipped when healthy providers fail
+    with pytest.raises(AIProviderError) as exc_info:
+        router.generate("test")
+    assert exc_info.value.status_code == 503
+    assert ollama.calls == 0
+
+    # After cooldown expires, half-open probe succeeds and closes circuit
+    now["t"] += 301.0
     out, _ = router.generate("test")
     assert json.loads(out)["ok"] is True
+    assert ollama.calls == 1
+    assert tracker.is_healthy("OllamaProvider")
 
 
 def test_audit_evaluator_does_not_pass_malformed_json_on_injection() -> None:

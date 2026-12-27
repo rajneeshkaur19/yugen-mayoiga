@@ -523,10 +523,9 @@ def test_api_generate_narrative_endpoint_unavailable(
     monkeypatch,
     db_session: Session,
 ):
-    """Verify POST /stories/{story_id}/generate-narrative returns graceful unavailable envelope on provider failure."""
+    """Verify POST /stories/{story_id}/generate-narrative uses deterministic fallback when all AI providers fail."""
     story = setup_story["story"]
     scene = setup_story["scene1"]
-    original_content = scene.content
 
     from backend.app.ai.exceptions import AIProviderError
     from backend.app.services.world_state_engine import (
@@ -549,12 +548,17 @@ def test_api_generate_narrative_endpoint_unavailable(
 
     assert response.status_code == 200
     data = response.json()
-    assert data["status"] == "unavailable"
-    assert data["narrative"] is None
-    assert "AI narrative generator unavailable" in data["error_message"]
+    assert data["status"] == "success"
+    assert data["is_fallback"] is True
+    assert data["generation_source"] == "deterministic_fallback"
+    assert data["narrative"] is not None
+    assert data["narrative"]["narrative_text"]
+    assert data["narrative"]["model_name"] == "deterministic-engine"
+    assert data["narrative"]["tokens_used"] == 0
+    assert "deterministic fallback" in (data["error_message"] or "").lower()
     db_session.refresh(scene)
-    assert scene.content == original_content
-    assert get_world_var(db_session, story.id, GENERATED_NARRATIVE_SCENES_KEY) is None
+    assert scene.content == data["narrative"]["narrative_text"]
+    assert scene.id in (get_world_var(db_session, story.id, GENERATED_NARRATIVE_SCENES_KEY) or [])
 
 
 def test_api_generate_narrative_endpoint_unauthorized(

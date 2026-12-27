@@ -66,10 +66,11 @@ def _make_ctx(lang: str = "English") -> StoryAIContext:
 def test_narrative_token_budgets_aware_of_local_and_hindi():
     ollama = OllamaProvider(model_name="qwen3:4b-q4_K_M")
     router = FallbackRouter(providers=[ollama])
-    assert _compute_narrative_max_tokens(ollama, "English") == (220, True)
-    assert _compute_narrative_max_tokens(ollama, "Hindi") == (220, True)
-    assert _compute_narrative_max_tokens(router, "French") == (220, True)
-    assert _compute_narrative_max_tokens(router, "Hindi") == (220, True)
+    assert _compute_narrative_max_tokens(ollama, "English") == (384, True)
+    assert _compute_narrative_max_tokens(ollama, "Hindi") == (480, True)
+    assert _compute_narrative_max_tokens(router, "French") == (384, True)
+    assert _compute_narrative_max_tokens(router, "Japanese") == (480, True)
+    assert _compute_narrative_max_tokens(router, "Hindi") == (480, True)
 
 
 def test_action_interpreter_and_choices_scale_tokens_for_hindi():
@@ -84,14 +85,17 @@ def test_action_interpreter_and_choices_scale_tokens_for_hindi():
             "approach": "carefully",
             "confidence": 90,
             "is_ambiguous": False,
-            "reasoning_summary": "Inspecting lantern",
+            "reasoning_summary": "लालटेन की जाँच" if "लालटेन" in prompt or "Hindi" in prompt else "Inspecting lantern",
             "is_supported": True,
         }), 40
 
     ollama.generate = _fake_interp_gen
     interp = ActionInterpreter(provider=ollama)
     interp.interpret(_make_ctx("Hindi"), "मैं लालटेन को सावधानी से पढ़ता हूँ")
-    assert captured["interp_max_tokens"] == 220
+    assert captured["interp_max_tokens"] == 240
+    interp.interpret(_make_ctx("English"), "I carefully inspect the lantern")
+    assert captured["interp_max_tokens"] == 180
+    assert 240 > 180
 
     def _fake_choices_gen(prompt, system_instruction=None, max_tokens=None, **kwargs):
         captured["choice_max_tokens"] = max_tokens
@@ -105,7 +109,7 @@ def test_action_interpreter_and_choices_scale_tokens_for_hindi():
     ollama.generate = _fake_choices_gen
     cg = DynamicChoiceGenerator(provider=ollama)
     cg.generate_choices(_make_ctx("Hindi"), existing_choices=[], max_choices=2)
-    assert captured["choice_max_tokens"] == 280
+    assert captured["choice_max_tokens"] == 384
 
 
 def test_language_guard_rejects_non_english_and_mixed_scripts_for_english():
@@ -264,9 +268,9 @@ def test_hindi_narrative_truncated_json_uses_one_compact_recovery():
 
     assert "ऐको" in result.narrative_text
     assert len(calls) == 2
-    assert calls[0]["max_tokens"] == 220
-    assert calls[1]["max_tokens"] == 160
-    assert "अत्यंत संक्षिप्त सुधार" in calls[1]["prompt"]
+    assert calls[0]["max_tokens"] == 480
+    assert calls[1]["max_tokens"] == 384
+    assert "Previous JSON response was truncated" in calls[1]["prompt"]
 
 
 def test_dynamic_choice_malformed_json_uses_one_compact_recovery():
@@ -562,6 +566,7 @@ def test_may_present_character_is_not_added_to_compact_hindi_prompt():
         )
     ]})
     result = NarrativeGenerator(provider=ollama).generate_narrative(context)
-    assert "Chiyo" not in captured["prompt"]
-    assert "मंदिर संरक्षक" not in captured["prompt"]
+    assert "Scene Presence: may_be_present" in captured["prompt"]
+    assert "अनिवार्य पात्र निरंतरता" not in captured["prompt"]
+    assert "Chiyo" not in result.narrative_text
     assert "धुंध" in result.narrative_text

@@ -30,9 +30,37 @@ class AIProviderError(AINarrativeError):
         message: str,
         status_code: Optional[int] = None,
         details: Optional[dict] = None,
+        retry_after: Optional[float] = None,
+        is_retryable: bool = False,
     ) -> None:
         super().__init__(message, details)
         self.status_code = status_code
+        self.retry_after = retry_after
+        self.is_retryable = is_retryable
+
+
+class AIAuthenticationError(AIProviderError):
+    """Raised when provider authentication fails (HTTP 401/403 invalid API key)."""
+
+    def __init__(
+        self,
+        message: str,
+        status_code: Optional[int] = 401,
+        details: Optional[dict] = None,
+    ) -> None:
+        super().__init__(message, status_code=status_code, details=details, is_retryable=False)
+
+
+class AIBillingError(AIProviderError):
+    """Raised when provider rejects request due to billing or payment failure (HTTP 402/403)."""
+
+    def __init__(
+        self,
+        message: str,
+        status_code: Optional[int] = 402,
+        details: Optional[dict] = None,
+    ) -> None:
+        super().__init__(message, status_code=status_code, details=details, is_retryable=False)
 
 
 class AIRateLimitError(AIProviderError):
@@ -44,13 +72,65 @@ class AIRateLimitError(AIProviderError):
         status_code: Optional[int] = 429,
         details: Optional[dict] = None,
         retry_after: Optional[float] = None,
+        is_retryable: bool = True,
     ) -> None:
-        super().__init__(message, status_code=status_code, details=details)
-        self.retry_after = retry_after
+        super().__init__(
+            message,
+            status_code=status_code,
+            details=details,
+            retry_after=retry_after,
+            is_retryable=is_retryable,
+        )
+
+
+class AIQuotaExhaustedError(AIRateLimitError):
+    """Raised when an AI provider usage quota is exhausted (non-retryable until reset)."""
+
+    def __init__(
+        self,
+        message: str,
+        status_code: Optional[int] = 429,
+        details: Optional[dict] = None,
+        retry_after: Optional[float] = None,
+    ) -> None:
+        super().__init__(
+            message,
+            status_code=status_code,
+            details=details,
+            retry_after=retry_after,
+            is_retryable=False,
+        )
+
+
+class AIProviderUnavailableError(AIProviderError):
+    """Raised when an AI provider is temporarily unavailable (HTTP 502/503/504)."""
+
+    def __init__(
+        self,
+        message: str,
+        status_code: Optional[int] = 503,
+        details: Optional[dict] = None,
+        retry_after: Optional[float] = None,
+    ) -> None:
+        super().__init__(
+            message,
+            status_code=status_code,
+            details=details,
+            retry_after=retry_after,
+            is_retryable=True,
+        )
 
 
 class AITimeoutError(AIProviderError):
     """Raised when a request to an AI provider times out."""
+
+    def __init__(
+        self,
+        message: str,
+        status_code: Optional[int] = None,
+        details: Optional[dict] = None,
+    ) -> None:
+        super().__init__(message, status_code=status_code, details=details, is_retryable=True)
 
 
 class AIResponseValidationError(AINarrativeError):
