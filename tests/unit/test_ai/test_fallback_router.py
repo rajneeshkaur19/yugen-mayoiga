@@ -331,3 +331,70 @@ def test_gemini_retries_timeout_and_scrubs_api_key(monkeypatch: pytest.MonkeyPat
     assert attempts["count"] == 2
     assert secret_key not in str(exc_info.value)
     assert "[REDACTED_API_KEY]" in str(exc_info.value)
+
+
+def test_fallback_router_skips_unsupported_timeout_and_invokes_once() -> None:
+    calls = {"count": 0, "max_tokens": None, "system_instruction": None}
+
+    class LegacyProvider(BaseLLMProvider):
+        provider_name = "LegacyProvider"
+
+        def __init__(self) -> None:
+            super().__init__(model_name="legacy", timeout=10.0)
+
+        def generate(self, prompt: str, system_instruction=None, max_tokens=None):
+            calls["count"] += 1
+            calls["system_instruction"] = system_instruction
+            calls["max_tokens"] = max_tokens
+            return '{"ok": true}', 5
+
+    router = FallbackRouter(providers=[LegacyProvider()], total_deadline_seconds=2.0)
+    out, tokens = router.generate("Hello", system_instruction="Sys", max_tokens=123)
+    assert json.loads(out)["ok"] is True
+    assert tokens == 5
+    assert calls["count"] == 1
+    assert calls["system_instruction"] == "Sys"
+    assert calls["max_tokens"] == 123
+
+
+def test_fallback_router_passes_reduced_deadline_when_timeout_supported() -> None:
+    received = {"timeout": None, "count": 0}
+
+    class TimeoutAwareProvider(BaseLLMProvider):
+        provider_name = "TimeoutAware"
+
+        def __init__(self) -> None:
+            super().__init__(model_name="aware", timeout=10.0)
+
+        def generate(self, prompt: str, system_instruction=None, max_tokens=None, timeout=None):
+            received["count"] += 1
+            received["timeout"] = timeout
+            return '{"ok": true}', 3
+
+    router = FallbackRouter(providers=[TimeoutAwareProvider()], total_deadline_seconds=1.5)
+    out, _ = router.generate("Hello", max_tokens=64)
+    assert json.loads(out)["ok"] is True
+    assert received["count"] == 1
+    assert received["timeout"] is not None
+    assert 0.05 <= received["timeout"] <= 1.5
+
+
+def test_fallback_router_does_not_retry_internal_type_error() -> None:
+    calls = {"count": 0}
+
+    class BuggyProvider(BaseLLMProvider):
+        provider_name = "BuggyProvider"
+
+        def __init__(self) -> None:
+            super().__init__(model_name="buggy", timeout=5.0)
+
+        def generate(self, prompt: str, system_instruction=None, max_tokens=None, **kwargs):
+            calls["count"] += 1
+            raise TypeError("internal provider type mismatch")
+
+    router = FallbackRouter(providers=[BuggyProvider()], total_deadline_seconds=2.0)
+    with pytest.raises(AIProviderError) as exc_info:
+        router.generate("Hello", max_tokens=64)
+
+    assert calls["count"] == 1
+    assert "internal provider type mismatch" in str(exc_info.value)

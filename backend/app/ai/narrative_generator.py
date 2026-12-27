@@ -56,21 +56,31 @@ def _strip_markdown_code_fence(text: str) -> str:
 
 
 def _parse_narrative_json_robust(text: str) -> dict:
-    """Parse JSON with fallback substring extraction for small local LLMs."""
+    """Parse JSON with fallback extraction for small local LLMs."""
     clean = _strip_markdown_code_fence(text)
-    try:
-        data = json.loads(clean)
-        if isinstance(data, dict):
-            return data
-    except json.JSONDecodeError:
-        pass
+    candidates = [clean]
+    trailing_comma_fixed = re.sub(r",\s*([}\]])", r"\1", clean)
+    if trailing_comma_fixed != clean:
+        candidates.append(trailing_comma_fixed)
 
-    first_brace = clean.find("{")
-    last_brace = clean.rfind("}")
-    if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
-        data = json.loads(clean[first_brace : last_brace + 1])
-        if isinstance(data, dict):
-            return data
+    for candidate in candidates:
+        try:
+            data = json.loads(candidate)
+            if isinstance(data, dict):
+                return data
+        except json.JSONDecodeError:
+            pass
+
+        decoder = json.JSONDecoder()
+        idx = candidate.find("{")
+        while idx != -1:
+            try:
+                data, _ = decoder.raw_decode(candidate, idx)
+                if isinstance(data, dict):
+                    return data
+            except json.JSONDecodeError:
+                pass
+            idx = candidate.find("{", idx + 1)
 
     raise json.JSONDecodeError("Could not locate valid JSON object in output", clean, 0)
 
@@ -158,12 +168,106 @@ def _parse_narrative_result(
         ) from exc
 
 
+def _compute_narrative_max_tokens(provider: BaseLLMProvider, story_language: str) -> tuple[int, bool]:
+    """Return (max_tokens, is_local_like) tailored to provider and language script density."""
+    is_local = isinstance(provider, OllamaProvider)
+    if not is_local and hasattr(provider, "providers"):
+        is_local = any(isinstance(p, OllamaProvider) for p in getattr(provider, "providers", []))
+    is_hi_ja = (story_language or "").strip().lower() in ("hindi", "japanese")
+    if is_local:
+        return (480 if is_hi_ja else 384), True
+    return (768 if is_hi_ja else 450), False
+
+
 _CHARACTER_NAME_ALIASES: dict[str, tuple[str, ...]] = {
     "chiyo": ("chiyo", "चियो", "चिओ", "チヨ"),
     "aiko": ("aiko", "ऐको", "आइको", "アイコ"),
     "eleanor": ("eleanor", "एलेनोर", "エレノア"),
     "lucie": ("lucie", "ल्यूसी"),
 }
+
+
+def _preferred_hindi_name(name: str) -> str:
+    """Return the preferred Devanagari form for a character name if known."""
+    aliases = _CHARACTER_NAME_ALIASES.get(name.strip().casefold(), ())
+    for alias in aliases:
+        if any("\u0900" <= ch <= "\u097f" for ch in alias):
+            return alias
+    return name.strip()
+
+
+def _hindi_display_name(name: str) -> str:
+    """Return 'Name (देवनागरी)' when a Devanagari alias is known, else Name."""
+    clean = name.strip()
+    preferred = _preferred_hindi_name(clean)
+    if preferred != clean:
+        return f"{clean} ({preferred})"
+    return clean
+
+
+def _character_names_absent_in_scene(context: StoryAIContext) -> list[str]:
+    """Return characters explicitly marked absent in this scene."""
+    absent: list[str] = []
+    for character in context.characters:
+        name = (character.name or "").strip()
+        if name and getattr(character, "scene_presence", "may_be_present") == "absent":
+            absent.append(name)
+    return absent
+
+
+_INANIMATE_SPEAKER_PREFIXES = ("the ", "a ", "an ", "this ", "that ")
+_INANIMATE_SPEAKER_NOUNS = re.compile(
+    r"\b(ledger|key|bell|lantern|door|gate|table|lectern|book|journal|diary|"
+    r"mirror|clock|wind|fog|mist|shadow|voice|echo|wall|stairs|shrine|room|"
+    r"house|stone|candle|lamp|letter|note|scroll|narrator|system|story|game|"
+    r"unknown|none|null)\b|"
+    r"(घंटी|लालटेन|चाबी|दरवाज़ा|दरवाजा|किताब|डायरी|धुंध|धुँध|हवा|पत्थर|सीढ़ियाँ|"
+    r"鍵|鐘|灯籠|扉|霧|風|日記|"
+    r"lanterne|clé|cloche|porte|brouillard|vent)",
+    re.IGNORECASE,
+)
+
+
+def _is_inanimate_or_system_speaker(speaker: str) -> bool:
+    """Return True when a dialogue speaker label refers to an object or meta-entity."""
+    low = speaker.strip().casefold()
+    if any(low.startswith(prefix) for prefix in _INANIMATE_SPEAKER_PREFIXES):
+        return True
+    return bool(_INANIMATE_SPEAKER_NOUNS.search(low))
+
+
+def _find_unauthorized_dialogue_speakers(
+    context: StoryAIContext,
+    result: NarrativeGenerationResult,
+) -> list[str]:
+    """Return dialogue speakers that are explicitly absent or inanimate/meta-entities."""
+    if not result.dialogue:
+        return []
+    absent_names = [
+        char.name.strip()
+        for char in context.characters
+        if char.name and char.name.strip()
+        and getattr(char, "scene_presence", "may_be_present") == "absent"
+    ]
+    allowed_names = [
+        char.name.strip()
+        for char in context.characters
+        if char.name and char.name.strip()
+        and getattr(char, "scene_presence", "may_be_present") != "absent"
+    ]
+    unauthorized: list[str] = []
+    for snippet in result.dialogue:
+        speaker = (snippet.character_name or "").strip()
+        if not speaker:
+            continue
+        if any(_character_name_present(absent, speaker) for absent in absent_names):
+            unauthorized.append(speaker)
+            continue
+        if any(_character_name_present(allowed, speaker) for allowed in allowed_names):
+            continue
+        if _is_inanimate_or_system_speaker(speaker):
+            unauthorized.append(speaker)
+    return unauthorized
 
 
 def _character_names_required_in_scene(context: StoryAIContext) -> list[str]:
@@ -381,6 +485,183 @@ def _validate_present_character_ids(
         )
 
 
+def _build_compact_hindi_prompt(context: StoryAIContext) -> str:
+    """Build a bounded Hindi continuation prompt while preserving continuity canon."""
+    runtime = context.runtime
+    scene = context.current_scene
+    brief = context.story_generation_brief
+
+    parts = [
+        "हिंदी कथा निरंतरता:",
+        f"शीर्षक: {context.story_title}",
+        f"शैली: {context.story_genre}",
+        f"माहौल: {context.story_tone}",
+        f"सीज़न: {context.story_season}",
+    ]
+    if brief and brief.premise:
+        parts.append(f"मूल कथानक: {brief.premise}")
+    if brief and brief.setting_name:
+        parts.append(f"स्थान: {brief.setting_name}")
+    generated_scene_ids = set(context.generated_scene_ids)
+    allow_untracked_scene_content = context.story_generation_brief is None and not generated_scene_ids
+    if scene:
+        parts.append(f"वर्तमान दृश्य: {scene.location} | भाव: {scene.mood}")
+        if scene.content and (scene.id in generated_scene_ids or allow_untracked_scene_content):
+            parts.append(f"पिछली स्थापित दृश्य सामग्री: {scene.content[-700:]}")
+    if context.previous_scene and context.previous_scene.content and (
+        context.previous_scene.id in generated_scene_ids or allow_untracked_scene_content
+    ):
+        parts.append(
+            f"पूर्व दृश्य: {context.previous_scene.location} | "
+            f"{context.previous_scene.content[-700:]}"
+        )
+    for beat in context.established_narrative[-4:]:
+        parts.append(
+            f"बना हुआ तथ्य: Turn {beat.turn_number}, "
+            f"{beat.location}: {beat.summary}"
+        )
+    present_chars = [
+        character for character in context.characters
+        if getattr(character, "scene_presence", "may_be_present") not in ("absent", "may_be_present")
+    ][:3]
+    for character in present_chars:
+        parts.append(
+            f"पात्र: {_hindi_display_name(character.name)} | भूमिका: {character.role} "
+            f"| पृष्ठभूमि: {character.background or 'अज्ञात'} "
+            f"| विश्वास: {character.emotions.trust}/100"
+        )
+    if context.relevant_memories:
+        parts.append(
+            "स्थापित स्मृतियां: "
+            + " | ".join(memory.event for memory in context.relevant_memories[:3])
+        )
+    if runtime.world_state:
+        parts.append(
+            "विश्व स्थिति: "
+            + json.dumps(runtime.world_state, ensure_ascii=False)
+        )
+    if context.player_input:
+        player_action = (
+            context.player_input.choice_text
+            or context.player_input.free_text
+            or context.player_input.parsed_action
+        )
+        if player_action:
+            parts.append(f"खिलाड़ी की क्रिया: {player_action}")
+
+    required_names = _character_names_required_in_scene(context)
+    if required_names:
+        hindi_names = [_hindi_display_name(name) for name in required_names]
+        parts.append(
+            "अनिवार्य उपस्थित पात्र (कथा के पहले या दूसरे वाक्य में नाम अवश्य लिखें): "
+            + " | ".join(hindi_names)
+        )
+    absent_names = _character_names_absent_in_scene(context)
+    if absent_names:
+        parts.append(
+            "अनुपस्थित पात्र (कथा में इन्हें शामिल न करें): "
+            + " | ".join(absent_names)
+        )
+
+    parts.append(
+        "कार्य: केवल देवनागरी हिंदी में 1-2 छोटे, भावपूर्ण वाक्य लिखें। "
+        "स्थापित दृश्य विवरण, वस्तुओं के स्थान, पात्रों की उपस्थिति और विश्व स्थिति का सख्ती से पालन करें; "
+        "कोई विरोधाभासी स्थान या नई वस्तु न गढ़ें और किसी निर्जीव वस्तु या अनुपस्थित पात्र को संवाद न दें। "
+        "सिर्फ JSON लौटाएं: "
+        '{"narrative_text":"...","scene_title":"...","scene_mood":"..."}'
+    )
+    return "\n".join(parts)
+
+
+def _build_compact_localized_prompt(context: StoryAIContext) -> str:
+    """Build a short continuity-preserving prompt for local EN/JA/FR generation."""
+    scene = context.current_scene
+    brief = context.story_generation_brief
+    language = context.story_language
+    parts = [
+        f"Story: {context.story_title}",
+        f"Genre: {context.story_genre}",
+        f"Tone: {context.story_tone}",
+        f"Season: {context.story_season}",
+        f"Language: {language}",
+    ]
+    if brief and brief.premise:
+        parts.append(f"Premise: {brief.premise}")
+    if brief and brief.setting_name:
+        parts.append(f"Setting: {brief.setting_name}")
+    generated_scene_ids = set(context.generated_scene_ids)
+    allow_untracked_scene_content = context.story_generation_brief is None and not generated_scene_ids
+    if scene:
+        parts.append(f"Current scene: {scene.location} | Mood: {scene.mood}")
+        if scene.content and (scene.id in generated_scene_ids or allow_untracked_scene_content):
+            parts.append(f"Established scene: {scene.content[-700:]}")
+    if context.previous_scene and context.previous_scene.content and (
+        context.previous_scene.id in generated_scene_ids or allow_untracked_scene_content
+    ):
+        parts.append(
+            f"Previous scene: {context.previous_scene.location} | "
+            f"{context.previous_scene.content[-700:]}"
+        )
+    for beat in context.established_narrative[-4:]:
+        parts.append(
+            f"Established fact: Turn {beat.turn_number}, "
+            f"{beat.location}: {beat.summary}"
+        )
+    present_chars = [
+        character for character in context.characters
+        if getattr(character, "scene_presence", "may_be_present") not in ("absent", "may_be_present")
+    ][:3]
+    for character in present_chars:
+        parts.append(
+            f"Character: {character.name} | Role: {character.role} "
+            f"| Background: {character.background or 'Unknown'} "
+            f"| Trust: {character.emotions.trust}/100"
+        )
+    if context.relevant_memories:
+        parts.append(
+            "Established memories: "
+            + " | ".join(memory.event for memory in context.relevant_memories[:3])
+        )
+    if context.runtime.world_state:
+        parts.append(
+            "World state: "
+            + json.dumps(context.runtime.world_state, ensure_ascii=False)
+        )
+    if context.player_input:
+        player_action = (
+            context.player_input.choice_text
+            or context.player_input.free_text
+            or context.player_input.parsed_action
+        )
+        if player_action:
+            parts.append(f"Player action: {player_action}")
+    required_names = _character_names_required_in_scene(context)
+    if required_names:
+        parts.append(
+            "Established characters present in this scene: "
+            + " | ".join(required_names)
+        )
+        parts.append(
+            "You MUST include each required present character naturally in the passage and preserve their exact name. "
+            "Do not introduce characters marked absent or invent knowledge they do not have."
+        )
+    absent_names = _character_names_absent_in_scene(context)
+    if absent_names:
+        parts.append(
+            "Absent characters (DO NOT introduce or attribute dialogue to them): "
+            + " | ".join(absent_names)
+        )
+    parts.append(language_script_directive(language))
+    parts.append(
+        "Write 1-2 short atmospheric sentences in the requested language. "
+        "Strictly preserve established scene details, object locations, and world state; "
+        "do not contradict where objects are placed or attribute dialogue to inanimate objects or non-characters. "
+        'Leave "dialogue": [] unless an established present character actually speaks. '
+        'Return only: {"narrative_text":"...","scene_title":"...","scene_mood":"...","dialogue":[]}'
+    )
+    return "\n".join(parts)
+
+
 class NarrativeGenerator:
     """AI Narrative Generator orchestrating prompt construction and LLM generation."""
 
@@ -572,12 +853,14 @@ class NarrativeGenerator:
             )
 
         # 1. Assemble prompt
+        # 1. Assemble prompt and resolve provider/budget
         system_inst = system_instruction_override or SYSTEM_INSTRUCTION
         user_prompt = build_narrative_user_prompt(context)
-
-        # 2. Invoke provider with bounded token limit and latency telemetry
         provider = self.provider
-        is_local = isinstance(provider, OllamaProvider)
+        narrative_max_tokens, is_local = _compute_narrative_max_tokens(
+            provider,
+            context.story_language,
+        )
         story_lang = (context.story_language or "").strip()
         is_hi_ja = story_lang in ("Hindi", "Japanese")
         required_present_chars = [
@@ -588,11 +871,7 @@ class NarrativeGenerator:
         ]
         if required_present_chars:
             if story_lang == "Hindi":
-                required_names_hint = []
-                for ch in required_present_chars:
-                    aliases = _CHARACTER_NAME_ALIASES.get(ch.name.strip().casefold(), ())
-                    hi_name = next((a for a in aliases if any("\u0900" <= c <= "\u097f" for c in a)), None)
-                    required_names_hint.append(f"{ch.name.strip()} ({hi_name})" if hi_name else ch.name.strip())
+                required_names_hint = [_hindi_display_name(ch.name.strip()) for ch in required_present_chars]
                 user_prompt = (
                     f"{user_prompt}\n\n"
                     f"अनिवार्य पात्र निरंतरता: कथा में {', '.join(required_names_hint)} का नाम स्पष्ट रूप से शामिल करें।"
@@ -624,7 +903,6 @@ class NarrativeGenerator:
                 "Explicitly name every character whose Scene Presence is 'required' or 'present' "
                 "in narrative_text or dialogue."
             )
-        narrative_max_tokens = (480 if is_hi_ja else 384) if is_local else (768 if is_hi_ja else 450)
         remaining_retries = max(0, self.max_retries)
         with pipeline_timer("Narrative Generation") as timer_info:
             raw_text, tokens = self._provider_generate(
@@ -638,8 +916,11 @@ class NarrativeGenerator:
 
         def _is_incomplete_json(raw: str, p_meta: dict) -> bool:
             stripped = (raw or "").strip()
-            return p_meta.get("done_reason") == "length" or (
-                stripped.startswith("{") and not stripped.endswith("}")
+            eval_count = p_meta.get("eval_count")
+            return (
+                p_meta.get("done_reason") == "length"
+                or (isinstance(eval_count, int) and eval_count >= narrative_max_tokens)
+                or (stripped.startswith("{") and not stripped.endswith("}"))
             )
 
         while True:
@@ -904,6 +1185,40 @@ class NarrativeGenerator:
             )
 
         _validate_present_character_ids(context, result)
+        unauthorized_speakers = _find_unauthorized_dialogue_speakers(context, result)
+        if unauthorized_speakers:
+            allowed_list = ", ".join(
+                c.name for c in context.characters
+                if c.name and getattr(c, "scene_presence", "may_be_present") != "absent"
+            )
+            speaker_prompt = (
+                f"{user_prompt}\n\nCORRECTION REQUIRED: Dialogue was attributed to unauthorized or "
+                f"non-character speaker(s): {', '.join(unauthorized_speakers)}. "
+                f"Only attribute dialogue to established present characters ({allowed_list or 'none'}), "
+                "or return dialogue as []. Never attribute dialogue to inanimate objects or absent characters. "
+                f"{language_script_directive(context.story_language)}"
+            )
+            try:
+                sp_raw, sp_tokens = self._provider_generate(
+                    provider,
+                    speaker_prompt,
+                    system_inst,
+                    narrative_max_tokens,
+                )
+                sp_result = _parse_narrative_result(sp_raw, sp_tokens, provider.model_name)
+                sp_lang_ok, _ = validate_output_language(sp_result.narrative_text, context.story_language)
+                if sp_lang_ok and not _find_unauthorized_dialogue_speakers(context, sp_result):
+                    result = sp_result
+                else:
+                    raise AIResponseValidationError(
+                        "Narrative attributed dialogue to unauthorized or non-character speakers.",
+                        details={"unauthorized_speakers": unauthorized_speakers},
+                    )
+            except (AIEmptyResponseError, AIProviderError, AITimeoutError) as exc:
+                raise AIResponseValidationError(
+                    "Narrative attributed dialogue to unauthorized or non-character speakers.",
+                    details={"unauthorized_speakers": unauthorized_speakers, "error": str(exc)},
+                ) from exc
         return result
 
 
