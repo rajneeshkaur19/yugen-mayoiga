@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { endingsApi } from '../../api/client'
+import { endingsApi, resolveAssetUrl } from '../../api/client'
 import { useLanguage } from '../../context/LanguageContext'
 
 export default function EndingScreen({
@@ -9,6 +9,8 @@ export default function EndingScreen({
   runtime,
   scenes = [],
   achievedEndings = [],
+  aiNarrative = null,
+  narrativeLoading = false,
   onOpenTimeline,
   onOpenGraph,
   onOpenMemories,
@@ -70,7 +72,7 @@ export default function EndingScreen({
         {/* Background Artwork Layer with Deep Contrast & Vignette */}
         <div className="absolute inset-0 z-0 overflow-hidden">
           <img
-            src={currentScene?.scene_image_url || story?.cover_image_url || '/assets/backgrounds/mayoiga-estate-night.png'}
+            src={resolveAssetUrl(story?.cover_image_url || currentScene?.scene_image_url) || '/assets/backgrounds/mayoiga-estate-night.png'}
             alt={labels.finalScene}
             onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/assets/backgrounds/mayoiga-estate-night.png' }}
             className="h-full w-full object-cover object-center filter brightness-85 contrast-125 scale-105"
@@ -130,9 +132,32 @@ export default function EndingScreen({
               3. FINAL NARRATIVE TEXT
           ───────────────────────────────────────────────────────────── */}
           <div className="max-w-2xl mx-auto space-y-6 text-left sm:text-center">
-            {currentScene?.content && (
+            {narrativeLoading && !aiNarrative?.narrative_text && (
+              <div className="flex items-center justify-center gap-2 text-xs font-mono uppercase tracking-widest text-[#C4AD88]/80 animate-pulse">
+                <span className="h-2 w-2 rounded-full bg-[#C4AD88]" />
+                <span>{t.reader.weavingContinuation || 'Resolving finale…'}</span>
+              </div>
+            )}
+            {(aiNarrative?.narrative_text || currentScene?.content) && (
               <div className="font-cinematic text-lg sm:text-xl leading-relaxed text-[#D7DCE0] whitespace-pre-line space-y-4">
-                {currentScene.content}
+                {aiNarrative?.narrative_text || currentScene?.content}
+              </div>
+            )}
+            {Array.isArray(aiNarrative?.dialogue) && aiNarrative.dialogue.length > 0 && (
+              <div className="space-y-3 text-left max-w-xl mx-auto pt-2">
+                {aiNarrative.dialogue.map((d, idx) => (
+                  <div
+                    key={`${d.character_name || 'speaker'}-${idx}`}
+                    className="rounded-xl border border-white/[0.08] bg-[#14191E]/65 px-4 py-3"
+                  >
+                    <span className="block text-[11px] font-mono uppercase tracking-wider text-[#C4AD88] mb-1">
+                      {d.character_name}
+                    </span>
+                    <p className="font-cinematic italic text-base text-[#EAECEF]">
+                      “{d.dialogue}”
+                    </p>
+                  </div>
+                ))}
               </div>
             )}
 

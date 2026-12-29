@@ -1,4 +1,21 @@
-const API_BASE_URL = '/api'
+export function resolveApiBaseUrl(rawBase = import.meta.env?.VITE_API_BASE_URL) {
+  const trimmed = typeof rawBase === 'string' ? rawBase.trim().replace(/\/+$/, '') : ''
+  return trimmed || '/api'
+}
+
+export function resolveAssetUrl(url, rawBase = import.meta.env?.VITE_API_BASE_URL) {
+  if (!url || typeof url !== 'string') return url
+  if (/^(https?:|data:|blob:)/i.test(url)) return url
+  const apiBase = resolveApiBaseUrl(rawBase)
+  if (apiBase === '/api') return url
+  if (url.startsWith('/api/generated-images/') || url.startsWith('/generated-images/')) {
+    const cleanPath = url.replace(/^\/api(?=\/generated-images\/)/, '')
+    return `${apiBase}${cleanPath}`
+  }
+  return url
+}
+
+const API_BASE_URL = resolveApiBaseUrl()
 
 export function getToken() {
   return localStorage.getItem('yugen_access_token')
@@ -43,9 +60,10 @@ async function request(endpoint, options = {}) {
     }, timeoutMs)
   }
 
+  const baseUrl = resolveApiBaseUrl()
   let response
   try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    response = await fetch(`${baseUrl}${endpoint}`, {
       ...fetchOptions,
       headers,
       signal: controller.signal,
@@ -116,6 +134,10 @@ export const storiesApi = {
     method: 'POST',
     body: JSON.stringify(storyData),
   }),
+  initialize: (storyId, payload = {}) => request(`/stories/${storyId}/initialize`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
   update: (storyId, data) => request(`/stories/${storyId}`, {
     method: 'PATCH',
     body: JSON.stringify(data),
@@ -184,6 +206,9 @@ export const actionApi = {
     method: 'POST',
     body: JSON.stringify(actionData),
   }),
+  undo: (storyId) => request(`/stories/${storyId}/undo`, {
+    method: 'POST',
+  }),
 }
 
 export const charactersApi = {
@@ -232,6 +257,7 @@ export const aiApi = {
   generateNarrative: (storyId, data = {}, options = {}) =>
     request(`/stories/${storyId}/generate-narrative`, {
       ...options,
+      timeoutMs: options.timeoutMs ?? 170000,
       method: 'POST',
       body: JSON.stringify(data),
     }),

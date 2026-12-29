@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { aiApi, clearToken, setToken, storiesApi } from '../api/client'
+import { aiApi, clearToken, resolveApiBaseUrl, resolveAssetUrl, setToken, storiesApi } from '../api/client'
 
 describe('API client', () => {
   beforeEach(() => {
@@ -82,5 +82,42 @@ describe('API client', () => {
 
     await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
     clearToken()
+  })
+
+  it('resolves production API base URL without trailing slashes and rewrites cross-origin generated asset URLs', () => {
+    expect(resolveApiBaseUrl(undefined)).toBe('/api')
+    expect(resolveApiBaseUrl('  ')).toBe('/api')
+    expect(resolveApiBaseUrl('https://api.yugen.example.com///')).toBe('https://api.yugen.example.com')
+
+    expect(resolveAssetUrl('/api/generated-images/cover_1.png', 'https://api.yugen.example.com/')).toBe(
+      'https://api.yugen.example.com/generated-images/cover_1.png'
+    )
+    expect(resolveAssetUrl('/assets/backgrounds/mayoiga-estate-night.png', 'https://api.yugen.example.com')).toBe(
+      '/assets/backgrounds/mayoiga-estate-night.png'
+    )
+  })
+
+  it('uses 170s timeout for generateNarrative while keeping 45s default for other endpoints', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
+      return new Promise((_resolve, reject) => {
+        init.signal.addEventListener('abort', () => {
+          const err = new Error('Aborted')
+          err.name = 'AbortError'
+          reject(err)
+        })
+      })
+    })
+
+    const narrativePromise = aiApi.generateNarrative(1, {})
+    vi.advanceTimersByTime(160000)
+    // Must still be pending at 160s (backend FallbackRouter Ollama deadline)
+    let settled = false
+    narrativePromise.catch(() => { settled = true })
+    await Promise.resolve()
+    expect(settled).toBe(false)
+
+    vi.advanceTimersByTime(15000)
+    await expect(narrativePromise).rejects.toThrow('Request timed out. Please try again.')
   })
 })
