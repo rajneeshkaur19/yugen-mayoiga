@@ -2,11 +2,13 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.models.character_state import CharacterState
 from backend.app.models.event import Event
 from backend.app.models.memory import Memory
 from backend.app.models.story_state import StoryState
 from backend.app.models.user_choices_log import UserChoicesLog
-from backend.app.services.action_pipeline import process_story_action
+from backend.app.models.user_ending import UserEnding
+from backend.app.services.action_pipeline import process_story_action, undo_last_action
 from backend.app.services.world_state_engine import get_world_var
 
 
@@ -225,3 +227,109 @@ def test_scheduled_events_execute_in_priority_order(
         "High-priority event",
         "Low-priority event",
     ]
+
+
+def test_undo_last_action_restores_complete_state_and_reenables_choice(
+    db_session: Session, setup_story: dict
+):
+    story = setup_story["story"]
+    user_id = story.user_id
+    story_id = story.id
+    choice = setup_story["choice"]
+    choice.allow_loop = False
+    char = setup_story["character"]
+    scene1 = setup_story["scene1"]
+    db_session.flush()
+
+    ev = Event(
+        story_id=story_id,
+        description="Threshold bell",
+        priority=5,
+        due_turn=1,
+        status="pending",
+        trigger_condition={},
+        effects={"hidden_bell_rung": True},
+    )
+    db_session.add(ev)
+    db_session.flush()
+
+    action_res = process_story_action(
+        db=db_session,
+        user_id=user_id,
+        story_id=story_id,
+        choice_id=choice.id,
+        active_character_id=char.id,
+    )
+    assert action_res["turn_number"] == 1
+    assert story.status == "completed"
+    assert get_world_var(db_session, story_id, "door") == "unlocked"
+
+    undo_res = undo_last_action(db=db_session, user_id=user_id, story_id=story_id)
+    assert undo_res["turn_number"] == 0
+    assert undo_res["undone_turn"] == 1
+    assert undo_res["current_scene_id"] == scene1.id
+    assert undo_res["yugen_meter"] == 50
+    assert undo_res["story_status"] == "active"
+
+    state = db_session.scalar(select(StoryState).where(StoryState.story_id == story_id))
+    assert state is not None
+    assert state.turn_number == 0
+    assert state.current_scene_id == scene1.id
+    assert state.yugen_meter == 50
+    assert state.hidden_variables == {}
+    assert get_world_var(db_session, story_id, "door") is None
+
+    db_session.refresh(ev)
+    assert ev.status == "pending"
+
+    mems = list(db_session.scalars(select(Memory).where(Memory.story_id == story_id)).all())
+    assert mems == []
+
+    endings = list(db_session.scalars(select(UserEnding).where(UserEnding.user_id == user_id)).all())
+    assert endings == []
+
+    char_states = list(
+        db_session.scalars(
+            select(CharacterState).where(
+                CharacterState.story_id == story_id,
+                CharacterState.turn_number > 0,
+            )
+        ).all()
+    )
+    assert char_states == []
+
+    log = db_session.scalar(
+        select(UserChoicesLog).where(
+            UserChoicesLog.story_id == story_id,
+            UserChoicesLog.turn_number == 1,
+        )
+    )
+    assert log is not None
+    assert log.undone is True
+
+    # Repeated undo must fail
+    with pytest.raises(ValueError, match="Nothing to undo"):
+        undo_last_action(db=db_session, user_id=user_id, story_id=story_id)
+
+    # Non-looping choice is re-enabled after undo
+    re_res = process_story_action(
+        db=db_session,
+        user_id=user_id,
+        story_id=story_id,
+        choice_id=choice.id,
+        active_character_id=char.id,
+    )
+    assert re_res["turn_number"] == 1
+
+
+def test_undo_wrong_user_and_turn_zero_rejected(
+    db_session: Session, setup_story: dict, other_user
+):
+    story_id = setup_story["story"].id
+    user_id = setup_story["story"].user_id
+
+    with pytest.raises(ValueError, match="does not belong to user"):
+        undo_last_action(db=db_session, user_id=other_user.id, story_id=story_id)
+
+    with pytest.raises(ValueError, match="Nothing to undo"):
+        undo_last_action(db=db_session, user_id=user_id, story_id=story_id)

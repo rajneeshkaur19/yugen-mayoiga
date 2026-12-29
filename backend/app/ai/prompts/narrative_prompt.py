@@ -9,7 +9,12 @@ from __future__ import annotations
 import json
 from typing import Optional
 
-from backend.app.ai.language_guard import language_script_directive
+from backend.app.ai.language_guard import (
+    extract_continuity_anchor,
+    language_script_directive,
+    localize_character_name,
+    localize_location_name,
+)
 from backend.app.ai.narrative_director import format_adaptive_direction_block
 from backend.app.ai.schemas import StoryAIContext
 
@@ -17,7 +22,7 @@ from backend.app.ai.schemas import StoryAIContext
 # System instruction
 # ---------------------------------------------------------------------------
 
-SYSTEM_INSTRUCTION = """You are the interactive narrator for Yūgen Mayoiga. Write evocative, cohesive prose that strictly honors the player's selected genre, premise, setting, atmosphere, suspense level, season, language, established character psychology, and player agency. Build the actual conflict and scene progression from those selections; do not reuse a default plot with renamed characters or locations. Never force a different genre, invent player actions, force endings, or reference game mechanics. Strictly preserve established scene details, object locations, and character presence; only attribute dialogue to established characters present in the scene, never to inanimate objects, places, or absent characters. Treat ungenerated scene scaffolds as structural placeholders, not story canon. Weave established memories and consequences naturally.
+SYSTEM_INSTRUCTION = """You are the interactive narrator for Yūgen Mayoiga. Write evocative, cohesive prose that strictly honors the player's entered title, selected genre, premise, setting, atmosphere, suspense level, season, language, established character psychology, and player agency. Make the entered title the central organizing concept of the plot, conflict, mystery, and resolution—never substitute a generic plot or ignore the title. Never force a different genre, invent player actions, force endings, or reference game mechanics. Strictly preserve established scene details, object locations, and character presence; only attribute dialogue to established characters present in the scene, never to inanimate objects, places, or absent characters. Treat ungenerated scene scaffolds as structural placeholders, not story canon. Weave established memories and consequences naturally.
 
 Respond ONLY with a valid JSON object:
 {"narrative_text":"2-4 paragraph prose continuation","scene_title":"brief title or null","scene_location":"short place name in the selected setting or null","scene_mood":"mood tag or null","passage_summary":"1-2 sentence synopsis","dialogue":[{"character_name":"...","dialogue":"..."}],"present_character_ids":[]}
@@ -39,7 +44,11 @@ _SUSPENSE_PACING = {
 }
 
 _LENGTH_SCOPE = {
-    "short": "Keep the central conflict focused and move efficiently toward a meaningful turning point.",
+    "short": (
+        "Deliver a complete, self-contained arc (clear situation & conflict -> concrete discovery -> "
+        "decisive climax -> understandable resolution). Prioritize clear cause-and-effect and character "
+        "motives over vague atmospheric filler."
+    ),
     "medium": "Develop the central conflict in stages, allowing clues and character choices to accumulate.",
     "long": "Allow layered motives, secondary revelations, and slower consequences to build across the journey.",
 }
@@ -113,9 +122,64 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
         f"Story length target: {context.story_length} ({length_scope})",
         f"Target Language: {context.story_language}",
         f"Story Status: {context.story_status}",
-        "Make the premise, setting, and genre causally shape what happens.",
+        (
+            f"TITLE & VISUAL ANCHOR: Treat '{context.story_title}' as the central organizing concept "
+            "driving the plot, conflict, character motives, and final resolution. Use the selected "
+            "image/setting as the opening atmospheric anchor, and allow the story to expand naturally "
+            "to broader locations and events when the title and player choices call for it."
+        ),
     ])
+    if (context.story_language or "English").strip() != "English":
+        foundation_lines.append(
+            f"LANGUAGE PURITY: Write ALL narrative prose, environment descriptions, scene_mood, "
+            f"passage_summary, and dialogue exclusively in {context.story_language}. "
+            "Translate any English metadata (genre, season, setting description) naturally; "
+            "never mix English sentences into the output."
+        )
     sections.append("\n".join(foundation_lines))
+
+    plan = brief.narrative_plan if brief else None
+    if plan is not None:
+        is_ending = bool(context.current_scene and context.current_scene.is_ending)
+        plan_lines = [
+            "=== PERSISTENT STORY PLAN ===",
+            f"Central concept: {plan.central_concept}",
+            f"Main conflict: {plan.main_conflict}",
+            f"Protagonist objective: {plan.protagonist_objective}",
+        ]
+        if plan.character_motivations:
+            plan_lines.append("Character motivations: " + " | ".join(plan.character_motivations))
+        if plan.important_relationships:
+            plan_lines.append(f"Key relationships: {plan.important_relationships}")
+        if plan.major_developments:
+            plan_lines.append("Planned developments: " + " -> ".join(plan.major_developments))
+        plan_lines.append(f"Climax goal: {plan.climax_goal}")
+        plan_lines.append(f"Resolution goal: {plan.resolution_goal}")
+        if plan.character_fates and is_ending:
+            plan_lines.append(f"Character fates to resolve: {plan.character_fates}")
+        if plan.mystery_truth is not None:
+            mt = plan.mystery_truth
+            plan_lines.append(f"Mystery central question: {mt.central_question}")
+            if mt.important_clues:
+                plan_lines.append("Key clues: " + "; ".join(mt.important_clues))
+            if is_ending:
+                plan_lines.extend([
+                    "MYSTERY ENDING REVELATION (MANDATORY unless player explicitly abandoned investigation):",
+                    f"- What actually happened: {mt.actual_truth}",
+                    f"- Underlying cause: {mt.underlying_cause}",
+                    f"- Responsible character/force: {mt.responsible_character_or_force}",
+                    f"- Motive: {mt.motive}",
+                    f"- Final revelation: {mt.final_revelation}",
+                    f"- Consequences: {mt.resolution_consequences}",
+                ])
+            elif runtime.turn_number == 0:
+                plan_lines.append(
+                    "OPENING PACING RULE: Hook the reader with the central question and tension, "
+                    "but DO NOT reveal the final truth or culprit in the opening scene."
+                )
+            elif mt.clue_revelations:
+                plan_lines.append("Progressive deductions: " + "; ".join(mt.clue_revelations))
+        sections.append("\n".join(plan_lines))
 
     # 2. Runtime & World State
     world_constraints_str = _format_world_state_constraints(runtime.world_state)
@@ -150,39 +214,60 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
 
     if context.previous_scene:
         psc = context.previous_scene
+        psc_loc = localize_location_name(psc.location, context.story_language)
         if psc.id in generated_scene_ids or (allow_untracked_scene_content and psc.content):
             prev_snippet = psc.content[-600:]
+            anchor = extract_continuity_anchor(psc.content)
+            anchor_line = f"\nClosing moment / unresolved thread to continue directly from: {anchor}" if anchor else ""
             sections.append(
                 "=== ESTABLISHED PRECEDING SCENE ===\n"
-                f"Previous Location: {psc.location} (Scene #{psc.scene_number})\n"
+                f"Previous Location: {psc_loc} (Scene #{psc.scene_number})\n"
                 f"Preceding Atmosphere: {psc.mood}\n"
-                f"Previously established narrative (preserve its consequences):\n{prev_snippet}"
+                f"Previously established narrative (continue seamlessly without restarting):{anchor_line}\n{prev_snippet}"
             )
         else:
+            anchor = extract_continuity_anchor(psc.content) if psc.content else ""
+            anchor_line = f"\nPrior closing context: {anchor}" if anchor else ""
             sections.append(
                 "=== PRECEDING SCENE STRUCTURE ===\n"
-                f"Scene #{psc.scene_number} was an ungenerated scaffold. Do not treat its sample prose or plot as canon."
+                f"Previous Location: {psc_loc} (Scene #{psc.scene_number}){anchor_line}\n"
+                "Continue naturally from the player's action leaving that scene without repeating its introduction."
             )
 
     if context.current_scene:
         sc = context.current_scene
+        sc_loc = localize_location_name(sc.location, context.story_language)
         haiku_line = f"\nScene Haiku: {sc.haiku}" if sc.haiku else ""
         if sc.id in generated_scene_ids or (allow_untracked_scene_content and sc.content):
             scene_char_cap = 800 if (context.story_language or "").strip() in ("Hindi", "Japanese") else 1000
+            anchor = extract_continuity_anchor(sc.content)
+            anchor_line = f"\nClosing moment / unresolved thread to continue directly from: {anchor}" if anchor else ""
             sections.append(
                 "=== CURRENT ESTABLISHED SCENE ===\n"
-                f"Location: {sc.location}\n"
+                f"Location: {sc_loc}\n"
                 f"Mood: {sc.mood}\n"
-                f"Scene Number: {sc.scene_number}{haiku_line}\n"
-                f"Previously generated scene prose (continue, do not restart):\n{sc.content[-scene_char_cap:]}"
+                f"Scene Number: {sc.scene_number}{haiku_line}{anchor_line}\n"
+                f"Previously generated scene prose (continue, do not restart or repeat earlier descriptions):\n{sc.content[-scene_char_cap:]}"
             )
         else:
+            target_loc = localize_location_name(
+                brief.setting_name if brief and not sc.location else sc.location,
+                context.story_language,
+            )
+            ending_directive = (
+                " FINAL ENDING SCENE: Deliver a complete, conclusive resolution explaining what happened, "
+                "how the central conflict ended, what the final decision changed, and the fate of present characters. "
+                "Do not leave cliffhangers or say 'the journey continues'."
+                if sc.is_ending
+                else ""
+            )
             sections.append(
                 "=== CURRENT UNGENERATED SCENE SLOT ===\n"
                 f"Scene Number: {sc.scene_number}\n"
-                f"Target setting: {brief.setting_name if brief else sc.location}{haiku_line}\n"
+                f"Target setting: {target_loc}{haiku_line}\n"
                 "This is an ungenerated structural slot. Ignore its seeded sample location, mood, and prose. "
-                "Write a new scene from the selected story foundation and prior established narrative."
+                "Write a new scene continuing directly from the previous narrative and the player's action."
+                f"{ending_directive}"
             )
     else:
         sections.append(
@@ -212,8 +297,14 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
             secrets_str = ", ".join(str(s) for s in ch.secrets) if ch.secrets else "None known"
 
             presence = getattr(ch, "scene_presence", "may_be_present")
+            localized_name = localize_character_name(ch.name, context.story_language)
+            display_hint = (
+                f" | Display name in {context.story_language}: {localized_name}"
+                if localized_name != ch.name
+                else ""
+            )
             char_blocks.append(
-                f"- {ch.name} (ID:{ch.id}, {ch.role}, Age: {ch.age if ch.age is not None else 'Unknown'}, Scene Presence: {presence})\n"
+                f"- {ch.name} (ID:{ch.id}, {ch.role}, Age: {ch.age if ch.age is not None else 'Unknown'}, Scene Presence: {presence}{display_hint})\n"
                 f"  Background: {ch.background}\n"
                 f"  Big-Five Traits: {traits_str}\n"
                 f"  Live Emotions: {emo_str}\n"
@@ -298,6 +389,9 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
         "Set \"present_character_ids\" ONLY to the integer IDs of established characters who are "
         "physically present in this generated passage (use [] if none are physically present; do NOT "
         "include characters who are only remembered, mentioned, discussed, or in backstory). "
+        "PROSE QUALITY & NON-REPETITION: Advance the plot with concrete events, clear character actions, "
+        "and understandable cause-and-effect. Never repeat sentences, openings, or descriptions from prior "
+        "scenes, and avoid vague poetic filler that communicates no new story event. "
         f"{language_script_directive(context.story_language)} "
         "Keep JSON keys and character names unchanged. Return ONLY a single valid JSON object using "
         'the exact schema keys ("narrative_text", "scene_title", "scene_location", "scene_mood", '

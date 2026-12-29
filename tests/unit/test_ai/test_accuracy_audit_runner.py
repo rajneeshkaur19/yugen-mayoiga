@@ -202,3 +202,16 @@ def test_json_validity_is_recomputed_from_recorded_provider_status():
     audit._refresh_structured_json_validity(records)
 
     assert [record["json_valid"] for record in records] == [False, True]
+
+
+def test_incomplete_dialogue_ordinary_speak_passes_with_clarification():
+    for test_id in ("EVAL-017", "EVAL-069", "EVAL-121", "EVAL-173"):
+        ollama = audit.OllamaProvider()
+        with patch.object(ollama, "generate") as generate:
+            record = audit.evaluate_case(_case(test_id), ollama)
+
+        generate.assert_not_called()
+        assert record["result"] == "PASS", f"{test_id}: {record.get('failure_reason')}"
+        assert record["actual_response"]["status"] == InterpretationStatus.AMBIGUOUS
+        assert record["actual_response"]["action"]["action_intent"] == "speak"
+        assert record["provider_invoked"] is False

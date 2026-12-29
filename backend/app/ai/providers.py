@@ -643,9 +643,9 @@ class OllamaProvider(BaseLLMProvider):
                 "num_predict": predict_tokens,
                 "num_ctx": self.num_ctx,
                 "num_thread": self.num_thread,
-                "temperature": 0.2,
+                "temperature": 0.55,
                 "top_p": 0.9,
-                "repeat_penalty": 1.1,
+                "repeat_penalty": 1.12,
             },
         }
         if "qwen3" in self.model_name.lower():
@@ -1200,10 +1200,16 @@ def build_fallback_chain(task_type: Optional[str] = None) -> list[BaseLLMProvide
             ollama_base = os.getenv("OLLAMA_API_BASE", OllamaProvider.DEFAULT_BASE_URL).rstrip("/")
             if _is_ollama_reachable(ollama_base):
                 try:
+                    # Do not clamp local CPU/GPU narrative generation to the 12s cloud timeout
+                    ollama_timeout = (
+                        None
+                        if (task_type or "").strip().lower() == "narrative"
+                        else timeout_ovr
+                    )
                     providers.append(
                         OllamaProvider(
                             model_name=l_model,
-                            timeout=timeout_ovr,
+                            timeout=ollama_timeout,
                             max_retries=retries_ovr if retries_ovr is not None else 1,
                         )
                     )
@@ -1234,9 +1240,10 @@ def get_default_provider(
     if selected == "openai" and not os.getenv("AI_FALLBACK_PROVIDERS"):
         return OpenAIProvider(model_name=o_model, timeout=timeout_ovr, max_retries=retries_ovr)
     if selected == "ollama" and not os.getenv("AI_FALLBACK_PROVIDERS"):
+        ollama_timeout = None if (task_type or "").strip().lower() == "narrative" else timeout_ovr
         return OllamaProvider(
             model_name=l_model,
-            timeout=timeout_ovr,
+            timeout=ollama_timeout,
             max_retries=retries_ovr if retries_ovr is not None else 1,
         )
 
@@ -1245,6 +1252,12 @@ def get_default_provider(
         # If user explicitly pinned single AI_PROVIDER, sort that to the front
         if selected in ("gemini", "openai", "ollama"):
             chain.sort(key=lambda p: 0 if selected in type(p).__name__.lower() else 1)
+        if (
+            (task_type or "").strip().lower() == "narrative"
+            and total_deadline is not None
+            and any(isinstance(p, OllamaProvider) for p in chain)
+        ):
+            total_deadline = max(total_deadline, 160.0)
         return FallbackRouter(providers=chain, total_deadline_seconds=total_deadline)
 
     raise AIConfigurationError(

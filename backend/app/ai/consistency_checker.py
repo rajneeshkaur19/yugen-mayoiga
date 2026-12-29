@@ -737,15 +737,18 @@ class ConsistencyChecker:
             status = CheckStatus.PASSED
 
         # Summary
-        if ai_summary:
+        if all_issues:
+            if ai_summary and ai_issues:
+                summary = ai_summary
+            else:
+                critical_count = sum(1 for i in all_issues if i.severity == IssueSeverity.CRITICAL)
+                high_count = sum(1 for i in all_issues if i.severity == IssueSeverity.HIGH)
+                summary = (
+                    f"Found {len(all_issues)} consistency issue(s): "
+                    f"{critical_count} critical, {high_count} high severity."
+                )
+        elif ai_summary:
             summary = ai_summary
-        elif all_issues:
-            critical_count = sum(1 for i in all_issues if i.severity == IssueSeverity.CRITICAL)
-            high_count = sum(1 for i in all_issues if i.severity == IssueSeverity.HIGH)
-            summary = (
-                f"Found {len(all_issues)} consistency issue(s): "
-                f"{critical_count} critical, {high_count} high severity."
-            )
         elif all_unavailable:
             summary = (
                 f"Deterministic checks passed; {len(all_unavailable)} "

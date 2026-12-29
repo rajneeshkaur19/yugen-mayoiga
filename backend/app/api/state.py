@@ -42,10 +42,11 @@ from backend.app.schemas.state import (
     StoryActionRequest,
     StoryActionResponse,
     StoryStateRead,
+    StoryUndoResponse,
     YugenMeterRead,
 )
 from backend.app.core.timing import logger, pipeline_timer
-from backend.app.services.action_pipeline import process_story_action
+from backend.app.services.action_pipeline import process_story_action, undo_last_action
 from backend.app.services.choice_service import list_choices
 from backend.app.services.scene_service import get_scene, sync_scene_characters
 from backend.app.services.state_service import (
@@ -120,6 +121,35 @@ def submit_story_action(
 ):
     """Execute a story free-text action or choice through the integrated pipeline."""
     return submit_story_choice(story_id, action_data, db, current_user)
+
+
+@router.post("/undo", response_model=StoryUndoResponse)
+def undo_story_action(
+    story_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Revert the latest reversible story action and restore the previous state snapshot."""
+    _require_user_story(story_id, current_user, db)
+    try:
+        res = undo_last_action(
+            db=db,
+            user_id=current_user.id,
+            story_id=story_id,
+        )
+        _invalidate_story_choice_cache(story_id)
+        return res
+    except ValueError as exc:
+        detail = str(exc)
+        status_code = (
+            status.HTTP_409_CONFLICT
+            if "Nothing to undo" in detail
+            else status.HTTP_400_BAD_REQUEST
+        )
+        raise HTTPException(
+            status_code=status_code,
+            detail=detail,
+        ) from exc
 
 
 @router.get("/yugen-meter", response_model=YugenMeterRead)
@@ -461,7 +491,11 @@ def generate_story_narrative(
             )
 
         generated_scene_ids = set(context.generated_scene_ids)
-        if scene.id in generated_scene_ids:
+        if is_fallback:
+            # Never overwrite richer initialized scene content with deterministic fallback prose.
+            if scene.id in generated_scene_ids and narrative_result.narrative_text:
+                scene.content = f"{scene.content.rstrip()}\n\n{narrative_result.narrative_text}"
+        elif scene.id in generated_scene_ids:
             scene.content = f"{scene.content.rstrip()}\n\n{narrative_result.narrative_text}"
         else:
             scene.content = narrative_result.narrative_text
@@ -470,9 +504,10 @@ def generate_story_narrative(
             elif context.story_generation_brief:
                 scene.location = context.story_generation_brief.setting_name
 
-        if narrative_result.scene_mood:
+        if not is_fallback and narrative_result.scene_mood:
             scene.mood = narrative_result.scene_mood
-        generated_scene_ids.add(scene.id)
+        if not is_fallback:
+            generated_scene_ids.add(scene.id)
         narrative_beats = [
             beat.model_dump()
             for beat in context.established_narrative

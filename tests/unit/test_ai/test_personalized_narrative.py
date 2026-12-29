@@ -8,7 +8,10 @@ from typing import Optional, Tuple
 import pytest
 
 from backend.app.ai.exceptions import AIProviderError
-from backend.app.ai.narrative_generator import NarrativeGenerator
+from backend.app.ai.narrative_generator import (
+    NarrativeGenerator,
+    build_deterministic_fallback_narrative,
+)
 from backend.app.ai.prompts.narrative_prompt import build_narrative_user_prompt
 from backend.app.ai.providers import BaseLLMProvider, FallbackRouter, ProviderHealthTracker
 from backend.app.ai.schemas import (
@@ -306,3 +309,311 @@ def test_provider_failure_does_not_return_a_generic_seed_as_ai_narrative() -> No
         NarrativeGenerator(provider=provider).generate_narrative(make_context(turn=1))
 
     assert len(provider.prompts) == 1
+
+
+@pytest.mark.parametrize(
+    ("language", "expected_snippet"),
+    [
+        ("English", "Psychological Thriller"),
+        ("Japanese", "サイコスリラー"),
+        ("Hindi", "मनोवैज्ञानिक थ्रिलर"),
+        ("French", "Thriller psychologique"),
+    ],
+)
+def test_deterministic_fallback_includes_story_context_in_all_languages(
+    language: str,
+    expected_snippet: str,
+) -> None:
+    context = make_context(
+        genre="Psychological Thriller",
+        premise="Every passenger's ticket bears tomorrow's date.",
+        language=language,
+    )
+    res = build_deterministic_fallback_narrative(context, reason="offline")
+
+    assert res.model_name == "deterministic-engine"
+    assert res.tokens_used == 0
+    assert "The Last Arrival" in res.narrative_text
+    assert expected_snippet in res.narrative_text
+    if language == "English":
+        assert "Every passenger's ticket bears tomorrow's date." in res.narrative_text
+    else:
+        assert "Every passenger's ticket bears tomorrow's date." not in res.narrative_text
+
+
+def test_deterministic_fallback_differs_across_distinct_stories() -> None:
+    ctx_a = make_context(
+        genre="Horror",
+        premise="The cedar bell tolls by itself before midnight.",
+    )
+    ctx_b = make_context(
+        genre="Romance",
+        premise="Two childhood friends reunite at the lantern bridge.",
+    ).model_copy(update={"story_title": "Lanterns of Spring", "story_season": "Spring"})
+
+    res_a = build_deterministic_fallback_narrative(ctx_a)
+    res_b = build_deterministic_fallback_narrative(ctx_b)
+
+    assert res_a.narrative_text != res_b.narrative_text
+    assert "The Last Arrival" in res_a.narrative_text
+    assert "Lanterns of Spring" in res_b.narrative_text
+
+
+def test_deterministic_fallback_varies_between_opening_transition_and_in_scene() -> None:
+    opening_ctx = make_context(
+        turn=0,
+        premise="A lantern flickers in the cedar mist.",
+    )
+    opening_res = build_deterministic_fallback_narrative(opening_ctx)
+    assert "The Last Arrival" in opening_res.narrative_text
+    assert "A lantern flickers in the cedar mist." in opening_res.narrative_text
+
+    prev_scene = SceneContext(
+        id=10,
+        story_id=31,
+        scene_number=1,
+        location="Bamboo Clearing",
+        mood="Eerie",
+        content="Opening scene.",
+        is_ending=False,
+    )
+    next_scene = SceneContext(
+        id=11,
+        story_id=31,
+        scene_number=2,
+        location="Sunken Lantern Hollow",
+        mood="Suspenseful",
+        content="Hollow scene.",
+        is_ending=False,
+    )
+    transition_ctx = make_context(
+        turn=1,
+        current=next_scene,
+        previous=prev_scene,
+        premise="A lantern flickers in the cedar mist.",
+    )
+    transition_res = build_deterministic_fallback_narrative(transition_ctx)
+    assert "Bamboo Clearing" in transition_res.narrative_text
+    assert "Sunken Lantern Hollow" in transition_res.narrative_text
+    assert "A lantern flickers in the cedar mist." not in transition_res.narrative_text
+
+    in_scene_ctx = make_context(
+        turn=2,
+        current=next_scene,
+        previous=None,
+        premise="A lantern flickers in the cedar mist.",
+    )
+    in_scene_res = build_deterministic_fallback_narrative(in_scene_ctx)
+    assert "Sunken Lantern Hollow" in in_scene_res.narrative_text
+    assert transition_res.narrative_text != in_scene_res.narrative_text
+    assert "A lantern flickers in the cedar mist." not in in_scene_res.narrative_text
+
+
+def test_unrelated_generic_continuation_triggers_title_corrective_retry() -> None:
+    provider = ScriptedProvider(
+        [
+            _narrative(
+                "A quiet bell rings in the cedar mist while shadows gather along the floor.",
+                passage_summary="Shadows gather near the bell.",
+            ),
+            _narrative(
+                "The stationmaster unlocks the signal logbook, revealing that the last train was diverted to an abandoned siding.",
+                passage_summary="The diverted last train is traced to an abandoned siding.",
+            ),
+        ]
+    )
+    ctx = make_context(
+        turn=1,
+        generated_ids=[10],
+        current=SceneContext(
+            id=11,
+            story_id=31,
+            scene_number=2,
+            location="Old Signal Box",
+            mood="Tense",
+            content="Platform investigation.",
+            is_ending=False,
+        ),
+    ).model_copy(update={"story_title": "The Last Train Never Arrived", "player_input": None})
+
+    result = NarrativeGenerator(provider=provider).generate_narrative(ctx)
+    assert len(provider.prompts) == 2
+    assert "CORRECTION REQUIRED" in provider.prompts[1]
+    assert "The Last Train Never Arrived" in provider.prompts[1]
+    assert "train" in result.narrative_text.lower()
+
+
+def test_fragmentary_filler_narrative_triggers_quality_retry() -> None:
+    from backend.app.ai.exceptions import AIResponseValidationError
+
+    provider = ScriptedProvider(
+        [
+            _narrative("Mist lingers."),
+            _narrative(
+                "The stationmaster checks the frozen clock and admits the last train never left the tunnel."
+            ),
+        ]
+    )
+    ctx = make_context(
+        turn=1,
+        generated_ids=[10],
+        current=SceneContext(
+            id=11,
+            story_id=31,
+            scene_number=2,
+            location="Silent Station Platform",
+            mood="Tense",
+            content="Opening scene.",
+            is_ending=False,
+        ),
+    ).model_copy(update={"story_title": "The Last Train Never Arrived", "player_input": None})
+
+    result = NarrativeGenerator(provider=provider).generate_narrative(ctx)
+    assert len(provider.prompts) == 2
+    assert "QUALITY CORRECTION" in provider.prompts[1]
+    assert "tunnel" in result.narrative_text.lower()
+
+    # If retries are exhausted and output remains fragmentary, raise validation error
+    bad_provider = ScriptedProvider([_narrative("Silence."), _narrative("Cold mist.")])
+    with pytest.raises(AIResponseValidationError, match="too brief or fragmentary"):
+        NarrativeGenerator(provider=bad_provider, max_retries=1).generate_narrative(ctx)
+
+
+def test_ollama_narrative_provider_is_not_clamped_to_12s_cloud_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.app.ai.providers import OllamaProvider, get_default_provider
+
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
+    monkeypatch.delenv("AI_FALLBACK_PROVIDERS", raising=False)
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen3:4b-q4_K_M")
+
+    provider = get_default_provider(task_type="narrative")
+    assert isinstance(provider, OllamaProvider)
+    assert provider.timeout >= 120.0
+
+
+def test_deterministic_fallback_preserves_scene_content_adds_dialogue_and_plural_grammar() -> None:
+    ctx = make_context(
+        turn=0,
+        premise="At 11:42 PM, the final mountain express vanished between two tunnels.",
+        current=SceneContext(
+            id=10,
+            story_id=31,
+            scene_number=1,
+            location="Silent Station Platform",
+            mood="Suspenseful",
+            content="At 11:42 PM, the final mountain express vanished between two tunnels. An unmanned lantern glows on Platform Four.",
+            is_ending=False,
+        ),
+        characters=[
+            CharacterContext(
+                id=1,
+                name="The Stationmaster",
+                role="Keeper",
+                background="Station keeper.",
+                emotions=CharacterEmotionContext(
+                    fear=0, anxiety=0, anger=0, sadness=0, happiness=50, trust=50
+                ),
+                scene_presence="present",
+            ),
+            CharacterContext(
+                id=2,
+                name="Minato",
+                role="Traveler",
+                background="Traveler.",
+                emotions=CharacterEmotionContext(
+                    fear=0, anxiety=0, anger=0, sadness=0, happiness=50, trust=50
+                ),
+                scene_presence="present",
+            ),
+        ],
+    )
+    res = build_deterministic_fallback_narrative(ctx, reason="offline")
+    assert "final mountain express vanished" in res.narrative_text
+    assert "the atmosphere remains" not in res.narrative_text.lower()
+    assert len(res.dialogue) == 1
+    assert res.dialogue[0].character_name == "The Stationmaster"
+
+    # Without scaffold, plural characters use plural verb agreement ("and ... watch")
+    ctx_no_scaffold = ctx.model_copy(
+        update={
+            "runtime": StoryRuntimeContext(story_id=31, turn_number=2, current_scene_id=11, yugen_meter=50),
+            "generated_scene_ids": [11],
+            "current_scene": SceneContext(
+                id=11,
+                story_id=31,
+                scene_number=2,
+                location="Old Signal Box",
+                mood="Tense",
+                content="Signal box logbook.",
+                is_ending=False,
+            ),
+        }
+    )
+    res_plural = build_deterministic_fallback_narrative(ctx_no_scaffold, reason="offline")
+    assert "The Stationmaster and Minato watch closely" in res_plural.narrative_text
+
+
+def test_narrative_plan_mystery_pacing_in_prompts_and_ending_fallback() -> None:
+    from backend.app.ai.prompts.narrative_prompt import build_narrative_user_prompt
+    from backend.app.schemas.story import MysteryTruthPlan, StoryNarrativePlan
+
+    plan = StoryNarrativePlan(
+        central_concept="'The Last Train Never Arrived' — midnight train disappearance.",
+        main_conflict="The Stationmaster altered the signal log before you arrived.",
+        protagonist_objective="Uncover why the express was diverted.",
+        character_motivations=["The Stationmaster: protect Minato from the inquiry"],
+        climax_goal="Confront The Stationmaster with the original logbook.",
+        resolution_goal="Reveal the diversion and its human cost.",
+        character_fates="The Stationmaster accepts responsibility while Minato steps onto the dawn platform.",
+        mystery_truth=MysteryTruthPlan(
+            central_question="Why did the 11:42 express never arrive at Silent Station?",
+            actual_truth="The Stationmaster diverted the train to an abandoned siding to stop a sabotage attempt.",
+            underlying_cause="An anonymous threat aimed at Minato's carriage.",
+            responsible_character_or_force="The Stationmaster",
+            motive="Keep Minato alive without triggering panic.",
+            important_clues=["Altered signal log", "Rust on the north switch"],
+            clue_revelations=["The switch was thrown manually from inside the station."],
+            final_revelation="The Stationmaster threw the north switch at 11:40 PM to save Minato from the sabotaged bridge.",
+            resolution_consequences="With the truth revealed, the bridge is inspected and The Stationmaster faces the board.",
+        ),
+    )
+
+    opening_ctx = make_context(turn=0, premise="The midnight express vanished.").model_copy(
+        update={
+            "story_generation_brief": StoryGenerationBrief(
+                premise="The midnight express vanished.",
+                setting_name="Silent Station",
+                setting_description="Foggy platform.",
+                narrative_plan=plan,
+            )
+        }
+    )
+    opening_prompt = build_narrative_user_prompt(opening_ctx)
+    assert "PERSISTENT STORY PLAN" in opening_prompt
+    assert "OPENING PACING RULE" in opening_prompt
+    assert "MYSTERY ENDING REVELATION" not in opening_prompt
+    assert plan.mystery_truth.final_revelation not in opening_prompt
+
+    ending_ctx = opening_ctx.model_copy(
+        update={
+            "runtime": StoryRuntimeContext(story_id=31, turn_number=4, current_scene_id=99, yugen_meter=40),
+            "current_scene": SceneContext(
+                id=99,
+                story_id=31,
+                scene_number=5,
+                location="Signal Tower",
+                mood="Revealed",
+                content="Final chamber.",
+                is_ending=True,
+            ),
+        }
+    )
+    ending_prompt = build_narrative_user_prompt(ending_ctx)
+    assert "MYSTERY ENDING REVELATION" in ending_prompt
+    assert plan.mystery_truth.final_revelation in ending_prompt
+
+    ending_fallback = build_deterministic_fallback_narrative(ending_ctx, reason="offline")
+    assert plan.mystery_truth.final_revelation in ending_fallback.narrative_text
+    assert plan.mystery_truth.resolution_consequences in ending_fallback.narrative_text

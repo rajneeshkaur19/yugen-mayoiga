@@ -854,3 +854,24 @@ def test_live_consistency_integration() -> None:
     report = checker.check(ctx, narrative)
     assert isinstance(report, ConsistencyReport)
     assert report.check_status in (CheckStatus.PASSED, CheckStatus.ISSUES_FOUND, CheckStatus.PARTIAL)
+
+
+def test_deterministic_issue_summary_not_overwritten_by_clean_ai_summary() -> None:
+    """When deterministic checks find an issue and AI reports none, summary must reflect the issue."""
+    ai_clean_json = json.dumps({
+        "issues": [],
+        "overall_confidence": 90,
+        "summary": "No consistency issues detected in the narrative passage.",
+    })
+    checker = ConsistencyChecker(provider=MockProvider(return_text=ai_clean_json))
+    ctx = _make_context()
+    narrative = NarrativeGenerationResult(
+        narrative_text="The ledger pages rustle in the cold draft.",
+        dialogue=[CharacterDialogueSnippet(character_name="The Ledger", dialogue="Pay the price.")],
+        model_name="mock",
+    )
+    report = checker.check(ctx, narrative)
+    assert report.is_consistent is False
+    assert len(report.issues) >= 1
+    assert "Found " in report.summary
+    assert "No consistency issues detected" not in report.summary
