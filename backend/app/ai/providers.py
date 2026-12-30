@@ -1140,6 +1140,18 @@ def _is_ollama_reachable(base_url: str) -> bool:
     return reachable
 
 
+def _resolve_reachable_ollama_base(base_url: str) -> Optional[str]:
+    """Return a reachable Ollama base URL, falling back from host.docker.internal to 127.0.0.1 on host."""
+    cleaned = base_url.rstrip("/")
+    if _is_ollama_reachable(cleaned):
+        return cleaned
+    if "host.docker.internal" in cleaned:
+        local_fallback = cleaned.replace("host.docker.internal", "127.0.0.1")
+        if _is_ollama_reachable(local_fallback):
+            return local_fallback
+    return None
+
+
 def _resolve_task_models(task_type: Optional[str]) -> tuple[Optional[str], Optional[str], Optional[str], Optional[float], Optional[int]]:
     """Return (gemini_model, openai_model, ollama_model, timeout_override, retries_override)."""
     budget = _TASK_BUDGETS.get((task_type or "").strip().lower())
@@ -1198,7 +1210,8 @@ def build_fallback_chain(task_type: Optional[str] = None) -> list[BaseLLMProvide
                 pass
         elif provider_key == "ollama" and os.getenv("OLLAMA_MODEL"):
             ollama_base = os.getenv("OLLAMA_API_BASE", OllamaProvider.DEFAULT_BASE_URL).rstrip("/")
-            if _is_ollama_reachable(ollama_base):
+            resolved_base = _resolve_reachable_ollama_base(ollama_base)
+            if resolved_base:
                 try:
                     # Do not clamp local CPU/GPU narrative generation to the 12s cloud timeout
                     ollama_timeout = (
@@ -1209,6 +1222,7 @@ def build_fallback_chain(task_type: Optional[str] = None) -> list[BaseLLMProvide
                     providers.append(
                         OllamaProvider(
                             model_name=l_model,
+                            base_url=resolved_base,
                             timeout=ollama_timeout,
                             max_retries=retries_ovr if retries_ovr is not None else 1,
                         )
@@ -1241,8 +1255,11 @@ def get_default_provider(
         return OpenAIProvider(model_name=o_model, timeout=timeout_ovr, max_retries=retries_ovr)
     if selected == "ollama" and not os.getenv("AI_FALLBACK_PROVIDERS"):
         ollama_timeout = None if (task_type or "").strip().lower() == "narrative" else timeout_ovr
+        ollama_base = os.getenv("OLLAMA_API_BASE", OllamaProvider.DEFAULT_BASE_URL).rstrip("/")
+        resolved_base = _resolve_reachable_ollama_base(ollama_base) or ollama_base
         return OllamaProvider(
             model_name=l_model,
+            base_url=resolved_base,
             timeout=ollama_timeout,
             max_retries=retries_ovr if retries_ovr is not None else 1,
         )

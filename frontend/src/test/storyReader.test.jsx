@@ -274,6 +274,89 @@ describe('StoryReaderPage', () => {
     expect(screen.queryByTestId('deterministic-fallback-notice')).not.toBeInTheDocument()
   })
 
+  it('clears deterministic fallback notice when a subsequent AI generation succeeds', async () => {
+    storiesApi.get.mockResolvedValue({
+      id: 1,
+      title: 'Scary Station',
+      status: 'active',
+      story_language: 'Hindi',
+    })
+    stateApi.get.mockResolvedValue({
+      current_scene_id: 10,
+      turn_number: 0,
+      yugen_meter: 50,
+      narrative_generated_scene_ids: [],
+    })
+    scenesApi.list.mockResolvedValue([
+      {
+        id: 10,
+        scene_number: 1,
+        location: 'Platform Four',
+        mood: 'भावपूर्ण',
+        content: 'Initial scaffold.',
+        scene_image_url: '/assets/backgrounds/rain-soaked-shrine.png',
+        is_ending: false,
+      },
+    ])
+    choicesApi.list.mockResolvedValue([
+      { id: 7, choice_text: 'Inspect the platform clock', risk_level: 'low', next_scene_id: 10 },
+    ])
+    actionApi.submitChoice.mockResolvedValue({
+      story_id: 1,
+      turn_number: 1,
+      yugen_meter: 52,
+      current_scene_id: 10,
+      narrative_generated_scene_ids: [],
+    })
+    aiApi.generateNarrative
+      .mockResolvedValueOnce({
+        status: 'success',
+        is_fallback: true,
+        generation_source: 'deterministic_fallback',
+        narrative: {
+          narrative_text: 'Fallback prose.',
+          scene_mood: 'भावपूर्ण',
+          dialogue: [],
+          model_name: 'deterministic-engine',
+          tokens_used: 0,
+        },
+      })
+      .mockResolvedValueOnce({
+        status: 'success',
+        is_fallback: false,
+        generation_source: 'ai',
+        scene: {
+          id: 10,
+          scene_number: 1,
+          location: 'Platform Four',
+          mood: 'भावपूर्ण',
+          content: 'मेई लिन ने घड़ी की ओर देखा और रहस्य उजागर हुआ।',
+          scene_image_url: '/assets/backgrounds/rain-soaked-shrine.png',
+          is_ending: false,
+        },
+        narrative: {
+          narrative_text: 'मेई लिन ने घड़ी की ओर देखा और रहस्य उजागर हुआ।',
+          scene_mood: 'भावपूर्ण',
+          dialogue: [],
+          model_name: 'qwen3:4b-q4_K_M',
+          tokens_used: 120,
+        },
+      })
+
+    renderReader()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('deterministic-fallback-notice')).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByText('Inspect the platform clock'))
+
+    await waitFor(() => {
+      expect(screen.getByText('मेई लिन ने घड़ी की ओर देखा और रहस्य उजागर हुआ।')).toBeInTheDocument()
+    })
+    expect(screen.queryByTestId('deterministic-fallback-notice')).not.toBeInTheDocument()
+  })
+
   it('disables undo at turn 0 and executes undo cleanly on turn > 0', async () => {
     storiesApi.get.mockResolvedValue({
       id: 1,

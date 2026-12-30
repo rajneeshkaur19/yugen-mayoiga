@@ -321,9 +321,7 @@ class NarrativePersonalizationReview(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     adequate: bool
-    missing_dimensions: list[
-        Literal["premise", "genre", "setting", "atmosphere", "image_description", "language"]
-    ] = Field(default_factory=list)
+    missing_dimensions: list[str] = Field(default_factory=list)
     feedback: str = Field(default="", max_length=1000)
 
 

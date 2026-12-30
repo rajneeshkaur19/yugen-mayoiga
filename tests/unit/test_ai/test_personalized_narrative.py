@@ -611,9 +611,123 @@ def test_narrative_plan_mystery_pacing_in_prompts_and_ending_fallback() -> None:
         }
     )
     ending_prompt = build_narrative_user_prompt(ending_ctx)
-    assert "MYSTERY ENDING REVELATION" in ending_prompt
+    assert "ENDING OUTCOME — DISCOVER THE TRUTH" in ending_prompt
     assert plan.mystery_truth.final_revelation in ending_prompt
 
     ending_fallback = build_deterministic_fallback_narrative(ending_ctx, reason="offline")
     assert plan.mystery_truth.final_revelation in ending_fallback.narrative_text
     assert plan.mystery_truth.resolution_consequences in ending_fallback.narrative_text
+
+    # Keep secret hidden: neither AI prompt nor deterministic fallback may reveal the truth
+    hide_ctx = ending_ctx.model_copy(
+        update={
+            "runtime": StoryRuntimeContext(
+                story_id=31,
+                turn_number=4,
+                current_scene_id=99,
+                yugen_meter=80,
+                hidden_variables={"sanctuary_bound": True},
+            ),
+        }
+    )
+    hide_prompt = build_narrative_user_prompt(hide_ctx)
+    assert "KEEP SECRET HIDDEN" in hide_prompt
+    assert plan.mystery_truth.final_revelation not in hide_prompt
+    assert plan.mystery_truth.actual_truth not in hide_prompt
+    hide_fallback = build_deterministic_fallback_narrative(hide_ctx, reason="offline")
+    assert plan.mystery_truth.final_revelation not in hide_fallback.narrative_text
+    assert plan.mystery_truth.actual_truth not in hide_fallback.narrative_text
+
+    # Leave unfinished: neither AI prompt nor deterministic fallback may disclose the full truth
+    unfinished_ctx = ending_ctx.model_copy(
+        update={
+            "runtime": StoryRuntimeContext(
+                story_id=31,
+                turn_number=4,
+                current_scene_id=99,
+                yugen_meter=50,
+                hidden_variables={"journey_concluded": True},
+            ),
+        }
+    )
+    unfinished_prompt = build_narrative_user_prompt(unfinished_ctx)
+    assert "LEAVE MYSTERY UNFINISHED" in unfinished_prompt
+    assert plan.mystery_truth.final_revelation not in unfinished_prompt
+    assert plan.mystery_truth.actual_truth not in unfinished_prompt
+    unfinished_fallback = build_deterministic_fallback_narrative(unfinished_ctx, reason="offline")
+    assert plan.mystery_truth.final_revelation not in unfinished_fallback.narrative_text
+    assert plan.mystery_truth.actual_truth not in unfinished_fallback.narrative_text
+    assert len({ending_fallback.narrative_text, hide_fallback.narrative_text, unfinished_fallback.narrative_text}) == 3
+
+
+def test_local_opening_skips_redundant_final_personalization_review() -> None:
+    from backend.app.ai.providers import OllamaProvider
+
+    class LocalScriptedOllama(OllamaProvider):
+        def __init__(self, responses: list[str]) -> None:
+            super().__init__(model_name="qwen3:4b-q4_K_M")
+            self.responses = list(responses)
+            self.prompts: list[str] = []
+
+        def generate(self, prompt: str, system_instruction=None, max_tokens=None, **kwargs):
+            self.prompts.append(prompt)
+            return self.responses.pop(0), 20
+
+    provider = LocalScriptedOllama(
+        [
+            _narrative("A traveler enters a quiet room and sees a sealed letter."),
+            _review(False, ["premise"]),
+            _narrative(
+                "The train arrives before its signal changes, carrying a passenger whose ticket "
+                "is stamped with tomorrow's date. As the station clock loses an hour, the traveler "
+                "recognizes the passenger's forgotten name as the one erased from their own memory."
+            ),
+        ]
+    )
+
+    result = NarrativeGenerator(provider=provider).generate_narrative(make_context())
+
+    assert "station clock loses an hour" in result.narrative_text
+    assert len(provider.prompts) == 3
+
+
+def test_hindi_character_names_from_language_guard_pass_continuity() -> None:
+    characters = [
+        CharacterContext(
+            id=1,
+            name="Mei Lin",
+            role="Witness",
+            background="Returned to the station.",
+            emotions=CharacterEmotionContext(
+                fear=20, anxiety=30, anger=0, sadness=10, happiness=0, trust=40
+            ),
+            scene_presence="present",
+        ),
+        CharacterContext(
+            id=2,
+            name="Julian Reed",
+            role="Station guard",
+            background="Kept the old map.",
+            emotions=CharacterEmotionContext(
+                fear=10, anxiety=20, anger=15, sadness=10, happiness=0, trust=30
+            ),
+            scene_presence="present",
+        ),
+    ]
+    ctx = make_context(
+        language="Hindi",
+        turn=1,
+        generated_ids=[101],
+        characters=characters,
+    )
+    hindi_text = (
+        "धुंध से भरे प्लेटफ़ॉर्म पर मेई लिन ने जूलियन रीड की ओर देखा और पुराने नक्शे के बारे में पूछा। "
+        "जूलियन रीड ने शांत स्वर में उत्तर दिया कि अंतिम गाड़ी का समय बदल चुका है।"
+    )
+    provider = ScriptedProvider([_narrative(hindi_text, present_character_ids=[1, 2])])
+
+    result = NarrativeGenerator(provider=provider).generate_narrative(ctx)
+
+    assert "मेई लिन" in result.narrative_text
+    assert "जूलियन रीड" in result.narrative_text
+    assert len(provider.prompts) == 1

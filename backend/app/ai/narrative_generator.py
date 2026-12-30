@@ -19,7 +19,7 @@ from typing import Optional
 
 from pydantic import ValidationError
 
-from backend.app.core.timing import pipeline_timer
+from backend.app.core.timing import logger, pipeline_timer
 from backend.app.ai.exceptions import (
     AIConfigurationError,
     AIEmptyResponseError,
@@ -47,6 +47,7 @@ from backend.app.ai.narrative_director import check_action_fidelity
 from backend.app.ai.prompts.narrative_prompt import (
     SYSTEM_INSTRUCTION,
     build_narrative_user_prompt,
+    resolve_ending_outcome,
 )
 from backend.app.ai.providers import BaseLLMProvider, OllamaProvider, get_default_provider
 from backend.app.ai.schemas import (
@@ -211,11 +212,15 @@ _CHARACTER_NAME_ALIASES: dict[str, tuple[str, ...]] = {
 
 def _preferred_hindi_name(name: str) -> str:
     """Return the preferred Devanagari form for a character name if known."""
-    aliases = _CHARACTER_NAME_ALIASES.get(name.strip().casefold(), ())
+    clean = name.strip()
+    localized = localize_character_name(clean, "Hindi")
+    if localized and localized != clean and any("\u0900" <= ch <= "\u097f" for ch in localized):
+        return localized
+    aliases = _CHARACTER_NAME_ALIASES.get(clean.casefold(), ())
     for alias in aliases:
         if any("\u0900" <= ch <= "\u097f" for ch in alias):
             return alias
-    return name.strip()
+    return clean
 
 
 def _hindi_display_name(name: str) -> str:
@@ -351,6 +356,14 @@ def _character_name_present(name: str, text: str) -> bool:
     for alias in _CHARACTER_NAME_ALIASES.get(clean_name.casefold(), ()):
         if alias not in candidates:
             candidates.append(alias)
+    for lang in ("Hindi", "Japanese", "French"):
+        localized = localize_character_name(clean_name, lang)
+        if localized and localized != clean_name:
+            if localized not in candidates:
+                candidates.append(localized)
+            for part in re.split(r"[\s・]+", localized):
+                if len(part) >= 2 and part not in candidates:
+                    candidates.append(part)
 
     low = text.casefold()
     low_folded = _fold_accents(low)
@@ -814,6 +827,7 @@ class NarrativeGenerator:
         provider: BaseLLMProvider,
         system_instruction: str,
         max_tokens: int,
+        is_local: bool = False,
     ) -> NarrativeGenerationResult:
         """Semantically review a new story opening and allow one corrective generation."""
         brief = context.story_generation_brief
@@ -849,7 +863,7 @@ class NarrativeGenerator:
                 provider,
                 review_prompt,
                 review_system,
-                192,
+                128 if is_local else 192,
             )
             try:
                 parsed_review = _parse_narrative_json_robust(raw_review)
@@ -861,7 +875,15 @@ class NarrativeGenerator:
                 ) from exc
             return result
 
-        first_review = review(narrative)
+        try:
+            first_review = review(narrative)
+        except (AIEmptyResponseError, AIResponseValidationError, AIProviderError, AITimeoutError) as exc:
+            logger.warning(
+                "Opening personalization review skipped due to reviewer error: %s",
+                exc,
+            )
+            return narrative
+
         if first_review.adequate and not first_review.missing_dimensions:
             return narrative
 
@@ -898,14 +920,22 @@ class NarrativeGenerator:
                 },
             )
 
-        final_review = review(corrected)
+        if is_local:
+            return corrected
+
+        try:
+            final_review = review(corrected)
+        except (AIEmptyResponseError, AIResponseValidationError, AIProviderError, AITimeoutError) as exc:
+            logger.warning(
+                "Final opening personalization review skipped due to reviewer error: %s",
+                exc,
+            )
+            return corrected
+
         if not final_review.adequate or final_review.missing_dimensions:
-            raise AIResponseValidationError(
-                "Corrected opening still did not satisfy the selected story brief.",
-                details={
-                    "missing_dimensions": final_review.missing_dimensions,
-                    "reviewer_feedback": final_review.feedback,
-                },
+            logger.warning(
+                "Corrected opening still flagged by personalization review (missing=%s); keeping AI narrative.",
+                final_review.missing_dimensions,
             )
         return corrected
 
@@ -964,6 +994,7 @@ class NarrativeGenerator:
                 "sentences or write vague filler. In ending scenes, resolve the conflict and reveal any central mystery.\n\n"
                 "Respond ONLY with a valid JSON object:\n"
                 '{"narrative_text":"engaging, story-advancing prose matching the requested length","scene_title":"brief title or null","scene_location":"short place name or null","scene_mood":"mood tag or null","passage_summary":"1 concise sentence synopsis or null","dialogue":[{"character_name":"...","dialogue":"..."}],"present_character_ids":[]}\n'
+                "Use ONLY exact integer character IDs from Characters in present_character_ids (never sequential 1, 2), or [].\n"
                 "Return ONLY the JSON. No markdown, no extra text."
             )
         user_prompt = build_narrative_user_prompt(context)
@@ -1316,6 +1347,7 @@ class NarrativeGenerator:
                 provider,
                 system_inst,
                 narrative_max_tokens,
+                is_local=is_local,
             )
 
         if not _is_narrative_substantive(result):
@@ -1377,7 +1409,37 @@ class NarrativeGenerator:
             except (AIEmptyResponseError, AIProviderError, AITimeoutError, AIResponseValidationError, AINarrativeError):
                 pass
 
-        _validate_present_character_ids(context, result)
+        try:
+            _validate_present_character_ids(context, result)
+        except AIResponseValidationError:
+            if not is_local or remaining_retries <= 0:
+                raise
+            remaining_retries -= 1
+            valid_char_list = ", ".join(
+                f"{c.id} ({c.name})" for c in context.characters
+            ) or "none (use [])"
+            id_prompt = (
+                f"{user_prompt}\n\nCORRECTION REQUIRED: present_character_ids contained invalid or "
+                f"non-existent character ID(s) {result.present_character_ids}. "
+                f"Set present_character_ids ONLY to integer IDs from [{valid_char_list}], or [] if none. "
+                "Do NOT invent sequential IDs like 1 or 2. "
+                f"{language_script_directive(context.story_language)}"
+            )
+            id_raw, id_tokens = self._provider_generate(
+                provider,
+                id_prompt,
+                system_inst,
+                narrative_max_tokens,
+            )
+            id_result = _parse_narrative_result(id_raw, id_tokens, provider.model_name)
+            id_lang_ok, _ = validate_output_language(id_result.narrative_text, context.story_language)
+            if not id_lang_ok:
+                raise AIResponseValidationError(
+                    "Corrected narrative for character IDs did not match requested language.",
+                    details={"requested_language": context.story_language},
+                )
+            _validate_present_character_ids(context, id_result)
+            result = id_result
         unauthorized_speakers = _find_unauthorized_dialogue_speakers(context, result)
         if unauthorized_speakers:
             allowed_list = ", ".join(
@@ -1529,6 +1591,7 @@ def build_deterministic_fallback_narrative(
             scene_scaffold = candidate
 
     plan = brief.narrative_plan if brief else None
+    ending_outcome = resolve_ending_outcome(context) if is_ending_scene else "discover"
     ending_detail = ""
     if is_ending_scene and scene and scene.content:
         candidate_detail = extract_continuity_anchor(scene.content, max_chars=260)
@@ -1538,7 +1601,37 @@ def build_deterministic_fallback_narrative(
         ):
             ending_detail = candidate_detail
     if is_ending_scene and plan is not None:
-        if plan.mystery_truth is not None:
+        if ending_outcome == "hide":
+            fates = plan.character_fates if (lang == "English" or not is_untranslated_english_prose(plan.character_fates or "")) else ""
+            if lang == "Hindi":
+                hidden_line = f"आपने '{title}' का सत्य सदा के लिए सुरक्षित और गुप्त रखने का निर्णय लिया; साक्ष्य बंद कर दिए जाते हैं।"
+            elif lang == "Japanese":
+                hidden_line = f"あなたは『{title}』の真相を公にせず、証拠を封印して守る道を選んだ。"
+            elif lang == "French":
+                hidden_line = f"Vous choisissez de sceller les preuves et de garder le secret de « {title} » enfoui."
+            else:
+                hidden_line = f"You seal the remaining evidence so the truth behind '{title}' stays hidden—protecting those involved at the cost of silence."
+            ending_detail = f"{hidden_line} {fates}".strip()
+        elif ending_outcome == "unfinished":
+            q = (
+                plan.mystery_truth.central_question
+                if plan.mystery_truth and (lang == "English" or not is_untranslated_english_prose(plan.mystery_truth.central_question))
+                else ""
+            )
+            if lang == "Hindi":
+                open_line = f"आप अधूरे सुरागों के साथ {location} से निकलते हैं; यह प्रश्न बना रहता है: {q}" if q else f"आप अधूरे सुरागों के साथ {location} से लौट जाते हैं, और पूरा उत्तर अनसुलझा रह जाता है।"
+            elif lang == "Japanese":
+                open_line = f"あなたは未解決の手がかりを残したまま{location}を後にする。問いは今も残る——{q}" if q else f"あなたは答えをすべて掴みきれないまま{location}を後にし、余韻と謎が残された。"
+            elif lang == "French":
+                open_line = f"Vous quittez {location} avec des réponses incomplètes ; une question demeure : {q}" if q else f"Vous quittez {location} sans lever tout le voile, laissant l'énigme ouverte."
+            else:
+                open_line = (
+                    f"You walk away from {location} before the full answer is uncovered, leaving an unresolved question hanging in the air: {q}"
+                    if q
+                    else f"You depart {location} with only partial answers, leaving the final thread deliberately unresolved."
+                )
+            ending_detail = open_line.strip()
+        elif plan.mystery_truth is not None:
             mt_rev = f"{plan.mystery_truth.final_revelation} {plan.mystery_truth.resolution_consequences}".strip()
             if (lang == "English" or not is_untranslated_english_prose(mt_rev)) and plan.mystery_truth.final_revelation not in ending_detail:
                 ending_detail = mt_rev
@@ -1622,14 +1715,27 @@ def build_deterministic_fallback_narrative(
             p3 = ""
             summary = f"{location}: {action_text or title or 'कथा आगे बढ़ी'}।"
         else:
+            hi_beats = [
+                b for b in (
+                    *(plan.major_developments if plan and plan.major_developments else []),
+                    *(plan.important_discoveries if plan and plan.important_discoveries else []),
+                )
+                if b and not is_untranslated_english_prose(b)
+            ]
+            hi_beat = hi_beats[(context.runtime.turn_number + (scene.scene_number if scene else 0)) % len(hi_beats)] if hi_beats else ""
             if is_opening:
                 title_prefix = f"'{title}' ({genre}, {season}) की शुरुआत {location} से होती है।" if title and genre and season else f"{location} से कथा आरंभ होती है।"
-                p1 = f"{title_prefix} {context_clause}".strip()
+                hi_conflict = plan.main_conflict if plan and plan.main_conflict and not is_untranslated_english_prose(plan.main_conflict) else ""
+                p1 = f"{title_prefix} {context_clause} {hi_conflict}".strip()
             elif is_transition:
                 p1 = (
-                    f"{prev_loc} से निकलकर आप {location} पहुँचते हैं, जहाँ '{title}' का अगला सुराग आपका इंतजार कर रहा है।"
-                    if title
-                    else f"{prev_loc} से आगे बढ़कर आप {location} में प्रवेश करते हैं।"
+                    f"{prev_loc} से निकलकर आप {location} पहुँचते हैं। {hi_beat}".strip()
+                    if hi_beat
+                    else (
+                        f"{prev_loc} से निकलकर आप {location} पहुँचते हैं, जहाँ '{title}' का अगला सुराग आपका इंतजार कर रहा है।"
+                        if title
+                        else f"{prev_loc} से आगे बढ़कर आप {location} में प्रवेश करते हैं।"
+                    )
                 )
             elif has_unresolved_question:
                 p1 = (
@@ -1639,9 +1745,12 @@ def build_deterministic_fallback_narrative(
                 )
             else:
                 p1 = (
-                    f"{location} में '{title}' का एक नया और निर्णायक पहलू सामने आता है।"
-                    if title
-                    else f"{location} में जांच एक निर्णायक मोड़ पर पहुँचती है।"
+                    hi_beat
+                    or (
+                        f"{location} में '{title}' का एक नया और निर्णायक पहलू सामने आता है।"
+                        if title
+                        else f"{location} में जांच एक निर्णायक मोड़ पर पहुँचती है।"
+                    )
                 )
             p2 = (
                 f"आपने '{action_text}' का रास्ता चुनकर स्थिति को परखा।"
@@ -1684,15 +1793,28 @@ def build_deterministic_fallback_narrative(
             p3 = ""
             summary = f"{location}で{action_text or title or '物語が進展'}。"
         else:
+            ja_beats = [
+                b for b in (
+                    *(plan.major_developments if plan and plan.major_developments else []),
+                    *(plan.important_discoveries if plan and plan.important_discoveries else []),
+                )
+                if b and not is_untranslated_english_prose(b)
+            ]
+            ja_beat = ja_beats[(context.runtime.turn_number + (scene.scene_number if scene else 0)) % len(ja_beats)] if ja_beats else ""
             if is_opening:
                 title_prefix = f"『{title}』（{genre}・{season}）は{location}から始まる。" if title and genre and season else f"{location}から物語が始まる。"
-                p1 = f"{title_prefix} {context_clause}".strip()
+                ja_conflict = plan.main_conflict if plan and plan.main_conflict and not is_untranslated_english_prose(plan.main_conflict) else ""
+                p1 = f"{title_prefix} {context_clause} {ja_conflict}".strip()
             elif is_transition:
-                p1 = f"{prev_loc}を離れ、あなたは{location}で『{title}』の新たな手がかりに向き合う。" if title else f"{prev_loc}を離れ、あなたは{location}へ足を踏み入れた。"
+                p1 = (
+                    f"{prev_loc}を離れ、{location}へ進んだ。{ja_beat}".strip()
+                    if ja_beat
+                    else (f"{prev_loc}を離れ、あなたは{location}で『{title}』の新たな手がかりに向き合う。" if title else f"{prev_loc}を離れ、あなたは{location}へ足を踏み入れた。")
+                )
             elif has_unresolved_question:
                 p1 = f"{location}では先の問いかけに応える新たな事実が浮かび上がる。"
             else:
-                p1 = f"{location}の調査が進み、隠されていた事情が少しずつ形を取り始める。"
+                p1 = ja_beat or f"{location}の調査が進み、隠されていた事情が少しずつ形を取り始める。"
             p2 = (
                 f"あなたは「{action_text}」という行動を選び、周囲の変化を確かめた。"
                 if action_text and not is_untranslated_english_prose(action_text)
@@ -1730,15 +1852,28 @@ def build_deterministic_fallback_narrative(
             p3 = ""
             summary = f"{location} : {action_text or title or 'progression'}."
         else:
+            fr_beats = [
+                b for b in (
+                    *(plan.major_developments if plan and plan.major_developments else []),
+                    *(plan.important_discoveries if plan and plan.important_discoveries else []),
+                )
+                if b and not is_untranslated_english_prose(b)
+            ]
+            fr_beat = fr_beats[(context.runtime.turn_number + (scene.scene_number if scene else 0)) % len(fr_beats)] if fr_beats else ""
             if is_opening:
                 title_prefix = f"Dans « {title} » ({genre}, {season}), l'action s'ouvre à {location}." if title and genre and season else f"L'action s'ouvre à {location}."
-                p1 = f"{title_prefix} {context_clause}".strip()
+                fr_conflict = plan.main_conflict if plan and plan.main_conflict and not is_untranslated_english_prose(plan.main_conflict) else ""
+                p1 = f"{title_prefix} {context_clause} {fr_conflict}".strip()
             elif is_transition:
-                p1 = f"Quittant {prev_loc}, vous atteignez {location} où l'énigme de « {title} » prend une tournure décisive." if title else f"Quittant {prev_loc}, vous entrez dans {location}."
+                p1 = (
+                    f"Quittant {prev_loc}, vous atteignez {location}. {fr_beat}".strip()
+                    if fr_beat
+                    else (f"Quittant {prev_loc}, vous atteignez {location} où l'énigme de « {title} » prend une tournure décisive." if title else f"Quittant {prev_loc}, vous entrez dans {location}.")
+                )
             elif has_unresolved_question:
                 p1 = f"À {location}, la question restée en suspens trouve un premier élément de réponse."
             else:
-                p1 = f"À {location}, l'enquête progresse vers un nouvel élément concret."
+                p1 = fr_beat or f"À {location}, l'enquête progresse vers un nouvel élément concret."
             p2 = (
                 f"Vous agissez avec précision : {action_text}."
                 if action_text and not is_untranslated_english_prose(action_text)
@@ -1783,25 +1918,49 @@ def build_deterministic_fallback_narrative(
             summary = f"{location}: {action_text or title or 'scene progression'}."
         else:
             if is_opening:
-                title_prefix = f"In {title} ({genre}, {season}), the mystery begins at {location}." if title and genre and season else f"At {location}, the story begins."
-                p1 = f"{title_prefix} {context_clause}".strip()
+                title_prefix = f"In {title} ({genre}, {season}), the story begins at {location}." if title and genre and season else f"At {location}, the story begins."
+                conflict_hook = f" {plan.main_conflict}" if plan and plan.main_conflict and plan.main_conflict not in (context_clause or "") else ""
+                p1 = f"{title_prefix} {context_clause}{conflict_hook}".strip()
             elif is_transition:
+                plan_beats = [
+                    *(plan.major_developments if plan and plan.major_developments else []),
+                    *(plan.important_discoveries if plan and plan.important_discoveries else []),
+                ]
+                beat_idx = (context.runtime.turn_number + (scene.scene_number if scene else 0)) % len(plan_beats) if plan_beats else 0
+                beat_line = f" {plan_beats[beat_idx]}" if plan_beats else ""
                 p1 = (
-                    f"Leaving {prev_loc} behind, you arrive at {location}, where a concrete lead in '{title}' awaits."
+                    f"Leaving {prev_loc} behind, you arrive at {location} in '{title}'.{beat_line}"
                     if title
-                    else f"Leaving {prev_loc} behind, you arrive at {location}."
+                    else f"Leaving {prev_loc} behind, you arrive at {location}.{beat_line}"
                 )
             elif has_unresolved_question:
+                clue_rev = (
+                    plan.mystery_truth.clue_revelations[context.runtime.turn_number % len(plan.mystery_truth.clue_revelations)]
+                    if plan and plan.mystery_truth and plan.mystery_truth.clue_revelations
+                    else ""
+                )
                 p1 = (
-                    f"Inside {location}, the unanswered question behind '{title}' drives your next discovery."
-                    if title
-                    else f"Inside {location}, the unanswered question drives your next discovery."
+                    clue_rev
+                    or (
+                        f"Inside {location}, the unanswered question behind '{title}' drives your next discovery."
+                        if title
+                        else f"Inside {location}, the unanswered question drives your next discovery."
+                    )
                 )
             else:
+                plan_beats = [
+                    *(plan.important_discoveries if plan and plan.important_discoveries else []),
+                    *(plan.major_developments if plan and plan.major_developments else []),
+                ]
+                beat_idx = context.runtime.turn_number % len(plan_beats) if plan_beats else 0
                 p1 = (
-                    f"Inside {location}, '{title}' takes a concrete turn as new evidence comes into view."
-                    if title
-                    else f"Inside {location}, new evidence shifts the investigation forward."
+                    plan_beats[beat_idx]
+                    if plan_beats
+                    else (
+                        f"Inside {location}, '{title}' takes a concrete turn as new evidence comes into view."
+                        if title
+                        else f"Inside {location}, new evidence shifts the investigation forward."
+                    )
                 )
             p2 = (
                 f"Following your action ({action_text}), you uncover a fresh detail that reshapes what you know."

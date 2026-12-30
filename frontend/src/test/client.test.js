@@ -97,7 +97,7 @@ describe('API client', () => {
     )
   })
 
-  it('uses 170s timeout for generateNarrative while keeping 45s default for other endpoints', async () => {
+  it('uses 240s timeout for generateNarrative while keeping 45s default for other endpoints', async () => {
     vi.useFakeTimers()
     vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
       return new Promise((_resolve, reject) => {
@@ -110,14 +110,14 @@ describe('API client', () => {
     })
 
     const narrativePromise = aiApi.generateNarrative(1, {})
-    vi.advanceTimersByTime(160000)
-    // Must still be pending at 160s (backend FallbackRouter Ollama deadline)
+    vi.advanceTimersByTime(225000)
+    // Must still be pending at 225s to accommodate multi-pass local Ollama generation
     let settled = false
     narrativePromise.catch(() => { settled = true })
     await Promise.resolve()
     expect(settled).toBe(false)
 
-    vi.advanceTimersByTime(15000)
+    vi.advanceTimersByTime(20000)
     await expect(narrativePromise).rejects.toThrow('Request timed out. Please try again.')
   })
 })

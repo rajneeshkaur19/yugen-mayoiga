@@ -257,7 +257,7 @@ export const aiApi = {
   generateNarrative: (storyId, data = {}, options = {}) =>
     request(`/stories/${storyId}/generate-narrative`, {
       ...options,
-      timeoutMs: options.timeoutMs ?? 170000,
+      timeoutMs: options.timeoutMs ?? 240000,
       method: 'POST',
       body: JSON.stringify(data),
     }),

@@ -376,6 +376,22 @@ _CHARACTER_DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "aiko": {"hi": "ऐको", "ja": "アイコ"},
     "lucie": {"hi": "ल्यूसी"},
     "the stationmaster": {"hi": "स्टेशनमास्टर", "ja": "駅長", "fr": "Le Chef de gare"},
+    "haruka sato": {"hi": "हारुका सातो", "ja": "佐藤ハルカ"},
+    "dr. kenji mori": {"hi": "डॉ. केंजी मोरी", "ja": "森健二医師"},
+    "clara vance": {"hi": "क्लारा वैंस", "ja": "クララ・ヴァンス"},
+    "tetsuo hayashi": {"hi": "तेत्सुओ हयाशी", "ja": "林哲夫"},
+    "nadia kurosawa": {"hi": "नादिया कुरोसावा", "ja": "黒沢ナディア"},
+    "sora takahashi": {"hi": "सोरा ताकाहाशी", "ja": "高橋ソラ"},
+    "julian mercer": {"hi": "जूलियन मर्सर", "ja": "ジュリアン・マーサー"},
+    "airi fujimoto": {"hi": "आइरी फुजिमोतो", "ja": "藤本アイリ"},
+    "daichi kuroda": {"hi": "दाइची कुरोदा", "ja": "黒田大地"},
+    "mina ashida": {"hi": "मीना आशिदा", "ja": "芦田ミナ"},
+    "tamaki": {"hi": "तामाकी", "ja": "タマキ"},
+    "ryo": {"hi": "र्यो", "ja": "リョウ"},
+    "mei lin": {"hi": "मेई लिन", "ja": "メイ・リン"},
+    "julian reed": {"hi": "जूलियन रीड", "ja": "ジュリアン・リード"},
+    "taro hayashi": {"hi": "तारो हयाशी", "ja": "林太郎"},
+    "elena rostova": {"hi": "एलेना रोस्तोवा", "ja": "エレナ・ロストワ"},
 }
 
 _LOCATION_DISPLAY_NAMES: dict[str, dict[str, str]] = {
@@ -423,6 +439,11 @@ _LOCATION_DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "hidden attic stair": {"hi": "गुप्त अटारी सीढ़ी", "ja": "隠された屋根裏階段", "fr": "Escalier caché du grenier"},
     "moonlight pavilion": {"hi": "चंद्र-मंडप", "ja": "月影の離れ", "fr": "Pavillon du clair de lune"},
     "the secluded sanctuary": {"hi": "एकांत आश्रय", "ja": "人里離れた聖域", "fr": "Le Sanctuaire Isolé"},
+    "north switchyard": {"hi": "उत्तरी स्विचयार्ड", "ja": "北側操車場", "fr": "Triage Nord"},
+    "valley overlook": {"hi": "घाटी दृश्य-बिंदु", "ja": "渓谷の見晴らし台", "fr": "Belvédère de la Vallée"},
+    "river ferry landing": {"hi": "नदी नौका घाट", "ja": "川渡しの桟橋", "fr": "Embarcadère du Bac"},
+    "clocktower square": {"hi": "घंटाघर चौक", "ja": "時計台広場", "fr": "Place de l'Horloge"},
+    "cliffside ruin": {"hi": "चट्टानी खंडहर", "ja": "崖沿いの遺跡", "fr": "Ruines de la Falaise"},
 }
 
 _SUBLOCATION_SUFFIX_MAP: dict[str, dict[str, str]] = {

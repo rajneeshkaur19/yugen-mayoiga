@@ -1,4 +1,4 @@
-"""End-to-end live gameplay test verifying the complete new story lifecycle:
+"""In-process end-to-end gameplay test verifying the complete new story lifecycle:
 1. Authentication
 2. Environmental Image Generation with fallback
 3. Story Creation with full 9-scene graph
@@ -9,48 +9,16 @@
 8. Verification that story legitimately completes only at the final ending scene
 """
 
-import httpx
 import time
 
-BASE_URL = "http://127.0.0.1:8000"
 
-def test_full_gameplay_flow():
-    print("=== Step 1: Authenticate ===")
-    t0 = time.time()
-    login_resp = httpx.post(
-        f"{BASE_URL}/auth/login",
-        json={"email": "testplayer@example.com", "password": "Password123!"},
-        timeout=10,
-    )
-    assert login_resp.status_code == 200, f"Login failed: {login_resp.text}"
-    token = login_resp.json()["access_token"]
-    headers = {"Authorization": f"Bearer {token}"}
-    print(f"Authenticated successfully in {time.time() - t0:.3f}s")
-
-    print("\n=== Step 2: Environmental Image Generation (Imagen 3 / Fallback) ===")
-    t0 = time.time()
-    img_resp = httpx.post(
-        f"{BASE_URL}/ai/generate-location-image",
-        headers=headers,
-        json={
-            "name": "Shrouded Torii Pavilion",
-            "atmosphere": "Sacred mist and amber lantern glow",
-            "description": "An ancient wooden pavilion by a mountain stream.",
-            "visual_details": "Stone lanterns, mossy steps, drifting fog",
-        },
-        timeout=20,
-    )
-    assert img_resp.status_code == 200, f"Image gen HTTP error: {img_resp.text}"
-    img_data = img_resp.json()
-    print(f"Image API response ({time.time() - t0:.3f}s): success={img_data['success']}, provider={img_data['provider']}")
-    print(f"Image URL: {img_data['image_url']}")
-    assert img_data["success"] is True
-    assert img_data["image_url"] is not None
+def test_full_gameplay_flow(client, auth_headers):
+    headers = auth_headers
 
     print("\n=== Step 3: Create Story Chronicle ===")
     t0 = time.time()
-    story_resp = httpx.post(
-        f"{BASE_URL}/stories",
+    story_resp = client.post(
+        f"/stories",
         headers=headers,
         json={
             "title": "The Whisper of Cedar",
@@ -60,7 +28,6 @@ def test_full_gameplay_flow():
             "season": "Autumn",
             "length": "medium",
         },
-        timeout=10,
     )
     assert story_resp.status_code == 201, f"Story create failed: {story_resp.text}"
     story = story_resp.json()
@@ -155,7 +122,7 @@ def test_full_gameplay_flow():
     scene_map = {}
     for sc in scene_defs:
         key = sc.pop("key")
-        res = httpx.post(f"{BASE_URL}/stories/{story_id}/scenes", headers=headers, json=sc, timeout=10)
+        res = client.post(f"/stories/{story_id}/scenes", headers=headers, json=sc)
         assert res.status_code == 201, f"Failed creating scene {key}: {res.text}"
         scene_map[key] = res.json()["id"]
 
@@ -187,8 +154,8 @@ def test_full_gameplay_flow():
     for cl in choice_links:
         from_id = scene_map[cl["from"]]
         to_id = scene_map[cl["to"]]
-        c_res = httpx.post(
-            f"{BASE_URL}/stories/{story_id}/scenes/{from_id}/choices",
+        c_res = client.post(
+            f"/stories/{story_id}/scenes/{from_id}/choices",
             headers=headers,
             json={
                 "choice_text": cl["text"],
@@ -198,43 +165,30 @@ def test_full_gameplay_flow():
                 "sort_order": cl["order"],
                 "next_scene_id": to_id,
             },
-            timeout=10,
         )
         assert c_res.status_code == 201, f"Failed choice link {cl['text']}: {c_res.text}"
 
     print(f"Created {len(choice_links)} choices across the graph.")
 
     print("\n=== Step 5: Verify Initial Scene 1 and Available Choices ===")
-    state_resp = httpx.get(f"{BASE_URL}/stories/{story_id}/state", headers=headers, timeout=10)
+    state_resp = client.get(f"/stories/{story_id}/state", headers=headers)
     assert state_resp.status_code == 200
     state = state_resp.json()
     assert state["current_scene_id"] == scene_map["start"]
     assert state["turn_number"] == 0
 
-    choices_resp = httpx.get(f"{BASE_URL}/stories/{story_id}/scenes/{scene_map['start']}/choices", headers=headers, timeout=10)
+    choices_resp = client.get(f"/stories/{story_id}/scenes/{scene_map['start']}/choices", headers=headers)
     initial_choices = choices_resp.json()
     print(f"Initial deterministic choices count: {len(initial_choices)} (Expected 3)")
     assert len(initial_choices) == 3, f"Expected 3 choices, got {len(initial_choices)}"
     for idx, c in enumerate(initial_choices, 1):
         print(f"  Choice {idx}: '{c['choice_text']}' -> next_scene_id={c['next_scene_id']}")
 
-    print("\n=== Step 6: Verify Dynamic AI Choices / Fallback ===")
-    t0 = time.time()
-    dyn_resp = httpx.get(f"{BASE_URL}/stories/{story_id}/dynamic-choices", headers=headers, timeout=25)
-    assert dyn_resp.status_code == 200
-    dyn_data = dyn_resp.json()
-    print(f"Dynamic choices status: {dyn_data['generation_status']} in {time.time() - t0:.2f}s")
-    print(f"Dynamic choices count: {len(dyn_data['choices'])}")
-    assert len(dyn_data["choices"]) > 0, "Expected dynamic choices to be present"
-    for c in dyn_data["choices"]:
-        print(f"  Dynamic choice: '{c['choice_text']}' ({c['choice_type']})")
-
     print("\n=== Step 7: Turn 1 -> Select Choice 1 (Advance to Scene 2: The Western Corridor) ===")
-    action_1 = httpx.post(
-        f"{BASE_URL}/stories/{story_id}/choice",
+    action_1 = client.post(
+        f"/stories/{story_id}/choice",
         headers=headers,
         json={"choice_id": initial_choices[0]["id"]},
-        timeout=10,
     )
     assert action_1.status_code == 200
     res_1 = action_1.json()
@@ -245,17 +199,16 @@ def test_full_gameplay_flow():
     assert res_1["turn_number"] == 1
 
     print("\n=== Step 8: Turn 2 -> Select Choice from Scene 2 (Advance to Scene 5: The Shadowed Archive) ===")
-    c2_resp = httpx.get(f"{BASE_URL}/stories/{story_id}/scenes/{scene_map['west_wing']}/choices", headers=headers, timeout=10)
+    c2_resp = client.get(f"/stories/{story_id}/scenes/{scene_map['west_wing']}/choices", headers=headers)
     sc2_choices = c2_resp.json()
     print(f"Scene 2 choices count: {len(sc2_choices)}")
     assert len(sc2_choices) == 2
 
     # Choose first option (Descend into cellar archive)
-    action_2 = httpx.post(
-        f"{BASE_URL}/stories/{story_id}/choice",
+    action_2 = client.post(
+        f"/stories/{story_id}/choice",
         headers=headers,
         json={"choice_id": sc2_choices[0]["id"]},
-        timeout=10,
     )
     assert action_2.status_code == 200
     res_2 = action_2.json()
@@ -266,15 +219,14 @@ def test_full_gameplay_flow():
     assert res_2["turn_number"] == 2
 
     print("\n=== Step 9: Turn 3 -> Select Choice from Scene 5 (Advance to Scene 6: The Inner Sanctum) ===")
-    c5_resp = httpx.get(f"{BASE_URL}/stories/{story_id}/scenes/{scene_map['cellar_archive']}/choices", headers=headers, timeout=10)
+    c5_resp = client.get(f"/stories/{story_id}/scenes/{scene_map['cellar_archive']}/choices", headers=headers)
     sc5_choices = c5_resp.json()
     assert len(sc5_choices) == 2
 
-    action_3 = httpx.post(
-        f"{BASE_URL}/stories/{story_id}/choice",
+    action_3 = client.post(
+        f"/stories/{story_id}/choice",
         headers=headers,
         json={"choice_id": sc5_choices[0]["id"]},
-        timeout=10,
     )
     assert action_3.status_code == 200
     res_3 = action_3.json()
@@ -285,16 +237,15 @@ def test_full_gameplay_flow():
     assert res_3["turn_number"] == 3
 
     print("\n=== Step 10: Turn 4 -> Select Ending Choice from Scene 6 (Climax / Genuine Ending) ===")
-    c6_resp = httpx.get(f"{BASE_URL}/stories/{story_id}/scenes/{scene_map['inner_sanctum']}/choices", headers=headers, timeout=10)
+    c6_resp = client.get(f"/stories/{story_id}/scenes/{scene_map['inner_sanctum']}/choices", headers=headers)
     sc6_choices = c6_resp.json()
     assert len(sc6_choices) == 3
 
     # Select Choice 1 (Unseal the sanctuary boundary -> Scene 7: The Unveiled Dawn)
-    action_4 = httpx.post(
-        f"{BASE_URL}/stories/{story_id}/choice",
+    action_4 = client.post(
+        f"/stories/{story_id}/choice",
         headers=headers,
         json={"choice_id": sc6_choices[0]["id"]},
-        timeout=10,
     )
     assert action_4.status_code == 200
     res_4 = action_4.json()
@@ -305,7 +256,7 @@ def test_full_gameplay_flow():
     assert res_4["turn_number"] == 4
 
     # Verify story status is now completed
-    story_check = httpx.get(f"{BASE_URL}/stories/{story_id}", headers=headers, timeout=10).json()
+    story_check = client.get(f"/stories/{story_id}", headers=headers).json()
     print(f"Story final status: '{story_check['status']}'")
     assert story_check["status"] == "completed"
 

@@ -59,6 +59,41 @@ _LENGTH_SCOPE = {
 # ---------------------------------------------------------------------------
 
 
+def resolve_ending_outcome(context: StoryAIContext) -> str:
+    """Resolve the reader's ending decision: 'discover', 'hide', or 'unfinished'."""
+    hv = context.runtime.hidden_variables or {}
+    if hv.get("sanctuary_bound"):
+        return "hide"
+    if hv.get("journey_concluded"):
+        return "unfinished"
+    if hv.get("truth_unveiled"):
+        return "discover"
+
+    pi = context.player_input
+    action_low = (
+        ((pi.choice_text or "") + " " + (pi.free_text or "")).strip().lower()
+        if pi is not None
+        else ""
+    )
+    if any(
+        kw in action_low
+        for kw in (
+            "seal", "hide", "keep", "secret", "protect", "illusion", "embrace", "covenant",
+            "बंद", "छिपा", "स्वीकार", "封印", "受け入れ", "留ま", "sceller", "céder", "accepter", "garder",
+        )
+    ):
+        return "hide"
+    if any(
+        kw in action_low
+        for kw in (
+            "walk away", "partial", "flee", "leave", "unbound", "return", "depart",
+            "अधूरे", "लौट", "भाग", "立ち去", "逃げ", "不完全", "partir", "fuir", "quitter", "partiel",
+        )
+    ):
+        return "unfinished"
+    return "discover"
+
+
 def _format_world_state_constraints(world_state: dict) -> str:
     """Format world-state variables into explicit authoritative constraints, highlighting false booleans."""
     if not world_state:
@@ -163,15 +198,31 @@ def build_narrative_user_prompt(context: StoryAIContext) -> str:
             if mt.important_clues:
                 plan_lines.append("Key clues: " + "; ".join(mt.important_clues))
             if is_ending:
-                plan_lines.extend([
-                    "MYSTERY ENDING REVELATION (MANDATORY unless player explicitly abandoned investigation):",
-                    f"- What actually happened: {mt.actual_truth}",
-                    f"- Underlying cause: {mt.underlying_cause}",
-                    f"- Responsible character/force: {mt.responsible_character_or_force}",
-                    f"- Motive: {mt.motive}",
-                    f"- Final revelation: {mt.final_revelation}",
-                    f"- Consequences: {mt.resolution_consequences}",
-                ])
+                ending_outcome = resolve_ending_outcome(context)
+                if ending_outcome == "hide":
+                    plan_lines.extend([
+                        "ENDING OUTCOME — KEEP SECRET HIDDEN (MANDATORY):",
+                        "- The player chose to seal, protect, or keep the secret hidden.",
+                        "- NEVER reveal the underlying truth, culprit, or complete explanation in narrative_text, dialogue, or passage_summary.",
+                        "- Show characters concealing, sealing, or protecting evidence and the emotional cost of preserving the silence.",
+                    ])
+                elif ending_outcome == "unfinished":
+                    plan_lines.extend([
+                        "ENDING OUTCOME — LEAVE MYSTERY UNFINISHED (MANDATORY):",
+                        "- The player chose to walk away with only partial answers.",
+                        "- NEVER disclose the complete underlying truth or culprit.",
+                        "- End intentionally with an unresolved clue, lingering question, and the consequence of departing without closure.",
+                    ])
+                else:
+                    plan_lines.extend([
+                        "ENDING OUTCOME — DISCOVER THE TRUTH (MANDATORY):",
+                        f"- What actually happened: {mt.actual_truth}",
+                        f"- Underlying cause: {mt.underlying_cause}",
+                        f"- Responsible character/force: {mt.responsible_character_or_force}",
+                        f"- Motive: {mt.motive}",
+                        f"- Final revelation: {mt.final_revelation}",
+                        f"- Consequences: {mt.resolution_consequences}",
+                    ])
             elif runtime.turn_number == 0:
                 plan_lines.append(
                     "OPENING PACING RULE: Hook the reader with the central question and tension, "
