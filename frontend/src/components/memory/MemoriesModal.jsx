@@ -1,13 +1,15 @@
 import { useLanguage } from '../../context/LanguageContext'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { memoriesApi } from '../../api/client'
 import { useModalAccessibility } from '../../hooks/useModalAccessibility'
+
+const EMPTY_MEMORIES = []
 
 export default function MemoriesModal({
   isOpen,
   onClose,
   storyId,
-  runtimeMemories = [],
+  runtimeMemories = EMPTY_MEMORIES,
   storyTitle = '',
 }) {
   const { t } = useLanguage()
@@ -16,6 +18,11 @@ export default function MemoriesModal({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [selectedMemory, setSelectedMemory] = useState(null)
+
+  const runtimeMemoriesRef = useRef(runtimeMemories)
+  runtimeMemoriesRef.current = runtimeMemories
+  const fetchErrorMessageRef = useRef(t.ui.modal.memoryFetchError)
+  fetchErrorMessageRef.current = t.ui.modal.memoryFetchError
 
   // Filters & Sorting state
   const [searchQuery, setSearchQuery] = useState('')
@@ -37,8 +44,9 @@ export default function MemoriesModal({
         }
       } catch (err) {
         if (active) {
-          setMemories(Array.isArray(runtimeMemories) ? runtimeMemories : [])
-          setError(err?.message || t.ui.modal.memoryFetchError)
+          const fallback = runtimeMemoriesRef.current
+          setMemories(Array.isArray(fallback) ? fallback : EMPTY_MEMORIES)
+          setError(err?.message || fetchErrorMessageRef.current)
         }
       } finally {
         if (active) setLoading(false)
@@ -47,7 +55,7 @@ export default function MemoriesModal({
 
     fetchMemories()
     return () => { active = false }
-  }, [isOpen, storyId, runtimeMemories, t])
+  }, [isOpen, storyId])
 
   // Filter and sort computation
   const filteredMemories = useMemo(() => {

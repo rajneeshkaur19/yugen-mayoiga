@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import StoryReaderPage from '../pages/StoryReaderPage'
+import MemoriesModal from '../components/memory/MemoriesModal'
 import { LanguageProvider } from '../context/LanguageContext'
 import { ToastProvider } from '../context/ToastContext'
 
@@ -46,9 +47,12 @@ vi.mock('../api/client', () => ({
     }),
     generateNarrative: vi.fn(() => Promise.resolve({ status: 'success', narrative: null })),
   },
+  memoriesApi: {
+    list: vi.fn(() => Promise.resolve([])),
+  },
 }))
 
-import { actionApi, aiApi, choicesApi, scenesApi, stateApi, storiesApi } from '../api/client'
+import { actionApi, aiApi, choicesApi, memoriesApi, scenesApi, stateApi, storiesApi } from '../api/client'
 
 function renderReader() {
   return render(
@@ -734,5 +738,53 @@ describe('StoryReaderPage', () => {
     expect(scenesApi.generateImage).not.toHaveBeenCalled()
     const bgDiv = container.querySelector('.reader-shell > div')
     expect(bgDiv.style.backgroundImage).toContain(selectedCover)
+  })
+
+  it('opens Memory Vault once without infinite re-fetching when runtimeMemories is undefined', async () => {
+    memoriesApi.list.mockResolvedValue([
+      {
+        id: 42,
+        event: 'Discovered the hidden timetable under the lantern.',
+        type: 'player_choice',
+        importance: 85,
+        emotional_weight: 20,
+        status: 'normal',
+        created_turn: 1,
+      },
+    ])
+
+    const onClose = vi.fn()
+    const { rerender } = render(
+      <LanguageProvider>
+        <MemoriesModal
+          isOpen={true}
+          onClose={onClose}
+          storyId="1"
+          runtimeMemories={undefined}
+          storyTitle="The Last Train"
+        />
+      </LanguageProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/Discovered the hidden timetable under the lantern/i)).toBeInTheDocument()
+    })
+
+    // Re-rendering with runtimeMemories still undefined must NOT re-trigger memoriesApi.list
+    rerender(
+      <LanguageProvider>
+        <MemoriesModal
+          isOpen={true}
+          onClose={onClose}
+          storyId="1"
+          runtimeMemories={undefined}
+          storyTitle="The Last Train"
+        />
+      </LanguageProvider>
+    )
+
+    expect(memoriesApi.list).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })
