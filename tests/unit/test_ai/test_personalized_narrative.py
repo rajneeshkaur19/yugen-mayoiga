@@ -731,3 +731,54 @@ def test_hindi_character_names_from_language_guard_pass_continuity() -> None:
     assert "मेई लिन" in result.narrative_text
     assert "जूलियन रीड" in result.narrative_text
     assert len(provider.prompts) == 1
+
+
+def test_opening_preserves_initial_ai_narrative_when_personalization_correction_times_out() -> None:
+    from backend.app.ai.exceptions import AITimeoutError
+
+    initial_text = (
+        "Snow drifts across Platform Four as the station clock ticks backward, "
+        "and the arriving train's headlamp pierces the fog with a passenger holding a blank ticket."
+    )
+    provider = ScriptedProvider(
+        [
+            _narrative(initial_text),
+            _review(False, ["premise"]),
+            AITimeoutError("Correction call timed out"),
+        ]
+    )
+
+    result = NarrativeGenerator(provider=provider).generate_narrative(make_context())
+
+    assert result.narrative_text == initial_text
+    assert len(provider.prompts) == 3
+
+
+def test_local_opening_skips_extra_review_when_initial_generation_exceeds_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.app.ai import narrative_generator as ng
+    from backend.app.ai.providers import OllamaProvider
+
+    initial_text = (
+        "Snow drifts across Platform Four as the station clock ticks backward, "
+        "and the arriving train's headlamp pierces the fog with a passenger holding a blank ticket."
+    )
+
+    class SlowLocalOllama(OllamaProvider):
+        def __init__(self) -> None:
+            super().__init__(model_name="qwen3:4b-q4_K_M")
+            self.calls = 0
+
+        def generate(self, prompt: str, system_instruction=None, max_tokens=None, **kwargs):
+            self.calls += 1
+            return _narrative(initial_text), 20
+
+    ticks = iter([0.0, 120.0, 120.0, 120.0])
+    monkeypatch.setattr(ng.time, "perf_counter", lambda: next(ticks, 120.0))
+
+    provider = SlowLocalOllama()
+    result = NarrativeGenerator(provider=provider).generate_narrative(make_context())
+
+    assert result.narrative_text == initial_text
+    assert provider.calls == 1

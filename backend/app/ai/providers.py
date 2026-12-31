@@ -570,7 +570,7 @@ class OllamaProvider(BaseLLMProvider):
     provider_name: str = "OllamaProvider"
     DEFAULT_MODEL = "qwen3:4b-q4_K_M"
     DEFAULT_BASE_URL = "http://127.0.0.1:11434"
-    DEFAULT_TIMEOUT = 150.0
+    DEFAULT_TIMEOUT = 220.0
     DEFAULT_NUM_PREDICT = 384
     DEFAULT_NUM_CTX = 2048
     DEFAULT_KEEP_ALIVE = "30m"
@@ -1117,6 +1117,7 @@ class FallbackRouter(BaseLLMProvider):
 _OLLAMA_PROBE_LOCK = threading.Lock()
 _OLLAMA_PROBE_CACHE: dict[str, tuple[float, bool]] = {}
 _OLLAMA_PROBE_TTL_SECONDS = 20.0
+_OLLAMA_PROBE_FAIL_TTL_SECONDS = 2.0
 
 
 def _is_ollama_reachable(base_url: str) -> bool:
@@ -1124,12 +1125,14 @@ def _is_ollama_reachable(base_url: str) -> bool:
     now = time.monotonic()
     with _OLLAMA_PROBE_LOCK:
         cached = _OLLAMA_PROBE_CACHE.get(base_url)
-        if cached is not None and (now - cached[0]) < _OLLAMA_PROBE_TTL_SECONDS:
-            return cached[1]
+        if cached is not None:
+            ttl = _OLLAMA_PROBE_TTL_SECONDS if cached[1] else _OLLAMA_PROBE_FAIL_TTL_SECONDS
+            if (now - cached[0]) < ttl:
+                return cached[1]
 
     reachable = False
     try:
-        with httpx.Client(timeout=0.5) as client:
+        with httpx.Client(timeout=1.5) as client:
             resp = client.get(f"{base_url}/api/tags")
             reachable = resp.status_code == 200
     except Exception:
@@ -1274,7 +1277,7 @@ def get_default_provider(
             and total_deadline is not None
             and any(isinstance(p, OllamaProvider) for p in chain)
         ):
-            total_deadline = max(total_deadline, 160.0)
+            total_deadline = max(total_deadline, 230.0)
         return FallbackRouter(providers=chain, total_deadline_seconds=total_deadline)
 
     raise AIConfigurationError(

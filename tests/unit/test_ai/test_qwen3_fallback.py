@@ -126,3 +126,62 @@ def test_ollama_latency_defaults_and_client_pooling():
     c2 = _get_shared_ollama_client()
     assert c1 is not None
     assert c1 is c2
+
+
+def test_ollama_narrative_timeout_and_router_deadline_support_slow_local_generation(monkeypatch):
+    from backend.app.ai.providers import get_default_provider
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gem")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-oai")
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen3:4b-q4_K_M")
+    monkeypatch.setenv("AI_FALLBACK_PROVIDERS", "gemini,openai,ollama")
+    monkeypatch.delenv("OLLAMA_TIMEOUT", raising=False)
+
+    assert OllamaProvider.DEFAULT_TIMEOUT >= 200.0
+
+    with patch("backend.app.ai.providers._is_ollama_reachable", return_value=True):
+        router = get_default_provider(task_type="narrative")
+
+    assert isinstance(router, FallbackRouter)
+    assert router.total_deadline_seconds is not None
+    assert router.total_deadline_seconds >= 220.0
+    ollama_providers = [p for p in router.providers if isinstance(p, OllamaProvider)]
+    assert len(ollama_providers) == 1
+    assert ollama_providers[0].timeout >= 200.0
+
+
+def test_ollama_probe_recovers_after_brief_failure_ttl(monkeypatch):
+    from backend.app.ai import providers as prov
+
+    prov._OLLAMA_PROBE_CACHE.clear()
+    calls = {"count": 0}
+
+    class FakeResp:
+        def __init__(self, status_code: int) -> None:
+            self.status_code = status_code
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                raise RuntimeError("Ollama still starting")
+            return FakeResp(200)
+
+    t = {"now": 100.0}
+    monkeypatch.setattr(prov.httpx, "Client", FakeClient)
+    monkeypatch.setattr(prov.time, "monotonic", lambda: t["now"])
+
+    assert prov._is_ollama_reachable("http://127.0.0.1:11434") is False
+    # After 2.5s (> 2.0s fail TTL), probe should retry instead of staying cached for 20s
+    t["now"] = 102.5
+    assert prov._is_ollama_reachable("http://127.0.0.1:11434") is True
+    assert calls["count"] == 2

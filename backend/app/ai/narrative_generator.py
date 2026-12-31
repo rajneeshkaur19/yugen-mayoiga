@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import unicodedata
 from typing import Optional
 
@@ -896,29 +897,36 @@ class NarrativeGenerator:
             f"Reviewer guidance: {first_review.feedback}\n"
             "Preserve the selected story language and return only the required narrative JSON."
         )
-        retry_raw, retry_tokens = self._provider_generate(
-            provider,
-            correction_prompt,
-            system_instruction,
-            max_tokens,
-        )
-        corrected = _parse_narrative_result(
-            retry_raw,
-            retry_tokens,
-            provider.model_name,
-        )
-        language_valid, language_error = validate_output_language(
-            corrected.narrative_text,
-            context.story_language,
-        )
-        if not language_valid:
-            raise AIResponseValidationError(
-                "Corrected opening did not respect the selected story language.",
-                details={
-                    "requested_language": context.story_language,
-                    "language_error": language_error,
-                },
+        try:
+            retry_raw, retry_tokens = self._provider_generate(
+                provider,
+                correction_prompt,
+                system_instruction,
+                max_tokens,
             )
+            corrected = _parse_narrative_result(
+                retry_raw,
+                retry_tokens,
+                provider.model_name,
+            )
+            language_valid, language_error = validate_output_language(
+                corrected.narrative_text,
+                context.story_language,
+            )
+            if not language_valid:
+                raise AIResponseValidationError(
+                    "Corrected opening did not respect the selected story language.",
+                    details={
+                        "requested_language": context.story_language,
+                        "language_error": language_error,
+                    },
+                )
+        except (AIEmptyResponseError, AIResponseValidationError, AIProviderError, AITimeoutError) as exc:
+            logger.warning(
+                "Opening personalization correction failed (%s); keeping initial AI narrative.",
+                exc,
+            )
+            return narrative
 
         if is_local:
             return corrected
@@ -979,6 +987,7 @@ class NarrativeGenerator:
             )
 
         # 1. Assemble prompt and resolve provider/budget
+        gen_start = time.perf_counter()
         provider = self.provider
         narrative_max_tokens, is_local = _compute_narrative_max_tokens(
             provider,
@@ -1340,6 +1349,7 @@ class NarrativeGenerator:
             context.story_generation_brief is not None
             and context.runtime.turn_number == 0
             and not context.generated_scene_ids
+            and not (is_local and (time.perf_counter() - gen_start) > 45.0)
         ):
             result = self._review_opening_personalization(
                 context,
@@ -1382,6 +1392,7 @@ class NarrativeGenerator:
             context.story_generation_brief is not None
             and not _is_narrative_title_relevant(context, result)
             and remaining_retries > 0
+            and not (is_local and (time.perf_counter() - gen_start) > 45.0)
         ):
             remaining_retries -= 1
             title_retry_prompt = (
