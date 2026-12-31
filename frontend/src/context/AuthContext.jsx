@@ -49,7 +49,9 @@ export function AuthProvider({ children }) {
   }
 
   async function register(userData) {
-    return authApi.register(userData)
+    const createdUser = await authApi.register(userData)
+    await login({ email: userData.email, password: userData.password })
+    return createdUser
   }
 
   function logout() {

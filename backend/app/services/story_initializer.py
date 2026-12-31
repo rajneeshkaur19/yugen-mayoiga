@@ -1398,7 +1398,7 @@ def _build_narrative_plan(
     else:
         concept = f"'{title}' ({genre}) — {premise_ref}"
         if archetype == "missing_vanishing":
-            conflict = f"In '{title}', {premise_ref}; {lead_name} insists nothing went wrong, while {second_name} believes the disappearance was deliberate."
+            conflict = f"In '{title}', {lead_name} insists nothing went wrong, while {second_name} believes the disappearance was deliberate."
             objective = f"Trace what actually happened in '{title}', follow the physical trail past {loc_a}, and uncover where the missing path leads."
             developments = [
                 f"At {loc_a}, a discarded boarding pass and stalled timepiece tied to '{title}' show the departure never matched the official schedule.",
@@ -1426,7 +1426,7 @@ def _build_narrative_plan(
             final_rev = f"The truth of '{title}' surfaces: {lead_name} diverted the arrival onto the sealed siding to save {second_name} from a sabotaged crossing."
             consequences = f"With the hidden siding opened, {second_name} learns the danger {lead_name} intercepted and both must confront the real saboteur."
         elif archetype == "sabotage_conspiracy":
-            conflict = f"Behind '{title}' ({premise_ref}), someone inside {setting_name} tampered with the evidence and framed an innocent scapegoat."
+            conflict = f"Behind '{title}', someone inside {setting_name} tampered with the evidence and framed an innocent scapegoat."
             objective = f"Expose the tampered mechanism behind '{title}', test each alibi at {loc_b}, and unmask the orchestrator at {loc_climax}."
             developments = [
                 f"At {loc_a}, tool marks and a swapped seal prove the incident in '{title}' was engineered from inside.",
@@ -1455,9 +1455,9 @@ def _build_narrative_plan(
             consequences = f"Exposed at {loc_climax}, {second_name} testifies against the extortioner and {lead_name} rebuilds trust at {setting_name}."
         elif archetype in ("forgotten_myth", "ancient_pact"):
             conflict = (
-                f"In '{title}', {premise_ref}—an ancient bargain ties {setting_name}'s forgotten crown and pact to a price due before dawn."
+                f"In '{title}', an ancient bargain ties {setting_name}'s forgotten crown and pact to a price due before dawn."
                 if g_low == "dark fantasy"
-                else f"In '{title}', {premise_ref}; a forgotten kingdom's oath still binds {lead_name} and {second_name} to an unfinished reckoning."
+                else f"In '{title}', a forgotten kingdom's oath still binds {lead_name} and {second_name} to an unfinished reckoning."
             )
             objective = f"Uncover who forged the covenant behind '{title}', trace its broken relics through {loc_deep}, and decide whether to break or claim the pact at {loc_climax}."
             developments = [
@@ -1486,7 +1486,7 @@ def _build_narrative_plan(
             final_rev = f"At {loc_climax}, the myth of '{title}' stands clear: {lead_name}'s ancestors bound the realm to save {second_name}'s kin, and only a chosen release can end the pact."
             consequences = f"Breaking or claiming the covenant reshapes {setting_name}, freeing {lead_name} and {second_name} from centuries of debt."
         elif archetype == "haunted_reckoning":
-            conflict = f"In '{title}' ({premise_ref}), an unseen presence stalks {setting_name}, feeding on a buried wrongdoing that {lead_name} refuses to name."
+            conflict = f"In '{title}', an unseen presence stalks {setting_name}, feeding on a buried wrongdoing that {lead_name} refuses to name."
             objective = f"Survive the closing trap of '{title}', uncover what angered the presence, and confront it at {loc_climax}."
             developments = [
                 f"At {loc_a}, frozen footprints and a shattered lantern mark where the entity first crossed into {setting_name}.",
@@ -1514,7 +1514,7 @@ def _build_narrative_plan(
             final_rev = f"The terror of '{title}' is explained: the entity was the forgotten victim of {setting_name}'s past crisis, demanding truth from {lead_name} and {second_name}."
             consequences = f"Honoring the forgotten victim breaks the siege, leaving {lead_name} and {second_name} forever changed by survival."
         elif archetype in ("estranged_reunion", "estranged_secret"):
-            conflict = f"In '{title}' ({premise_ref}), years of silence between {lead_name} and {second_name} collide with a choice that can no longer be postponed."
+            conflict = f"In '{title}', years of silence between {lead_name} and {second_name} collide with a choice that can no longer be postponed."
             objective = f"Uncover why {lead_name} and {second_name} drifted apart before '{title}', and decide whether to mend or release the bond at {loc_climax}."
             developments = [
                 f"At {loc_a}, an unsent letter and a faded keepsake from '{title}' prove neither forgot the night they parted.",
@@ -1542,7 +1542,7 @@ def _build_narrative_plan(
             final_rev = f"The misunderstanding behind '{title}' clears: the lost letter kept {lead_name} and {second_name} apart, not indifference."
             consequences = f"With old hurt spoken aloud, {lead_name} and {second_name} choose their future honestly at {loc_climax}."
         else:  # uncharted_expedition / moral_reckoning
-            conflict = f"In '{title}' ({premise_ref}), competing ambitions and harsh terrain test whether {lead_name} and {second_name} will protect or exploit what awaits at {loc_climax}."
+            conflict = f"In '{title}', competing ambitions and harsh terrain test whether {lead_name} and {second_name} will protect or exploit what awaits at {loc_climax}."
             objective = f"Chart the way through {loc_a} and {loc_deep}, resolve the rivalry over '{title}', and claim or safeguard the final discovery."
             developments = [
                 f"At {loc_a}, weathered cairns and torn survey maps reveal a hidden shortcut—and signs of a previous failed party.",
@@ -1574,13 +1574,13 @@ def _build_narrative_plan(
             f"{lead_name}: Driven to {lead_goal.lower()} while hiding '{lead_secret.lower()}'",
             f"{second_name}: Haunted by {second_fear.lower()} and forced to choose a side in '{title}'",
         ]
-        climax_goal = f"At {loc_climax}, confront {lead_name} and {second_name} with the truth of '{title}' ({premise_ref}) and seal the outcome."
+        climax_goal = f"At {loc_climax}, confront {lead_name} and {second_name} with the truth of '{title}' and seal the outcome."
         resolution_goal = f"Resolve '{title}' completely, showing what happened, why it mattered, and where {lead_name} and {second_name} stand afterward."
         fates = f"{lead_name} faces the consequence of their choices, while {second_name} steps into a changed future."
         mystery_truth = None
         if mystery_mode:
             mystery_truth = MysteryTruthPlan(
-                central_question=f"What actually happened in '{title}' ({premise_ref}), why was it concealed at {setting_name}, and who or what caused it?",
+                central_question=f"What actually happened in '{title}', why was it concealed at {setting_name}, and who or what caused it?",
                 actual_truth=actual_truth[:500],
                 underlying_cause=underlying_cause[:400],
                 responsible_character_or_force=culprit[:200],
@@ -1787,10 +1787,9 @@ def _format_scene_content(
     # English default
     if phase == "start":
         conflict_text = narrative_plan.main_conflict if narrative_plan else arc["conflict"]
-        conflict_lower = conflict_text[:1].lower() + conflict_text[1:] if conflict_text else ""
         return (
             f"{title} opens at {sub_loc} during a {tone.lower()} {season.lower()} hour. "
-            f"{premise_clause} Centered on '{title}', {conflict_lower} {cast_names} stand near the threshold."
+            f"{premise_clause} {conflict_text} {cast_names} stand near the threshold."
         )
     if phase == "climax":
         return (

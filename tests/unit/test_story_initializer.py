@@ -742,3 +742,53 @@ def test_ending_decisions_control_truth_disclosure_across_all_four_languages(
     assert mt["actual_truth"] not in ending_c.content
     assert mt["final_revelation"] not in ending_c.content
     assert len({ending_a.content, ending_b.content, ending_c.content}) == 3
+
+
+@pytest.mark.parametrize(
+    ("title", "genre", "setting_id"),
+    [
+        ("The Last Train", "Mystery", "silent-station"),
+        ("The Midnight Lantern", "Horror", "abandoned-house"),
+        ("Echoes of Kyoto", "Romance", "old-shrine"),
+    ],
+)
+def test_initialized_opening_and_scenes_do_not_duplicate_premise_or_sentences(
+    db_session,
+    test_user,
+    title: str,
+    genre: str,
+    setting_id: str,
+) -> None:
+    from backend.app.services.world_state_engine import STORY_GENERATION_BRIEF_KEY, get_world_var
+
+    story = create_story(
+        db_session,
+        test_user.id,
+        StoryCreate(
+            title=title,
+            genre=genre,
+            theme="Memory",
+            tone="Melancholic",
+            season="Autumn",
+            length="medium",
+            story_language="English",
+        ),
+    )
+    initialize_story_graph(db_session, story, setting_id=setting_id)
+    # Repeated initialization call must be idempotent and never append duplicate opening text
+    initialize_story_graph(db_session, story, setting_id=setting_id)
+
+    brief = get_world_var(db_session, story.id, STORY_GENERATION_BRIEF_KEY)
+    premise = (brief or {}).get("premise", "")
+    assert premise
+
+    scenes = sorted(list_scenes(db_session, story.id), key=lambda x: x.scene_number)
+    opening_content = scenes[0].content
+    assert opening_content.count(premise) == 1
+    assert f"Centered on '{title}'" not in opening_content
+
+    sentences = [s.strip() for s in opening_content.split(".") if s.strip()]
+    assert len(sentences) == len(set(sentences))
+
+    for scene in scenes[1:]:
+        assert premise not in scene.content
