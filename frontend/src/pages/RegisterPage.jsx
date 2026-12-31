@@ -1,11 +1,11 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { Navigate, Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { useLanguage } from '../context/LanguageContext'
 
 export default function RegisterPage() {
-  const { register } = useAuth()
+  const { user, loading, register } = useAuth()
   const { showToast } = useToast()
   const { t } = useLanguage()
   const navigate = useNavigate()
@@ -16,9 +16,11 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if (submittingRef.current) return
 
     if (password !== confirmPassword) {
       showToast(t.ui.passwordMismatch, 'error')
@@ -35,6 +37,7 @@ export default function RegisterPage() {
       return
     }
 
+    submittingRef.current = true
     setSubmitting(true)
 
     try {
@@ -45,12 +48,17 @@ export default function RegisterPage() {
       })
 
       showToast(t.ui.accountCreated, 'success')
-      navigate('/login', { replace: true })
+      navigate('/dashboard', { replace: true })
     } catch (error) {
-      showToast(t.ui.accountError, 'error')
+      showToast(error?.message || t.ui.accountError, 'error')
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
+  }
+
+  if (!loading && user) {
+    return <Navigate to="/dashboard" replace />
   }
 
   return (
@@ -241,7 +249,7 @@ export default function RegisterPage() {
                 maxLength={128}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder={t.ui.confirmPlaceholder}
+                placeholder={t.ui.confirmPasswordPlaceholder}
                 className="w-full rounded-xl border border-white/10 bg-[#101317] px-4 py-3 text-sm text-[#F1EEE8] placeholder-[#858A8D] outline-none focus:border-[#C4AD88]/60 transition"
               />
             </div>
