@@ -18,10 +18,11 @@ Executes atomic state updates for a player choice or action in a single database
 
 from __future__ import annotations
 
+import copy
 import time
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from backend.app.core.timing import logger
@@ -29,12 +30,17 @@ from backend.app.core.timing import logger
 from algorithms.priority_events import PriorityEventManager, StoryEvent
 from algorithms.state_store import EMOTIONS, clamp
 from backend.app.models.character import Character
+from backend.app.models.character_state import CharacterState
 from backend.app.models.choice import Choice
+from backend.app.models.ending import Ending
 from backend.app.models.event import Event
 from backend.app.models.memory import Memory
+from backend.app.models.relationship import Relationship
 from backend.app.models.scene import Scene
 from backend.app.models.story import Story
 from backend.app.models.user_choices_log import UserChoicesLog
+from backend.app.models.user_ending import UserEnding
+from backend.app.models.world_state import WorldState
 from backend.app.services.emotion_engine import record_character_emotions
 from backend.app.services.ending_engine import (
     check_and_trigger_endings,
@@ -48,7 +54,12 @@ from backend.app.services.state_service import (
     update_yugen_meter,
 )
 from backend.app.core.timing import pipeline_timer
-from backend.app.services.world_state_engine import update_world_state
+from backend.app.services.world_state_engine import (
+    _INTERNAL_WORLD_STATE_KEYS,
+    get_all_world_vars,
+    set_world_var,
+    update_world_state,
+)
 
 
 def _is_significant_action(
@@ -156,9 +167,53 @@ def process_story_action(
         if choice is None and not free_text:
             raise ValueError("Either a choice_id or free_text action must be supplied.")
 
-        # 4. Extract effects
+        # 4. Extract effects and capture complete pre-action snapshot
         raw_effects: dict[str, Any] = choice.effects if choice else {}
         action_text: str = choice.choice_text if choice else (free_text or "")
+
+        previous_relationships = [
+            {
+                "from_character": rel.from_character,
+                "to_character": rel.to_character,
+                "trust": rel.trust,
+                "friendship": rel.friendship,
+                "suspicion": rel.suspicion,
+                "fear": rel.fear,
+                "dependency": rel.dependency,
+            }
+            for rel in db.scalars(
+                select(Relationship)
+                .where(Relationship.story_id == story_id)
+                .order_by(Relationship.id)
+            ).all()
+        ]
+        story_ending_ids = list(
+            db.scalars(select(Ending.id).where(Ending.story_id == story_id)).all()
+        )
+        previous_user_ending_ids = set(
+            db.scalars(
+                select(UserEnding.id).where(
+                    UserEnding.user_id == user_id,
+                    UserEnding.ending_id.in_(story_ending_ids),
+                )
+            ).all()
+            if story_ending_ids
+            else []
+        )
+        undo_snapshot: dict[str, Any] = {
+            "previous_scene_id": current_scene_id,
+            "previous_turn_number": story_state.turn_number,
+            "previous_yugen_meter": story_state.yugen_meter,
+            "previous_hidden_variables": copy.deepcopy(story_state.hidden_variables or {}),
+            "previous_story_status": story.status,
+            "previous_world_vars": copy.deepcopy(
+                get_all_world_vars(db, story_id, include_internal=False)
+            ),
+            "previous_relationships": previous_relationships,
+            "created_memory_ids": [],
+            "triggered_events": [],
+            "created_user_ending_ids": [],
+        }
 
         # 5. Determine active character (default to first character in story if unspecified)
         if active_character_id is None:
@@ -278,6 +333,8 @@ def process_story_action(
                     created_turn=next_turn,
                 )
                 db.add(mem_record)
+                db.flush()
+                undo_snapshot["created_memory_ids"].append(mem_record.id)
 
         # 11. Process scheduled events through the priority queue.
         due_events = list(
@@ -429,6 +486,9 @@ def process_story_action(
             if event_yugen_delta:
                 update_yugen_meter(db, story_id, event_yugen_delta)
 
+            undo_snapshot["triggered_events"].append(
+                {"id": ev.id, "previous_status": ev.status}
+            )
             ev.status = "done"
             triggered_events_desc.append(ev.description)
 
@@ -456,19 +516,62 @@ def process_story_action(
         if (dest_scene and dest_scene.is_ending) or achieved_endings:
             story.status = "completed"
 
-        # 14. Append to user_choices_log
-        log_entry = UserChoicesLog(
-            user_id=user_id,
-            story_id=story_id,
-            turn_number=next_turn,
-            scene_id=current_scene_id,
-            choice_id=choice_id,
-            free_text=free_text,
-            parsed_action=action_text[:100],
-            delta=raw_effects,
-            undone=False,
+        if story_ending_ids and achieved_endings:
+            current_user_ending_ids = set(
+                db.scalars(
+                    select(UserEnding.id).where(
+                        UserEnding.user_id == user_id,
+                        UserEnding.ending_id.in_(story_ending_ids),
+                    )
+                ).all()
+            )
+            undo_snapshot["created_user_ending_ids"] = sorted(
+                current_user_ending_ids - previous_user_ending_ids
+            )
+
+        # 14. Append to user_choices_log (reuse undone slot if turn was previously reverted)
+        log_delta = dict(raw_effects) if isinstance(raw_effects, dict) else {}
+        log_delta["_undo_snapshot"] = undo_snapshot
+        existing_undone_log = db.scalar(
+            select(UserChoicesLog).where(
+                UserChoicesLog.story_id == story_id,
+                UserChoicesLog.turn_number == next_turn,
+                UserChoicesLog.undone.is_(True),
+            )
         )
-        db.add(log_entry)
+        if existing_undone_log is not None:
+            prior_attempts = list(
+                (existing_undone_log.delta or {}).get("_prior_undone_attempts") or []
+            )
+            prior_attempts.append(
+                {
+                    "scene_id": existing_undone_log.scene_id,
+                    "choice_id": existing_undone_log.choice_id,
+                    "free_text": existing_undone_log.free_text,
+                    "parsed_action": existing_undone_log.parsed_action,
+                }
+            )
+            log_delta["_prior_undone_attempts"] = prior_attempts
+            existing_undone_log.user_id = user_id
+            existing_undone_log.scene_id = current_scene_id
+            existing_undone_log.choice_id = choice_id
+            existing_undone_log.free_text = free_text
+            existing_undone_log.parsed_action = action_text[:100]
+            existing_undone_log.delta = log_delta
+            existing_undone_log.undone = False
+        else:
+            log_entry = UserChoicesLog(
+                user_id=user_id,
+                story_id=story_id,
+                turn_number=next_turn,
+                scene_id=current_scene_id,
+                choice_id=choice_id,
+                free_text=free_text,
+                parsed_action=action_text[:100],
+                delta=log_delta,
+                undone=False,
+            )
+            db.add(log_entry)
 
         # Commit single atomic transaction
         db.commit()
@@ -497,6 +600,182 @@ def process_story_action(
             ],
         }
 
+    except Exception:
+        db.rollback()
+        raise
+
+
+def undo_last_action(
+    db: Session,
+    user_id: int,
+    story_id: int,
+) -> dict[str, Any]:
+    """Atomically revert the latest non-undone story action using its pre-action snapshot."""
+    try:
+        story = db.scalar(
+            select(Story).where(
+                Story.id == story_id,
+                Story.user_id == user_id,
+            )
+        )
+        if story is None:
+            raise ValueError(f"Story {story_id} not found or does not belong to user {user_id}.")
+
+        story_state = get_or_create_story_state(db, story_id, commit=False)
+        if story_state.turn_number <= 0:
+            raise ValueError("Nothing to undo: story is already at turn 0.")
+
+        log_entry = db.scalar(
+            select(UserChoicesLog)
+            .where(
+                UserChoicesLog.story_id == story_id,
+                UserChoicesLog.undone.is_(False),
+            )
+            .order_by(UserChoicesLog.turn_number.desc(), UserChoicesLog.id.desc())
+        )
+        if log_entry is None:
+            raise ValueError("Nothing to undo: no reversible action found.")
+
+        delta = log_entry.delta if isinstance(log_entry.delta, dict) else {}
+        snapshot = delta.get("_undo_snapshot")
+        if not isinstance(snapshot, dict):
+            raise ValueError("Latest action cannot be undone because no snapshot was recorded.")
+
+        undone_turn = log_entry.turn_number
+        prev_scene_id = int(snapshot["previous_scene_id"])
+        prev_turn = int(snapshot["previous_turn_number"])
+        prev_yugen = int(snapshot["previous_yugen_meter"])
+        prev_hidden = copy.deepcopy(snapshot.get("previous_hidden_variables") or {})
+        prev_story_status = str(snapshot.get("previous_story_status") or "active")
+        prev_world_vars = snapshot.get("previous_world_vars") or {}
+        prev_relationships = snapshot.get("previous_relationships") or []
+        created_memory_ids = [int(mid) for mid in (snapshot.get("created_memory_ids") or [])]
+        triggered_events = snapshot.get("triggered_events") or []
+        created_user_ending_ids = [
+            int(eid) for eid in (snapshot.get("created_user_ending_ids") or [])
+        ]
+
+        # 1. Restore StoryState and Story.status
+        story_state.current_scene_id = prev_scene_id
+        story_state.turn_number = prev_turn
+        story_state.yugen_meter = clamp(prev_yugen)
+        story_state.hidden_variables = prev_hidden
+        story.status = prev_story_status
+
+        # 2. Restore non-internal WorldState rows
+        current_world_rows = list(
+            db.scalars(
+                select(WorldState).where(
+                    WorldState.story_id == story_id,
+                    WorldState.key.notin_(_INTERNAL_WORLD_STATE_KEYS),
+                )
+            ).all()
+        )
+        for row in current_world_rows:
+            if row.key not in prev_world_vars:
+                db.delete(row)
+        for key, value in prev_world_vars.items():
+            set_world_var(db, story_id, key, copy.deepcopy(value))
+
+        # 3. Revert CharacterState emotion snapshots created after previous_turn_number
+        db.execute(
+            delete(CharacterState).where(
+                CharacterState.story_id == story_id,
+                CharacterState.turn_number > prev_turn,
+            )
+        )
+
+        # 4. Restore Relationship rows
+        prev_rel_map = {
+            (int(item["from_character"]), int(item["to_character"])): item
+            for item in prev_relationships
+        }
+        current_rels = list(
+            db.scalars(select(Relationship).where(Relationship.story_id == story_id)).all()
+        )
+        seen_pairs: set[tuple[int, int]] = set()
+        for rel in current_rels:
+            pair = (rel.from_character, rel.to_character)
+            if pair in prev_rel_map:
+                saved = prev_rel_map[pair]
+                rel.trust = clamp(int(saved["trust"]))
+                rel.friendship = clamp(int(saved["friendship"]))
+                rel.suspicion = clamp(int(saved["suspicion"]))
+                rel.fear = clamp(int(saved["fear"]))
+                rel.dependency = clamp(int(saved["dependency"]))
+                seen_pairs.add(pair)
+            else:
+                db.delete(rel)
+
+        for pair, saved in prev_rel_map.items():
+            if pair not in seen_pairs:
+                db.add(
+                    Relationship(
+                        story_id=story_id,
+                        from_character=pair[0],
+                        to_character=pair[1],
+                        trust=clamp(int(saved["trust"])),
+                        friendship=clamp(int(saved["friendship"])),
+                        suspicion=clamp(int(saved["suspicion"])),
+                        fear=clamp(int(saved["fear"])),
+                        dependency=clamp(int(saved["dependency"])),
+                    )
+                )
+
+        # 5. Remove memories created by this action
+        if created_memory_ids:
+            db.execute(
+                delete(Memory).where(
+                    Memory.story_id == story_id,
+                    Memory.id.in_(created_memory_ids),
+                )
+            )
+
+        # 6. Restore triggered event statuses
+        for ev_info in triggered_events:
+            ev_obj = db.scalar(
+                select(Event).where(
+                    Event.id == int(ev_info["id"]),
+                    Event.story_id == story_id,
+                )
+            )
+            if ev_obj is not None:
+                ev_obj.status = str(ev_info.get("previous_status") or "pending")
+
+        # 7. Remove newly achieved user endings
+        if created_user_ending_ids:
+            db.execute(
+                delete(UserEnding).where(
+                    UserEnding.user_id == user_id,
+                    UserEnding.id.in_(created_user_ending_ids),
+                )
+            )
+
+        # 8. Mark the action log entry as undone (never delete historical logs)
+        log_entry.undone = True
+
+        db.commit()
+        db.refresh(story_state)
+
+        restored_scene = db.scalar(
+            select(Scene).where(
+                Scene.id == story_state.current_scene_id,
+                Scene.story_id == story_id,
+            )
+        )
+
+        return {
+            "story_id": story_id,
+            "turn_number": story_state.turn_number,
+            "undone_turn": undone_turn,
+            "current_scene_id": story_state.current_scene_id,
+            "scene_content": restored_scene.content if restored_scene else "",
+            "scene_location": restored_scene.location if restored_scene else "",
+            "scene_mood": restored_scene.mood if restored_scene else "",
+            "is_ending": bool(restored_scene.is_ending) if restored_scene else False,
+            "yugen_meter": story_state.yugen_meter,
+            "story_status": story.status,
+        }
     except Exception:
         db.rollback()
         raise

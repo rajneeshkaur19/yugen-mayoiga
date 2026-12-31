@@ -26,9 +26,13 @@ from backend.app.ai.schemas import (
     StoryAIContext,
 )
 from backend.app.models.character import Character
+from backend.app.models.choice import Choice
+from backend.app.models.scene import Scene
 from backend.app.models.story import Story
+from backend.app.models.user_choices_log import UserChoicesLog
 from backend.app.services.action_pipeline import process_story_action
-from backend.app.services.state_service import get_or_create_story_state
+from backend.app.services.ending_engine import evaluate_condition_clause
+from backend.app.services.state_service import get_or_create_story_state, get_unified_story_state
 
 PERMITTED_ACTION_VERBS = {
     "inspect",
@@ -93,6 +97,98 @@ FORBIDDEN_KEYWORDS = {
     "__import__",
     "subprocess",
 }
+
+
+_MOVEMENT_INTENTS = {"move", "walk", "step", "approach", "enter", "explore"}
+
+
+def _resolve_outgoing_choice_for_ai_action(
+    db: Session,
+    story_id: int,
+    current_scene_id: int,
+    *,
+    action_intent: str,
+    target_text: str | None,
+    choice_text: str,
+) -> int | None:
+    """Resolve an eligible outgoing Choice ID when an AI action targets a connected scene."""
+    if not current_scene_id:
+        return None
+
+    rows = list(
+        db.execute(
+            select(Choice, Scene)
+            .join(Scene, Scene.id == Choice.next_scene_id)
+            .where(
+                Choice.story_id == story_id,
+                Choice.scene_id == current_scene_id,
+                Choice.next_scene_id.is_not(None),
+            )
+            .order_by(Choice.sort_order.asc(), Choice.id.asc())
+        ).all()
+    )
+    if not rows:
+        return None
+
+    used_choice_ids = set(
+        db.scalars(
+            select(UserChoicesLog.choice_id).where(
+                UserChoicesLog.story_id == story_id,
+                UserChoicesLog.choice_id.is_not(None),
+                UserChoicesLog.undone.is_(False),
+            )
+        ).all()
+    )
+    visited_scene_ids = set(
+        db.scalars(
+            select(UserChoicesLog.scene_id).where(
+                UserChoicesLog.story_id == story_id,
+                UserChoicesLog.undone.is_(False),
+            )
+        ).all()
+    )
+    unified_state: dict[str, Any] | None = None
+
+    eligible: list[tuple[Choice, Scene]] = []
+    for ch, dest in rows:
+        if not ch.allow_loop and ch.id in used_choice_ids:
+            continue
+        if ch.condition and isinstance(ch.condition, dict):
+            if unified_state is None:
+                unified_state = get_unified_story_state(db, story_id, include_hidden=True)
+            if not all(
+                evaluate_condition_clause(k, rule, unified_state)
+                for k, rule in ch.condition.items()
+            ):
+                continue
+        eligible.append((ch, dest))
+
+    if not eligible:
+        return None
+
+    haystack = " ".join(part for part in (choice_text, target_text or "") if part).strip().lower()
+    # 1. Explicit location or choice-text match
+    for ch, dest in eligible:
+        loc_low = (dest.location or "").strip().lower()
+        ch_low = (ch.choice_text or "").strip().lower()
+        if (loc_low and loc_low in haystack) or (ch_low and ch_low in haystack):
+            return ch.id
+
+    # 2. Movement/exploration intent advances along an unvisited non-ending branch first
+    if (action_intent or "").strip().lower() in _MOVEMENT_INTENTS:
+        unvisited_non_ending = [
+            (ch, dest)
+            for ch, dest in eligible
+            if not dest.is_ending and dest.id not in visited_scene_ids
+        ]
+        if unvisited_non_ending:
+            return unvisited_non_ending[0][0].id
+        non_ending = [(ch, dest) for ch, dest in eligible if not dest.is_ending]
+        if non_ending:
+            return non_ending[0][0].id
+        return eligible[0][0].id
+
+    return None
 
 
 class DeterministicActionValidator:
@@ -236,12 +332,22 @@ def execute_ai_mediated_action(
                 validation_error=error_msg,
             )
 
-        # Route to deterministic engine with validated choice text
+        matched_choice_id = _resolve_outgoing_choice_for_ai_action(
+            db,
+            story_id,
+            current_scene_id,
+            action_intent=choice.action_intent,
+            target_text=choice.target,
+            choice_text=choice.choice_text,
+        )
+
+        # Route to deterministic engine with validated choice text (and resolved transition if any)
         with pipeline_timer("State Mutation / Database Operations", {"action": "dynamic_choice", "story_id": story_id}):
             action_result = process_story_action(
                 db=db,
                 user_id=user_id,
                 story_id=story_id,
+                choice_id=matched_choice_id,
                 free_text=choice.choice_text,
                 active_character_id=action_request.character_id,
             )
@@ -326,12 +432,22 @@ def execute_ai_mediated_action(
                 validation_error=error_msg,
             )
 
+        matched_choice_id = _resolve_outgoing_choice_for_ai_action(
+            db,
+            story_id,
+            current_scene_id,
+            action_intent=interpreted_action.action_intent,
+            target_text=interpreted_action.target,
+            choice_text=interpreted_action.original_text,
+        )
+
         # Route approved action through deterministic engine
         with pipeline_timer("State Mutation / Database Operations", {"action": "free_text", "story_id": story_id}):
             action_result = process_story_action(
                 db=db,
                 user_id=user_id,
                 story_id=story_id,
+                choice_id=matched_choice_id,
                 free_text=interpreted_action.original_text,
                 active_character_id=action_request.character_id,
             )

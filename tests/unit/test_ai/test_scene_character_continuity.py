@@ -445,3 +445,98 @@ def test_legacy_narrative_response_without_present_character_ids_compatible() ->
     assert NarrativeGenerationResult.model_validate(
         {"narrative_text": "Lucie reste immobile."}
     ).present_character_ids == []
+
+
+def test_japanese_continuity_correction_uses_localized_prompt_and_alias() -> None:
+    """15. Japanese continuity correction uses Japanese directive and Katakana alias (アイコ)."""
+    aiko = CharacterContext(
+        id=21,
+        name="Aiko",
+        role="案内人",
+        background="迷い家の記録を守る静かな語り部。",
+        emotions=CharacterEmotionContext(
+            fear=25, anxiety=30, anger=5, sadness=15, happiness=10, trust=60
+        ),
+        scene_presence="required",
+    )
+    ctx = _make_context(
+        language="Japanese",
+        characters=[aiko],
+        choice_text="封蝋の押された手紙をそっと開いて中身を読む。",
+    )
+    initial_missing = json.dumps(
+        {
+            "narrative_text": "封蝋が静かに割れ、古い手紙の文字が月明かりに浮かび上がる。",
+            "scene_title": "月明かりの縁側",
+            "scene_mood": "静謐で不穏",
+            "dialogue": [],
+            "present_character_ids": [],
+        },
+        ensure_ascii=False,
+    )
+    corrected_japanese = json.dumps(
+        {
+            "narrative_text": "アイコは封蝋が割れる音を聞き、古い手紙の文字を静かに見つめる。",
+            "scene_title": "月明かりの縁側",
+            "scene_mood": "静謐で不穏",
+            "dialogue": [],
+            "present_character_ids": [21],
+        },
+        ensure_ascii=False,
+    )
+    provider = _SequenceMockProvider([initial_missing, corrected_japanese])
+    res = NarrativeGenerator(provider=provider).generate_narrative(ctx)
+
+    assert len(provider.prompts) == 2
+    assert "Aiko (アイコ)" in provider.prompts[0]
+    assert "継続性修正（必須）" in provider.prompts[1]
+    assert "アイコ" in provider.prompts[1]
+    assert "アイコ" in res.narrative_text
+    assert res.present_character_ids == [21]
+
+
+def test_hindi_continuity_correction_anchors_chiyo_and_recovers_truncated_json() -> None:
+    """16. Hindi continuity correction anchors 'चियो' and recovers from mid-JSON truncation."""
+    chiyo = CharacterContext(
+        id=31,
+        name="Chiyo",
+        role="मंदिर संरक्षक",
+        background="प्राचीन मंदिर की संरक्षक",
+        emotions=CharacterEmotionContext(
+            fear=25, anxiety=30, anger=5, sadness=15, happiness=10, trust=60
+        ),
+        scene_presence="required",
+    )
+    ctx = _make_context(
+        language="Hindi",
+        characters=[chiyo],
+        choice_text="मैं पत्थर की लालटेन को ध्यान से देखता हूँ।",
+    )
+    initial_missing = json.dumps(
+        {
+            "narrative_text": "पत्थर की लालटेन के पास धुंध धीरे-धीरे घनी हो रही है।",
+            "scene_title": "वर्षा-भीगा तोरण द्वार",
+            "scene_mood": "रहस्यमय",
+            "dialogue": [],
+            "present_character_ids": [],
+        },
+        ensure_ascii=False,
+    )
+    truncated_correction = '{"narrative_text": "चियो पत्थर की लालटेन'
+    compact_recovered = json.dumps(
+        {
+            "narrative_text": "चियो पत्थर की लालटेन को ध्यान से देखती है।",
+            "scene_title": "वर्षा-भीगा तोरण द्वार",
+            "scene_mood": "रहस्यमय",
+            "dialogue": [],
+            "present_character_ids": [31],
+        },
+        ensure_ascii=False,
+    )
+    provider = _SequenceMockProvider([initial_missing, truncated_correction, compact_recovered])
+    res = NarrativeGenerator(provider=provider).generate_narrative(ctx)
+
+    assert len(provider.prompts) == 3
+    assert '"narrative_text":"चियो ..."' in provider.prompts[1]
+    assert "चियो" in res.narrative_text
+    assert res.present_character_ids == [31]

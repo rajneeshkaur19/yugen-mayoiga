@@ -259,3 +259,47 @@ def test_api_e2e_register_login_story_action(client: TestClient):
     assert data["turn_number"] == 1
     assert data["current_scene_id"] == sc2["id"]
     assert data["scene_location"] == "Moonlit Courtyard"
+
+
+def test_api_undo_endpoint_lifecycle(
+    client: TestClient,
+    setup_story: dict,
+    auth_headers: dict,
+    other_auth_headers: dict,
+):
+    story_id = setup_story["story"].id
+    scene1_id = setup_story["scene1"].id
+    choice_id = setup_story["choice"].id
+    char_id = setup_story["character"].id
+
+    # Unauthenticated rejected
+    assert client.post(f"/stories/{story_id}/undo").status_code == 401
+
+    # Unauthorized user rejected
+    assert (
+        client.post(f"/stories/{story_id}/undo", headers=other_auth_headers).status_code
+        == 404
+    )
+
+    # Turn 0 cannot be undone
+    empty_undo = client.post(f"/stories/{story_id}/undo", headers=auth_headers)
+    assert empty_undo.status_code == 409
+
+    # Execute a choice, then undo it
+    act_resp = client.post(
+        f"/stories/{story_id}/choice",
+        json={"choice_id": choice_id, "character_id": char_id},
+        headers=auth_headers,
+    )
+    assert act_resp.status_code == 200
+
+    undo_resp = client.post(f"/stories/{story_id}/undo", headers=auth_headers)
+    assert undo_resp.status_code == 200
+    undo_data = undo_resp.json()
+    assert undo_data["turn_number"] == 0
+    assert undo_data["undone_turn"] == 1
+    assert undo_data["current_scene_id"] == scene1_id
+
+    # Repeated undo rejected with 409
+    repeat_resp = client.post(f"/stories/{story_id}/undo", headers=auth_headers)
+    assert repeat_resp.status_code == 409

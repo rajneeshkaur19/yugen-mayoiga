@@ -21,8 +21,9 @@ vi.mock('../api/client', async (importOriginal) => {
       list: vi.fn(() => Promise.resolve([])),
       get: vi.fn(),
       create: vi.fn(() => Promise.resolve({ id: 77, title: 'Sunken Astrolabe' })),
+      initialize: vi.fn(() => Promise.resolve({ story_id: 77, first_scene_id: 1, scenes_created: 5 })),
       uploadCover: vi.fn(() => Promise.resolve({ story_id: 77, cover_image_url: '/api/generated-images/upload_ok.png' })),
-      delete: vi.fn(),
+      delete: vi.fn(() => Promise.resolve()),
       getArtworkGallery: vi.fn(() => Promise.resolve({ story_id: 77, story_title: 'Sunken Astrolabe', items: [] })),
     },
     scenesApi: {
@@ -129,6 +130,7 @@ describe('New Story Navigation & Creation Flow Regression', () => {
 
     await waitFor(() => {
       expect(storiesApi.create).toHaveBeenCalledTimes(1)
+      expect(storiesApi.initialize).toHaveBeenCalledTimes(1)
       expect(storiesApi.uploadCover).toHaveBeenCalledWith(77, pngFile)
       expect(screen.getByText('Story Reader 77')).toBeInTheDocument()
     })

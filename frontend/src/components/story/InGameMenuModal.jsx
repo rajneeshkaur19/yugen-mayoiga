@@ -2,7 +2,15 @@ import { Link } from 'react-router-dom'
 import { useLanguage } from '../../context/LanguageContext'
 import { useModalAccessibility } from '../../hooks/useModalAccessibility'
 
-export default function InGameMenuModal({ isOpen, onClose, story = null, onSave = () => {} }) {
+export default function InGameMenuModal({
+  isOpen,
+  onClose,
+  story = null,
+  onSave = () => {},
+  onUndo = () => {},
+  canUndo = false,
+  undoLoading = false,
+}) {
   const { t } = useLanguage()
   const dialogRef = useModalAccessibility(isOpen, onClose)
   if (!isOpen) return null
@@ -50,6 +58,27 @@ export default function InGameMenuModal({ isOpen, onClose, story = null, onSave 
               <span className="text-xs text-[#858A8D]">{t.ui.saveProgressDesc}</span>
             </div>
             <span className="text-xs text-[#C4AD88]">💾 {t.ui.saveShort}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="menu-undo-button"
+            disabled={!canUndo || undoLoading}
+            onClick={async () => {
+              await onUndo()
+              onClose()
+            }}
+            className="flex w-full items-center justify-between rounded-xl border border-[#C4AD88]/25 bg-[#1B2228] p-4 text-left transition hover:border-[#C4AD88] hover:bg-[#C4AD88]/10 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <div>
+              <span className="font-cinematic text-lg font-medium text-[#F1EEE8] block">{t.ui.undoTurn}</span>
+              <span className="text-xs text-[#858A8D]">
+                {canUndo ? t.ui.undoTurnDesc : t.ui.undoUnavailable}
+              </span>
+            </div>
+            <span className="text-xs text-[#C4AD88]">
+              {undoLoading ? t.ui.undoingTurn : `↺ ${t.ui.undoShort}`}
+            </span>
           </button>
 
           <Link

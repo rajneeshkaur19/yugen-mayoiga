@@ -691,7 +691,7 @@ export default function StoryGraphModal({
 
           {/* ─────────────── CONTEXTUAL NODE DETAILS PANEL (DRAWER) ─────────────── */}
           {selectedScene && (
-            <div className="absolute right-4 top-4 bottom-4 z-30 w-80 sm:w-96 rounded-2xl border border-white/10 bg-[#14191E]/95 backdrop-blur-xl p-5 shadow-2xl flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-200">
+            <div className="absolute inset-x-3 sm:inset-x-auto sm:right-4 top-4 bottom-4 z-30 w-auto sm:w-96 rounded-2xl border border-white/10 bg-[#14191E]/95 backdrop-blur-xl p-5 shadow-2xl flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-200">
               <div className="space-y-4">
                 {/* Panel Header */}
                 <div className="flex items-start justify-between border-b border-white/[0.08] pb-3">

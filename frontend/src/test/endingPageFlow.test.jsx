@@ -15,6 +15,7 @@ import {
 } from '../api/client'
 
 vi.mock('../api/client', () => ({
+  resolveAssetUrl: (url) => url,
   storiesApi: {
     get: vi.fn(),
   },
@@ -37,7 +38,15 @@ vi.mock('../api/client', () => ({
   },
   aiApi: {
     getDynamicChoices: vi.fn(() => Promise.resolve({ generation_status: 'success', choices: [] })),
-    generateNarrative: vi.fn(() => Promise.resolve({ narrative_text: 'Mist settles.' })),
+    generateNarrative: vi.fn(() =>
+      Promise.resolve({
+        status: 'success',
+        narrative: {
+          narrative_text: 'The lantern reveals the keeper’s final vow, and the hearth burns forever.',
+          dialogue: [{ character_name: 'Aiko', dialogue: 'We can finally rest.' }],
+        },
+      })
+    ),
   },
 }))
 
@@ -106,8 +115,16 @@ describe('Ending Page Lifecycle & Regression Tests', () => {
     const newStoryLink = screen.getByRole('link', { name: /Begin New Story|Begin/i })
     expect(newStoryLink).toHaveAttribute('href', '/stories/new')
 
-    // Narrative continuation must NOT fire after reaching ending
-    expect(aiApi.generateNarrative).not.toHaveBeenCalled()
+    // Ending narrative generation fires and renders on EndingScreen
+    expect(aiApi.generateNarrative).toHaveBeenCalledWith(
+      '10',
+      { choice_text: 'Light the guardian flame' },
+      expect.any(Object)
+    )
+    expect(
+      await screen.findByText(/The lantern reveals the keeper’s final vow/i)
+    ).toBeInTheDocument()
+    expect(screen.getByText(/We can finally rest/i)).toBeInTheDocument()
   })
 
   it('displays EndingScreen on refresh / direct open of a completed story even if endingsApi fails', async () => {

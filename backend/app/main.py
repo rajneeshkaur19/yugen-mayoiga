@@ -1,8 +1,13 @@
+import logging
 import os
 import threading
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+
+logger = logging.getLogger(__name__)
 
 from backend.app.api.auth import router as auth_router
 from backend.app.api.characters import router as characters_router
@@ -17,28 +22,32 @@ from backend.app.api.world_state import router as world_state_router
 from backend.app.api.ai import router as ai_router
 from backend.app.api.feedback import router as feedback_router
 from starlette.staticfiles import StaticFiles
+from backend.app.database.connection import engine
 from backend.app.services.image_generation_service import IMAGE_STORAGE_DIR
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Background startup hooks to optimize local AI fallback."""
+    """Background startup hooks to optimize local AI fallback and release DB pool on shutdown."""
     warmup_thread: threading.Thread | None = None
     is_test_env = bool(os.getenv("PYTEST_CURRENT_TEST")) or (
         os.getenv("DISABLE_STARTUP_WARMUP", "").strip().lower() in ("1", "true", "yes")
     )
-    if os.getenv("OLLAMA_MODEL") and not is_test_env:
+    fallback_chain = os.getenv("AI_FALLBACK_PROVIDERS", "gemini,openai,ollama").lower()
+    ollama_configured = bool(os.getenv("OLLAMA_MODEL")) and ("ollama" in fallback_chain)
+    if ollama_configured and not is_test_env:
         def _bg_warmup():
             try:
                 from backend.app.ai.providers import OllamaProvider
                 provider = OllamaProvider()
                 provider.warmup()
             except Exception:
-                pass
+                logger.debug("Optional Ollama startup warmup did not complete.")
         warmup_thread = threading.Thread(target=_bg_warmup, daemon=True)
         warmup_thread.start()
     yield
     if warmup_thread is not None and warmup_thread.is_alive():
         warmup_thread.join(timeout=0.5)
+    engine.dispose()
 
 
 app = FastAPI(
@@ -92,4 +101,13 @@ def root():
 
 @app.get("/health")
 def health_check():
-    return {"status": "healthy"}
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception:
+        logger.warning("Database connectivity check failed on /health.")
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unhealthy", "database": "unavailable"},
+        )
+    return {"status": "healthy", "database": "connected"}

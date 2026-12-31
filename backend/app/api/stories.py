@@ -11,12 +11,19 @@ from backend.app.schemas.ai import (
     LocationImageGenerateResponse,
     StoryCoverGenerateResponse,
 )
-from backend.app.schemas.story import StoryCreate, StoryRead, StoryUpdate
+from backend.app.schemas.story import (
+    StoryCreate,
+    StoryInitializeRequest,
+    StoryInitializeResponse,
+    StoryRead,
+    StoryUpdate,
+)
 from backend.app.services.image_generation_service import (
     MAX_UPLOAD_IMAGE_BYTES,
     generate_story_cover_image,
     validate_and_store_uploaded_image,
 )
+from backend.app.services.story_initializer import initialize_story_graph
 from backend.app.services.story_service import (
     create_story,
     delete_story,
@@ -40,6 +47,30 @@ def create_new_story(
     current_user: User = Depends(get_current_user),
 ):
     return create_story(db, current_user.id, story_data)
+
+
+@router.post(
+    "/{story_id}/initialize",
+    response_model=StoryInitializeResponse,
+    status_code=status.HTTP_200_OK,
+)
+def initialize_story(
+    story_id: int,
+    payload: StoryInitializeRequest | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    story = get_story(db, story_id, current_user.id)
+    if story is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Story not found",
+        )
+    return initialize_story_graph(
+        db,
+        story,
+        setting_id=payload.setting_id if payload else None,
+    )
 
 
 @router.get("", response_model=list[StoryRead])

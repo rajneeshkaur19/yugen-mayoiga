@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { storiesApi, scenesApi, choicesApi, stateApi, actionApi, aiApi } from '../api/client'
+import { storiesApi, scenesApi, choicesApi, stateApi, actionApi, aiApi, resolveAssetUrl } from '../api/client'
 import { useToast } from '../context/ToastContext'
 import { useLanguage } from '../context/LanguageContext'
 
@@ -100,6 +100,7 @@ export default function StoryReaderPage() {
   const [currentSceneId, setCurrentSceneId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [undoLoading, setUndoLoading] = useState(false)
   const [error, setError] = useState('')
 
   // AI-mediated state (Phase 5)
@@ -109,6 +110,7 @@ export default function StoryReaderPage() {
   const [clarificationMessage, setClarificationMessage] = useState(null)
   const [validationError, setValidationError] = useState(null)
   const [aiNarrative, setAiNarrative] = useState(null)
+  const [narrativeIsFallback, setNarrativeIsFallback] = useState(false)
   const [narrativeLoading, setNarrativeLoading] = useState(false)
   const [narrativeError, setNarrativeError] = useState('')
   const openingNarrativeRequestedRef = React.useRef(new Set())
@@ -233,8 +235,8 @@ export default function StoryReaderPage() {
     const currentScene = scenes.find((s) => String(s.id) === String(currentSceneId))
     if (!currentScene) return
 
-    // Already has a persisted image — no generation needed
-    if (currentScene.scene_image_url) {
+    // Preserve user-selected story cover image across all scenes; skip auto-generation when present
+    if (story?.cover_image_url || currentScene.scene_image_url) {
       setSceneImageError(false)
       return
     }
@@ -270,19 +272,24 @@ export default function StoryReaderPage() {
     }
   }, [currentSceneId, storyId, story]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const narrativeAbortRef = React.useRef(null)
+  const narrativeRequestIdRef = React.useRef(0)
+  const lastNarrativeResetReqIdRef = React.useRef(0)
+
   // Reset scene image error state and transient AI state on scene transition
   useEffect(() => {
     setSceneImageError(false)
-    setAiNarrative(null)
-    setNarrativeError('')
+    if (narrativeRequestIdRef.current === lastNarrativeResetReqIdRef.current) {
+      setAiNarrative(null)
+      setNarrativeIsFallback(false)
+      setNarrativeError('')
+    }
+    lastNarrativeResetReqIdRef.current = narrativeRequestIdRef.current
     setClarificationMessage(null)
     setValidationError(null)
   }, [currentSceneId])
 
-  const narrativeAbortRef = React.useRef(null)
-  const narrativeRequestIdRef = React.useRef(0)
-
-  // Abort any in-flight narrative request on unmount or scene change
+  // Abort any in-flight narrative request on unmount only (scene transitions abort via triggerNarrativeContinuation)
   useEffect(() => {
     return () => {
       if (narrativeAbortRef.current) {
@@ -290,7 +297,7 @@ export default function StoryReaderPage() {
         narrativeAbortRef.current = null
       }
     }
-  }, [currentSceneId])
+  }, [])
 
   const triggerNarrativeContinuation = useCallback(async (inputContext = {}) => {
     if (narrativeAbortRef.current) {
@@ -302,6 +309,7 @@ export default function StoryReaderPage() {
 
     setNarrativeLoading(true)
     setAiNarrative(null)
+    setNarrativeIsFallback(false)
     setNarrativeError('')
     lastNarrativeInputRef.current = inputContext
     try {
@@ -316,6 +324,9 @@ export default function StoryReaderPage() {
           ))
         }
         setAiNarrative(res.narrative)
+        setNarrativeIsFallback(
+          res.is_fallback === true || res.generation_source === 'deterministic_fallback'
+        )
       } else {
         const message = res?.error_message || t.ui.aiUnavailable
         setNarrativeError(message)
@@ -350,7 +361,7 @@ export default function StoryReaderPage() {
   ])
 
   async function followChoice(choice) {
-    if (busy) return
+    if (busy || isEnding) return
     setBusy(true)
     setClarificationMessage(null)
     setValidationError(null)
@@ -376,16 +387,7 @@ export default function StoryReaderPage() {
       }
       showToast(t.ui.choiceSaved, 'success')
 
-      const nextScene = sceneList.find((s) => String(s.id) === String(nextSceneId))
-      const reachedTerminal = Boolean(
-        result?.is_ending ||
-        nextScene?.is_ending ||
-        storyData?.status === 'completed' ||
-        (Array.isArray(result?.achieved_endings) && result.achieved_endings.length > 0)
-      )
-      if (!reachedTerminal) {
-        triggerNarrativeContinuation({ choice_text: choice.choice_text })
-      }
+      triggerNarrativeContinuation({ choice_text: choice.choice_text })
     } catch (err) {
       showToast(t.reader.applyChoiceFailed, 'error')
     } finally {
@@ -394,7 +396,7 @@ export default function StoryReaderPage() {
   }
 
   async function followDynamicChoice(dynamicChoice) {
-    if (busy) return
+    if (busy || isEnding) return
     setBusy(true)
     setClarificationMessage(null)
     setValidationError(null)
@@ -422,16 +424,7 @@ export default function StoryReaderPage() {
         }
         showToast(t.ui.actionResponse, 'success')
 
-        const nextScene = sceneList.find((s) => String(s.id) === String(nextSceneId))
-        const reachedTerminal = Boolean(
-          actionResult?.is_ending ||
-          nextScene?.is_ending ||
-          storyData?.status === 'completed' ||
-          (Array.isArray(actionResult?.achieved_endings) && actionResult.achieved_endings.length > 0)
-        )
-        if (!reachedTerminal) {
-          triggerNarrativeContinuation({ choice_text: dynamicChoice.choice_text })
-        }
+        triggerNarrativeContinuation({ choice_text: dynamicChoice.choice_text })
       } else if (res.status === 'rejected') {
         setValidationError(t.reader.actionRejected)
         showToast(t.reader.actionRejected, 'error')
@@ -452,7 +445,7 @@ export default function StoryReaderPage() {
   async function handleFreeTextSubmit(e) {
     if (e) e.preventDefault()
     const trimmed = freeText.trim()
-    if (!trimmed || busy) return
+    if (!trimmed || busy || isEnding) return
 
     setBusy(true)
     setClarificationMessage(null)
@@ -482,16 +475,7 @@ export default function StoryReaderPage() {
         }
         showToast(t.ui.actionUnfolds, 'success')
 
-        const nextScene = sceneList.find((s) => String(s.id) === String(nextSceneId))
-        const reachedTerminal = Boolean(
-          actionResult?.is_ending ||
-          nextScene?.is_ending ||
-          storyData?.status === 'completed' ||
-          (Array.isArray(actionResult?.achieved_endings) && actionResult.achieved_endings.length > 0)
-        )
-        if (!reachedTerminal) {
-          triggerNarrativeContinuation({ free_text: trimmed })
-        }
+        triggerNarrativeContinuation({ free_text: trimmed })
       } else if (res.status === 'ambiguous') {
         setClarificationMessage(t.reader.clarifyAction)
       } else if (res.status === 'rejected') {
@@ -511,6 +495,55 @@ export default function StoryReaderPage() {
 
   function handleQuickSave() {
     showToast(t.ui.progressSaved, 'success')
+  }
+
+  const canUndo = Boolean(runtime && runtime.turn_number > 0 && !busy && !undoLoading)
+
+  async function handleUndo() {
+    if (busy || undoLoading || !runtime || runtime.turn_number <= 0) return
+    setUndoLoading(true)
+    setBusy(true)
+
+    if (narrativeAbortRef.current) {
+      narrativeAbortRef.current.abort()
+      narrativeAbortRef.current = null
+    }
+    narrativeRequestIdRef.current += 1
+
+    setAiNarrative(null)
+    setNarrativeIsFallback(false)
+    setNarrativeLoading(false)
+    setNarrativeError('')
+    setClarificationMessage(null)
+    setValidationError(null)
+
+    try {
+      const undoRes = await actionApi.undo(storyId)
+      const [storyData, state, sceneData] = await Promise.all([
+        storiesApi.get(storyId),
+        stateApi.get(storyId),
+        scenesApi.list(storyId),
+      ])
+
+      const sceneList = getList(sceneData)
+      const restoredSceneId = undoRes?.current_scene_id || state?.current_scene_id
+      setStory(storyData)
+      setRuntime(state)
+      setScenes(sceneList)
+      setCurrentSceneId(restoredSceneId)
+      if (storyData?.status !== 'completed') {
+        setAchievedEndings([])
+      }
+
+      await loadChoices(restoredSceneId)
+      loadDynamicChoices()
+      showToast(t.ui.undoSuccess, 'success')
+    } catch (err) {
+      showToast(err?.message || t.ui.undoFailed, 'error')
+    } finally {
+      setUndoLoading(false)
+      setBusy(false)
+    }
   }
 
   if (loading) {
@@ -579,13 +612,13 @@ export default function StoryReaderPage() {
     )
   }
 
-  // Priority chain: scene dynamic image → story cover image → static resolver
+  // Priority chain: authoritative user-selected story cover image → scene image → static resolver
   const resolvedBackground = (() => {
-    if (currentScene?.scene_image_url && !sceneImageError) {
-      return currentScene.scene_image_url
-    }
     if (story?.cover_image_url) {
-      return story.cover_image_url
+      return resolveAssetUrl(story.cover_image_url)
+    }
+    if (currentScene?.scene_image_url && !sceneImageError) {
+      return resolveAssetUrl(currentScene.scene_image_url)
     }
     return getSceneBackground(currentScene?.location)
   })()
@@ -618,8 +651,8 @@ export default function StoryReaderPage() {
       {/* ─────────────────────────────────────────────────────────────
           2. TOP BAR
       ───────────────────────────────────────────────────────────── */}
-      <header className="fixed top-0 left-0 right-0 z-40 border-b border-white/[0.08] bg-[#101317]/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3.5">
+      <header className="fixed top-0 left-0 right-0 z-40 border-b border-white/[0.08] bg-[#101317]/85 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-3 sm:py-3.5">
           {/* Left: Back to Library */}
           <Link
             to="/dashboard"
@@ -639,8 +672,8 @@ export default function StoryReaderPage() {
           </Link>
 
           {/* Center: Story Title, Chapter Indicator & Language Badge */}
-          <div className="text-center px-4">
-            <h1 className="font-cinematic text-base sm:text-lg font-semibold tracking-wide text-[#F1EEE8] truncate max-w-xs sm:max-w-md">
+          <div className="min-w-0 flex-1 text-center px-1 sm:px-4">
+            <h1 className="font-cinematic text-base sm:text-lg font-semibold tracking-wide text-[#F1EEE8] truncate max-w-full sm:max-w-md mx-auto">
               {story?.title}
             </h1>
             <div className="flex items-center justify-center gap-2 mt-0.5">
@@ -656,11 +689,11 @@ export default function StoryReaderPage() {
           </div>
 
           {/* Right: Artwork Gallery, Quick Save & Menu */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setGalleryModalOpen(true)}
-              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B2228]/80 px-3 py-1.5 text-xs text-[#C4AD88] hover:border-[#C4AD88]/50 hover:text-[#F1EEE8] transition"
+              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B2228]/80 px-2 sm:px-3 py-1.5 text-xs text-[#C4AD88] hover:border-[#C4AD88]/50 hover:text-[#F1EEE8] transition"
               title="Open Story Artwork Gallery"
             >
               <span className="hidden sm:inline">Gallery</span>
@@ -669,7 +702,7 @@ export default function StoryReaderPage() {
 
             <button
               onClick={handleQuickSave}
-              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B2228]/80 px-3 py-1.5 text-xs text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:text-[#F1EEE8] transition"
+              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B2228]/80 px-2 sm:px-3 py-1.5 text-xs text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:text-[#F1EEE8] transition"
               title={t.ui.saveProgress}
             >
               <span className="text-[11px] text-[#C4AD88]">💾</span>
@@ -678,7 +711,7 @@ export default function StoryReaderPage() {
 
             <button
               onClick={() => setMenuModalOpen(true)}
-              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B2228]/80 px-3 py-1.5 text-xs text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:text-[#F1EEE8] transition"
+              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1B2228]/80 px-2 sm:px-3 py-1.5 text-xs text-[#D7DCE0] hover:border-[#C4AD88]/50 hover:text-[#F1EEE8] transition"
             >
               <svg className="h-3.5 w-3.5 text-[#C4AD88]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -692,7 +725,7 @@ export default function StoryReaderPage() {
       {/* ─────────────────────────────────────────────────────────────
           3. MAIN GAMEPLAY / NARRATIVE & CHOICE AREA
       ───────────────────────────────────────────────────────────── */}
-      <main className="relative z-10 mx-auto max-w-7xl min-h-screen px-6 pt-24 pb-28 flex flex-col justify-center">
+      <main className="relative z-10 mx-auto max-w-7xl min-h-screen px-4 sm:px-6 pt-24 pb-28 flex flex-col justify-center">
         {isEnding ? (
           <Suspense fallback={<div className="reader-loading" role="status">{t.reader.loadingStory}</div>}>
             <EndingScreen
@@ -701,6 +734,8 @@ export default function StoryReaderPage() {
               runtime={runtime}
               scenes={scenes}
               achievedEndings={achievedEndings}
+              aiNarrative={aiNarrative}
+              narrativeLoading={narrativeLoading}
               onOpenTimeline={() => setTimelineModalOpen(true)}
               onOpenGraph={() => setGraphModalOpen(true)}
               onOpenMemories={() => setMemoriesModalOpen(true)}
@@ -735,7 +770,7 @@ export default function StoryReaderPage() {
                         <div className="h-full w-full animate-pulse bg-white/[0.05]" />
                       ) : (
                         <img
-                          src={(!sceneImageError && currentScene?.scene_image_url) || story?.cover_image_url}
+                          src={resolveAssetUrl((!sceneImageError && currentScene?.scene_image_url) || story?.cover_image_url)}
                           alt={currentScene?.location || story?.title || 'Scene Artwork'}
                           onError={() => setSceneImageError(true)}
                           className="h-full w-full object-cover motion-safe:transition-opacity motion-safe:duration-500"
@@ -817,12 +852,20 @@ export default function StoryReaderPage() {
                 {/* AI Narrative Continuation (Phase 5) */}
                 {aiNarrative && (
                   <div className="mt-8 pt-6 border-t border-[#C4AD88]/20 space-y-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="text-[#C4AD88] text-xs">◈</span>
                         <span className="font-mono text-[10px] uppercase tracking-widest text-[#C4AD88]">
                           {t.reader.atmosphericEcho} · 余韻
                         </span>
+                        {narrativeIsFallback && (
+                          <span
+                            data-testid="deterministic-fallback-notice"
+                            className="rounded border border-[#C4AD88]/30 bg-[#171C21]/80 px-2 py-0.5 font-mono text-[10px] text-[#C4AD88]/90"
+                          >
+                            {t.ui.narrativeFallbackNotice}
+                          </span>
+                        )}
                       </div>
                       {aiNarrative.scene_mood && (
                         <span className="text-[10px] font-mono text-[#858A8D] bg-[#171C21] px-2 py-0.5 rounded border border-white/5">
@@ -1104,10 +1147,10 @@ export default function StoryReaderPage() {
       {/* ─────────────────────────────────────────────────────────────
           4. BOTTOM NAVIGATION DOCK (STORY TOOLS)
       ───────────────────────────────────────────────────────────── */}
-      <footer className="reader-bottom-dock fixed bottom-0 left-0 right-0 z-40 border-t border-white/[0.08] bg-[#101317]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-2.5">
+      <footer className="reader-bottom-dock fixed bottom-0 left-0 right-0 z-40 border-t border-white/[0.08] bg-[#101317]/90 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-3 sm:px-6 py-2.5">
           {/* 5 Bottom Navigation Tool Buttons */}
-          <div className="flex items-center gap-2 sm:gap-6 overflow-x-auto w-full justify-center">
+          <div className="flex items-center gap-2 sm:gap-6 overflow-x-auto w-full justify-start sm:justify-center">
             {/* 1. Characters */}
             <button
               onClick={() => setCharacterModalOpen(true)}
@@ -1243,6 +1286,9 @@ export default function StoryReaderPage() {
             onClose={() => setMenuModalOpen(false)}
             story={story}
             onSave={handleQuickSave}
+            onUndo={handleUndo}
+            canUndo={canUndo}
+            undoLoading={undoLoading}
           />
         )}
         {galleryModalOpen && (

@@ -8,6 +8,7 @@ import { ToastProvider } from '../context/ToastContext'
 import { storiesApi, scenesApi, choicesApi, stateApi, aiApi } from '../api/client'
 
 vi.mock('../api/client', () => ({
+  resolveAssetUrl: (url) => url,
   storiesApi: {
     get: vi.fn(),
     list: vi.fn(),

@@ -77,7 +77,11 @@ class TranslationService:
             or os.getenv("TRANSLATION_API_BASE")
             or os.getenv("OLLAMA_API_BASE")
             or self.DEFAULT_BASE_URL
-        )
+        ).rstrip("/")
+        if base_url is None and "host.docker.internal" in raw_base:
+            from backend.app.ai.providers import _resolve_reachable_ollama_base
+
+            raw_base = _resolve_reachable_ollama_base(raw_base) or raw_base
         self.base_url = raw_base.rstrip("/")
         self.timeout = (
             timeout

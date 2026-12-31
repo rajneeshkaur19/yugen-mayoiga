@@ -30,6 +30,19 @@ class StoryActionResponse(BaseModel):
     achieved_endings: list[AchievedEndingSummary]
 
 
+class StoryUndoResponse(BaseModel):
+    story_id: int
+    turn_number: int
+    undone_turn: int
+    current_scene_id: int
+    scene_content: str
+    scene_location: str
+    scene_mood: str
+    is_ending: bool
+    yugen_meter: int
+    story_status: str
+
+
 class StoryStateRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
