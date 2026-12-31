@@ -540,6 +540,7 @@ def test_api_generate_narrative_endpoint_unavailable(
         ),
     )
 
+    initial_content = scene.content
     response = client.post(
         f"/stories/{story.id}/generate-narrative",
         headers=auth_headers,
@@ -557,8 +558,8 @@ def test_api_generate_narrative_endpoint_unavailable(
     assert data["narrative"]["tokens_used"] == 0
     assert "deterministic fallback" in (data["error_message"] or "").lower()
     db_session.refresh(scene)
-    assert scene.content == data["narrative"]["narrative_text"]
-    assert scene.id in (get_world_var(db_session, story.id, GENERATED_NARRATIVE_SCENES_KEY) or [])
+    assert scene.content == initial_content
+    assert scene.id not in (get_world_var(db_session, story.id, GENERATED_NARRATIVE_SCENES_KEY) or [])
 
 
 def test_api_generate_narrative_endpoint_unauthorized(

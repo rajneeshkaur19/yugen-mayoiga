@@ -358,7 +358,7 @@ def test_narrative_generator_retries_once_on_action_fidelity_mismatch() -> None:
     gen = NarrativeGenerator(provider=provider)
     result = gen.generate_narrative(ctx)
 
-    assert len(provider.calls) == 2
+    assert len(provider.calls) == 3
     assert "apolog" in result.narrative_text.lower()
     assert "CORRECTION REQUIRED" in provider.calls[1]
 
@@ -420,7 +420,7 @@ def test_ollama_receives_task_specific_timeout_override(monkeypatch: pytest.Monk
 
     assert choices_provider.timeout == 4.0
     assert choices_provider.max_retries == 0
-    assert narrative_provider.timeout == 12.0
+    assert narrative_provider.timeout == 220.0
 
 
 def test_fallback_router_hard_deadline_aborts_slow_first_provider() -> None:
