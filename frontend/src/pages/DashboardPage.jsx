@@ -518,14 +518,14 @@ export default function DashboardPage() {
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#171C21] via-[#171C21]/70 to-transparent" />
 
-          <div className="relative z-10 max-w-2xl">
+          <div className="relative z-10 max-w-2xl min-w-0">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#C4AD88]/30 bg-[#101317]/80 px-3.5 py-1 text-xs text-[#C4AD88] font-mono mb-4">
               <span className="h-1.5 w-1.5 rounded-full bg-[#A33B42] animate-pulse" />
               <span>{t.dashboard.sanctuaryArchive}</span>
               <span className="text-[#858A8D]">· 迷い家</span>
             </div>
 
-            <h1 className="font-cinematic text-4xl sm:text-5xl font-semibold tracking-wide text-[#F1EEE8]">
+            <h1 className="font-cinematic text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-wide text-[#F1EEE8] break-words [overflow-wrap:anywhere]">
               {t.dashboard.welcomeBack}, {user?.username || t.dashboard.wanderer}.
             </h1>
 
@@ -574,9 +574,9 @@ export default function DashboardPage() {
             </div>
 
             <div className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#171C21] transition hover:border-[#C4AD88]/40 hover:shadow-[0_15px_30px_rgba(0,0,0,0.5)]">
-              <div className="grid md:grid-cols-12 items-stretch">
+              <div className="grid lg:grid-cols-12 items-stretch">
                 {/* Environmental Art Preview (Col 1-5) */}
-                <div className="md:col-span-5 relative h-64 md:h-auto overflow-hidden bg-[#101317]">
+                <div className="lg:col-span-5 relative h-56 sm:h-64 lg:h-auto overflow-hidden bg-[#101317]">
                   <img
                     src={getStoryCover(featuredStory)}
                     alt={featuredStory.title}
@@ -586,7 +586,7 @@ export default function DashboardPage() {
                     }}
                     className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-[#171C21] via-transparent to-black/30" />
+                  <div className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-[#171C21] via-transparent to-black/30" />
 
                   {/* Japanese Kanji Stamp */}
                   <span className="absolute top-4 left-4 rounded-md border border-white/20 bg-black/60 px-2 py-1 font-cinematic text-xs text-[#C4AD88] backdrop-blur-sm">
@@ -595,7 +595,7 @@ export default function DashboardPage() {
                 </div>
 
                 {/* Narrative Details (Col 6-12) */}
-                <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
+                <div className="lg:col-span-7 min-w-0 p-6 sm:p-8 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center gap-3">
                       <span className="rounded-full bg-[#A33B42] px-3 py-0.5 text-[10px] font-semibold text-white">
@@ -616,8 +616,8 @@ export default function DashboardPage() {
                   </div>
 
                   {/* Progress Bar & Actions */}
-                  <div className="mt-6 pt-5 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1.5 flex-1 max-w-xs">
+                  <div className="mt-6 pt-5 border-t border-white/[0.08] flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4">
+                    <div className="space-y-1.5 flex-1 min-w-[180px] sm:max-w-xs">
                       <div className="flex justify-between text-[11px] font-mono">
                         <span className="text-[#858A8D]">{t.dashboard.manuscriptState}</span>
                         <span className="text-[#C4AD88]">{t.dashboard.inProgress}</span>
