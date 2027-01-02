@@ -60,6 +60,9 @@ VALID_JPEG_B64 = base64.b64encode(VALID_JPEG_BYTES).decode("utf-8")
 def temp_storage(monkeypatch):
     """Provide an isolated temporary directory for generated image storage."""
     temp_dir = tempfile.mkdtemp(prefix="yugen_test_images_")
+    monkeypatch.delenv("CLOUDINARY_CLOUD_NAME", raising=False)
+    monkeypatch.delenv("CLOUDINARY_API_KEY", raising=False)
+    monkeypatch.delenv("CLOUDINARY_API_SECRET", raising=False)
     monkeypatch.setenv("IMAGE_STORAGE_DIR", temp_dir)
     monkeypatch.setattr(
         "backend.app.services.image_generation_service.IMAGE_STORAGE_DIR",

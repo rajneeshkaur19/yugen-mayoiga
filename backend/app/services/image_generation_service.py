@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
 import json
 import os
 import re
@@ -191,6 +192,19 @@ def validate_and_store_uploaded_image(
     if storage_dir.resolve() not in target_path.parents:
         return None, "Invalid storage target path."
 
+    if _get_cloudinary_config() is not None:
+        try:
+            public_id = f"upload_{digest}_{uuid.uuid4().hex[:8]}"
+            secure_url = _upload_bytes_to_cloudinary(
+                data,
+                public_id=public_id,
+                ext=ext_or_err,
+                overwrite=False,
+            )
+            return secure_url, None
+        except Exception as exc:
+            return None, f"Failed to store uploaded image: {sanitize_error(exc)}"
+
     temp_path = storage_dir / f".tmp_{uuid.uuid4().hex[:8]}_{safe_name}"
     temp_path.write_bytes(data)
     temp_path.replace(target_path)
@@ -220,30 +234,128 @@ def compute_image_cache_key(prompt: str, settings: Dict[str, Any]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def get_cached_image(cache_key: str, storage_dir: Path) -> Optional[Tuple[Path, str]]:
-    """Look for an existing valid cached image matching cache_key.
-
-    Returns (file_path, relative_url) or None.
-    """
-    if not storage_dir.exists():
+def _get_cloudinary_config() -> Optional[Dict[str, str]]:
+    """Return Cloudinary credentials if all required env vars are configured, else None."""
+    cloud_name = (os.getenv("CLOUDINARY_CLOUD_NAME") or "").strip()
+    api_key = (os.getenv("CLOUDINARY_API_KEY") or "").strip()
+    api_secret = (os.getenv("CLOUDINARY_API_SECRET") or "").strip()
+    if not (cloud_name and api_key and api_secret):
         return None
-    for ext in ("png", "jpeg", "webp"):
-        candidate = storage_dir / f"cache_{cache_key}.{ext}"
-        if candidate.exists() and candidate.is_file():
-            try:
-                data = candidate.read_bytes()
-                is_valid, _ = validate_image_bytes(data)
-                if is_valid:
-                    return candidate, f"/api/generated-images/cache_{cache_key}.{ext}"
-                # Corrupt cache file, prune it
-                candidate.unlink(missing_ok=True)
-            except Exception:
-                pass
+    folder = (os.getenv("CLOUDINARY_FOLDER") or "yugen-mayoiga").strip().strip("/") or "yugen-mayoiga"
+    return {
+        "cloud_name": cloud_name,
+        "api_key": api_key,
+        "api_secret": api_secret,
+        "folder": folder,
+    }
+
+
+def _scrub_cloudinary_secrets(text: Any, cfg: Optional[Dict[str, str]]) -> str:
+    """Scrub Cloudinary credentials from error messages in addition to standard key scrubbing."""
+    cleaned = sanitize_error(text)
+    if cfg:
+        for secret_val in (cfg.get("api_secret"), cfg.get("api_key")):
+            if secret_val and len(secret_val) >= 4:
+                cleaned = cleaned.replace(secret_val, "[REDACTED_CLOUDINARY_CRED]")
+    return cleaned
+
+
+def _upload_bytes_to_cloudinary(
+    data: bytes,
+    public_id: str,
+    ext: str,
+    overwrite: bool = False,
+) -> str:
+    """Upload validated image bytes to Cloudinary and return the secure HTTPS URL."""
+    cfg = _get_cloudinary_config()
+    if cfg is None:
+        raise RuntimeError("Cloudinary credentials are not configured.")
+
+    try:
+        import cloudinary.uploader
+
+        result = cloudinary.uploader.upload(
+            io.BytesIO(data),
+            public_id=public_id,
+            folder=cfg["folder"],
+            resource_type="image",
+            format=ext,
+            overwrite=overwrite,
+            unique_filename=False,
+            use_filename=False,
+            cloud_name=cfg["cloud_name"],
+            api_key=cfg["api_key"],
+            api_secret=cfg["api_secret"],
+        )
+    except Exception as exc:
+        raise RuntimeError(f"Cloudinary upload error: {_scrub_cloudinary_secrets(exc, cfg)}") from exc
+
+    secure_url = (result or {}).get("secure_url") if isinstance(result, dict) else None
+    if not isinstance(secure_url, str) or not secure_url.startswith("https://"):
+        raise RuntimeError("Cloudinary upload did not return a secure HTTPS URL.")
+    return secure_url
+
+
+def _get_cloudinary_cached_url(cache_key: str) -> Optional[str]:
+    """Check Cloudinary for an existing cached image matching cache_key."""
+    cfg = _get_cloudinary_config()
+    if cfg is None:
+        return None
+    try:
+        import cloudinary.api
+
+        res = cloudinary.api.resource(
+            f"{cfg['folder']}/cache_{cache_key}",
+            resource_type="image",
+            cloud_name=cfg["cloud_name"],
+            api_key=cfg["api_key"],
+            api_secret=cfg["api_secret"],
+        )
+        secure_url = (res or {}).get("secure_url") if isinstance(res, dict) else None
+        if isinstance(secure_url, str) and secure_url.startswith("https://"):
+            return secure_url
+    except Exception:
+        return None
     return None
 
 
-def save_image_to_storage(data: bytes, ext: str, cache_key: str, storage_dir: Path) -> Tuple[Path, str]:
-    """Atomically save valid image data into storage directory with cache key filename."""
+def get_cached_image(cache_key: str, storage_dir: Path) -> Optional[Tuple[Optional[Path], str]]:
+    """Look for an existing valid cached image matching cache_key.
+
+    Checks local filesystem first, then Cloudinary when configured.
+    Returns (file_path_or_none, image_url) or None.
+    """
+    if storage_dir.exists():
+        for ext in ("png", "jpeg", "webp"):
+            candidate = storage_dir / f"cache_{cache_key}.{ext}"
+            if candidate.exists() and candidate.is_file():
+                try:
+                    data = candidate.read_bytes()
+                    is_valid, _ = validate_image_bytes(data)
+                    if is_valid:
+                        return candidate, f"/api/generated-images/cache_{cache_key}.{ext}"
+                    # Corrupt cache file, prune it
+                    candidate.unlink(missing_ok=True)
+                except Exception:
+                    pass
+
+    cloud_url = _get_cloudinary_cached_url(cache_key)
+    if cloud_url is not None:
+        return None, cloud_url
+    return None
+
+
+def save_image_to_storage(data: bytes, ext: str, cache_key: str, storage_dir: Path) -> Tuple[Optional[Path], str]:
+    """Persist valid image bytes to Cloudinary (when configured) or local storage."""
+    if _get_cloudinary_config() is not None:
+        secure_url = _upload_bytes_to_cloudinary(
+            data,
+            public_id=f"cache_{cache_key}",
+            ext=ext,
+            overwrite=True,
+        )
+        return None, secure_url
+
     storage_dir.mkdir(parents=True, exist_ok=True)
     filename = f"cache_{cache_key}.{ext}"
     file_path = storage_dir / filename
@@ -621,19 +733,22 @@ def _orchestrate_generation(
                 max_retries=max_retries,
             )
             if img_bytes is not None and ext is not None:
-                _, rel_url = save_image_to_storage(img_bytes, ext, cache_key, IMAGE_STORAGE_DIR)
-                return LocationImageGenerateResponse(
-                    success=True,
-                    image_url=rel_url,
-                    prompt_used=prompt,
-                    provider="Google Gemini Image",
-                    source_type="ai_generated",
-                    image_status="generated",
-                    is_fallback=False,
-                    quota_exhausted=False,
-                    missing_config=None,
-                    message=f"{context_label} image generated successfully with Google Gemini Image.",
-                )
+                try:
+                    _, rel_url = save_image_to_storage(img_bytes, ext, cache_key, IMAGE_STORAGE_DIR)
+                    return LocationImageGenerateResponse(
+                        success=True,
+                        image_url=rel_url,
+                        prompt_used=prompt,
+                        provider="Google Gemini Image",
+                        source_type="ai_generated",
+                        image_status="generated",
+                        is_fallback=False,
+                        quota_exhausted=False,
+                        missing_config=None,
+                        message=f"{context_label} image generated successfully with Google Gemini Image.",
+                    )
+                except Exception as exc:
+                    errors_encountered.append(f"Image persistence failed: {sanitize_error(exc)}")
             if err:
                 errors_encountered.append(err)
         else:
@@ -650,19 +765,22 @@ def _orchestrate_generation(
                 size=openai_size,
             )
             if img_bytes is not None and ext is not None:
-                _, rel_url = save_image_to_storage(img_bytes, ext, cache_key, IMAGE_STORAGE_DIR)
-                return LocationImageGenerateResponse(
-                    success=True,
-                    image_url=rel_url,
-                    prompt_used=prompt,
-                    provider="OpenAI DALL-E 3",
-                    source_type="ai_generated",
-                    image_status="generated",
-                    is_fallback=False,
-                    quota_exhausted=False,
-                    missing_config=None,
-                    message=f"{context_label} image generated successfully with OpenAI DALL-E 3.",
-                )
+                try:
+                    _, rel_url = save_image_to_storage(img_bytes, ext, cache_key, IMAGE_STORAGE_DIR)
+                    return LocationImageGenerateResponse(
+                        success=True,
+                        image_url=rel_url,
+                        prompt_used=prompt,
+                        provider="OpenAI DALL-E 3",
+                        source_type="ai_generated",
+                        image_status="generated",
+                        is_fallback=False,
+                        quota_exhausted=False,
+                        missing_config=None,
+                        message=f"{context_label} image generated successfully with OpenAI DALL-E 3.",
+                    )
+                except Exception as exc:
+                    errors_encountered.append(f"Image persistence failed: {sanitize_error(exc)}")
             if err:
                 errors_encountered.append(err)
         else:

@@ -1,11 +1,13 @@
 
 import os
+import ssl
 from logging.config import fileConfig
 from pathlib import Path
 
 from alembic import context
 from dotenv import load_dotenv
 from sqlalchemy import engine_from_config, pool
+from sqlalchemy.engine import make_url
 
 from backend.app.database.base import Base
 import backend.app.models  # noqa: F401 — registers all 15 models with Base.metadata
@@ -27,10 +29,21 @@ if not DATABASE_URL:
         f"DATABASE_URL is missing. Add it to {BACKEND_DIR / '.env'}"
     )
 
+parsed_url = make_url(DATABASE_URL)
+connect_args: dict = {}
+if parsed_url.drivername == "postgresql+pg8000":
+    filtered_query = {
+        k: v
+        for k, v in parsed_url.query.items()
+        if k not in ("sslmode", "channel_binding")
+    }
+    parsed_url = parsed_url.set(query=filtered_query)
+    connect_args = {"ssl_context": ssl.create_default_context()}
+
 # Supply the URL programmatically instead of storing credentials in alembic.ini.
 config.set_main_option(
     "sqlalchemy.url",
-    DATABASE_URL.replace("%", "%%"),
+    parsed_url.render_as_string(hide_password=False).replace("%", "%%"),
 )
 
 # Register SQLAlchemy model metadata for autogeneration.
@@ -58,6 +71,7 @@ def run_migrations_online() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=connect_args,
     )
 
     with connectable.connect() as connection:

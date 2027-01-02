@@ -50,4 +50,10 @@ IMAGE_STORAGE_DIR = Path(
     os.getenv("IMAGE_STORAGE_DIR", str(BACKEND_DIR / "storage" / "generated-images"))
 ).resolve()
 
+# Optional Cloudinary Persistent Image Storage
+CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME")
+CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY")
+CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET")
+CLOUDINARY_FOLDER = os.getenv("CLOUDINARY_FOLDER", "yugen-mayoiga")
+
 
